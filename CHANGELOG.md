@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
-## [Unreleased]
+## [1.3.1] — 2026-11-30
 
 ### Fixed
 - **Harkonnen starting garrisons are now real figures (rulebook p14).** Setup flips the
