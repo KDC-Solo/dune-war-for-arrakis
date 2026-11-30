@@ -234,6 +234,14 @@ Board-first rebuild per PRD.md; engine reused unchanged; v1 reachable via `?clas
   carryall-saves-harvester); troop transport consumes the ornithopter on moves and 2-area
   sietch attacks. 358 unit tests + 16 E2E.
 
+- **Rules re-audit vs rulebook solo pp37–42 + FAQ 3.1 (2026-11-30, v1.2.0):** fixed the solo
+  continue-hit exemption, draws→Reinforcements (alternating, reshuffle), played-card discard /
+  no-effect→Reinforcements, Target Sietch redraw on destruction, reroll rule, voluntary-reveal
+  ornithopter block, Hawat's Scheming / Truthtrance / Thufir / Gaius solo overrides; bot-resolved
+  leader specials. E2E now covers every card (`e2e/cards.spec.ts`) and a both-sides campaign to
+  an Atreides win (`e2e/campaign.spec.ts`). Known physical-only gaps: prescience-card identities,
+  Atreides retreat choice, Mentat top-of-discard tracking (text guidance only).
+
 ### Next up (roadmap, 2026-07-03)
 
 1. ~~Close out the committed WIP~~ **✅ DONE 2026-07-03:** manual move clamped to the

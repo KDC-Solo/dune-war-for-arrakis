@@ -32,7 +32,9 @@ describe('commitBattle', () => {
     expect(state.legions.find((l) => l.faction === 'harkonnen')!.units.regular).toBe(5);
     expect(state.sietches[0].destroyed).toBe(true);
     expect(state.sietches[0].revealed).toBe(true);
-    expect(state.targetSietchId).toBeNull();
+    // The destroyed target is replaced at once by a live sietch outside the harvesting sector.
+    expect(state.targetSietchId).not.toBe(area);
+    expect(state.targetSietchId).not.toBeNull();
     // "the Harkonnen player immediately gains Supremacy points equal to the Sietch rank" (p27)
     expect(state.tracks.supremacy).toBe(s.tracks.supremacy + 2);
     expect(note).toMatch(/sietch destroyed, supremacy \+2/);

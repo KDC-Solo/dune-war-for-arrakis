@@ -200,6 +200,7 @@ export function setupRound(
     harvestingSector,
     targetSietchId,
     harkonnenDiceUsed: 0,
+    harkonnenSpentFaces: [],
     atreidesDiceUsed: 0,
   };
 

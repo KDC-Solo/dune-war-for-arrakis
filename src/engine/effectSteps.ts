@@ -172,22 +172,90 @@ export function placeVehicles(
   };
 }
 
-/** Draw N cards from a planning deck (decrements the draw pile). Auto. */
+/** The two Harkonnen planning decks, for the solo alternating draw. */
+const HK_DECKS: PlanningDeck[] = ["house_harkonnen", "corrino_ally"];
+
+/**
+ * Take `count` cards off the Harkonnen planning piles, alternating decks starting with `first`
+ * (solo p40). A pile that runs out is reshuffled from its discards (solo p42); if both are
+ * exhausted, fewer cards come out. Returns the new piles and how many cards were taken.
+ */
+function takeAlternating(
+  s: GameState,
+  first: PlanningDeck,
+  count: number,
+): { planning: GameState["decks"]["planning"]; discard: GameState["decks"]["planningDiscard"]; taken: number } {
+  const planning = { ...s.decks.planning };
+  const discard = { ...s.decks.planningDiscard };
+  let i = HK_DECKS.indexOf(first);
+  if (i < 0) i = 0;
+  let taken = 0;
+  for (let n = 0; n < count; n++) {
+    let pulled = false;
+    for (let tries = 0; tries < 2 && !pulled; tries++) {
+      const d = HK_DECKS[(i + tries) % 2];
+      if (planning[d] <= 0 && discard[d] > 0) {
+        planning[d] = discard[d]; // reshuffle the discards into a new deck
+        discard[d] = 0;
+      }
+      if (planning[d] > 0) {
+        planning[d] -= 1;
+        pulled = true;
+      }
+    }
+    if (!pulled) break;
+    taken += 1;
+    i += 1;
+  }
+  return { planning, discard, taken };
+}
+
+/**
+ * A card that lets the Harkonnen DRAW cards: solo rule (p40) — "draw them alternating between
+ * the Harkonnen and Corrino decks and place them on the Reinforcements deck". Auto.
+ */
 export function draw(deck: PlanningDeck, count: number): EffectStep {
+  if (deck !== "house_harkonnen" && deck !== "corrino_ally") {
+    // Atreides decks never reach this path in solo; keep a plain pile decrement.
+    return {
+      text: `Draw ${count} ${DECK_LABEL[deck]} Planning card${count === 1 ? "" : "s"}.`,
+      auto: true,
+      apply: (s) => ({
+        ...s,
+        decks: {
+          ...s.decks,
+          planning: { ...s.decks.planning, [deck]: Math.max(0, s.decks.planning[deck] - count) },
+        },
+      }),
+    };
+  }
   return {
-    text: `Draw ${count} ${DECK_LABEL[deck]} Planning card${count === 1 ? "" : "s"}.`,
+    text: `Draw ${count} Planning card${count === 1 ? "" : "s"} (alternating House Harkonnen / Corrino Ally) facedown onto the Reinforcements deck.`,
     auto: true,
     apply: (s) => {
-      const n = Math.min(count, s.decks.planning[deck]);
+      const { planning, discard, taken } = takeAlternating(s, deck, count);
       return {
         ...s,
         decks: {
           ...s.decks,
-          planning: { ...s.decks.planning, [deck]: s.decks.planning[deck] - n },
+          planning,
+          planningDiscard: discard,
+          reinforcements: (s.decks.reinforcements ?? 0) + taken,
         },
       };
     },
   };
+}
+
+/**
+ * "Draw N cards from <deck> and play them immediately" (solo Thufir / Gaius specials). Each card
+ * is then played through the card picker, which takes it off its pile — so this step only
+ * instructs (no state change here, avoiding a double count).
+ */
+export function drawAndPlay(deck: PlanningDeck, count: number): EffectStep {
+  return manual(
+    `Draw ${count} ${DECK_LABEL[deck]} Planning card${count === 1 ? "" : "s"} and play ${count === 1 ? "it" : "each"} immediately — pick ${count === 1 ? "it" : "each one"} under “Play a card”.`,
+  );
 }
 
 /** A step the player resolves on the board (move / attack / choice). Not auto-applied. */

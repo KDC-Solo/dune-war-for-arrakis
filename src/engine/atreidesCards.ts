@@ -67,7 +67,7 @@ export const HOUSE_ATREIDES_CARDS: readonly PlanningCardDef[] = [
     id: 'truthtrance',
     deck: 'house_atreides',
     name: 'Truthtrance',
-    text: 'Choose 1 unused opponent Action die. On the next turn, the Harkonnen player must use that die. Then, draw 2 Planning cards or play 1 Planning card.',
+    text: 'Solo version (p42): Choose a Harkonnen Action die result (not one with 3 spent dice showing it, or 2 for Deployment/House). Play the next Harkonnen turn as if that result was rolled — tap that face on the dice panel — spending the die as usual. Then, draw 2 Planning cards or play 1 Planning card.',
   },
   {
     id: 'adab_the_demanding_memory',

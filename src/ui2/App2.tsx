@@ -10,9 +10,10 @@ import '../ui/styles.css';
 import './tokens.css';
 import './shell.css';
 import type { ActionResult, GameState } from '../engine/state';
-import { ATREIDES_ACTION_DICE } from '../engine/state';
+import { ATREIDES_ACTION_DICE, mustReroll } from '../engine/state';
 import { adviseAtreides } from '../engine/atreidesAdvisor';
 import { AdvisorFloat } from './AdvisorFloat';
+import { RuleInfo } from './RuleInfo';
 import { GuideFloat } from './GuideFloat';
 import { setupRound, startNextRound, nextPhase, SUPREMACY_WIN, PHASE_ORDER } from '../engine/round';
 import { availability } from '../engine/spiceMustFlow';
@@ -189,7 +190,10 @@ export function App2() {
   const rollDie = (face: ActionResult) => {
     // Refresh the brain's multi-round plan alongside the die spend so it rides the same
     // quiet commit (and therefore save/undo) as the dice accounting.
-    const next = ensureBrainPlan({ ...s, harkonnenDiceUsed: diceUsed + 1 }, brain);
+    const next = ensureBrainPlan(
+      { ...s, harkonnenDiceUsed: diceUsed + 1, harkonnenSpentFaces: [...(s.harkonnenSpentFaces ?? []), face] },
+      brain,
+    );
     commit(next, { headline: `Harkonnen die ${diceUsed + 1}/${diceAvail}: ${face}`, quiet: true });
     setDirective(decideHarkonnenAction(next, face, brain));
   };
@@ -402,6 +406,11 @@ export function App2() {
                 ) : (
                   describeAction(directive)
                 )}
+                {directive.kind === 'attack_sietch' && directive.useOrnithopter && <RuleInfo id="troop-transport" />}
+                {(directive.kind === 'attack_sietch' || directive.kind === 'attack_legion') && <RuleInfo id="harkonnen-cease" label="attack rules" />}
+                {directive.kind === 'move' && <RuleInfo id="target-sietch" label="why here" />}
+                {directive.kind === 'mentat' && <RuleInfo id="mentat" />}
+                {directive.kind === 'none' && <RuleInfo id="target-sietch" />}
               </p>
               <div className="dc-actions">
                 {directive.kind === 'attack_sietch' || directive.kind === 'attack_legion' ? (
@@ -421,6 +430,7 @@ export function App2() {
                 <span className="g-detail">
                   Glowing areas can take the reserve units: live settlements or existing Harkonnen
                   legions with stacking room.
+                  <RuleInfo id="move-rules" label="stacking" />
                 </span>
               </div>
               <button className="g-primary" onClick={() => setDeployPick(null)}>
@@ -434,6 +444,8 @@ export function App2() {
                 <span className="g-detail">
                   Glowing areas are the legal moves for the {movePick.faction === 'harkonnen' ? 'Harkonnen' : 'Atreides'} legion at{' '}
                   <AreaRef id={movePick.from} /> (ground, transport or sandride, with stacking room).
+                  <RuleInfo id="move-rules" />
+                  {movePick.faction === 'harkonnen' && <RuleInfo id="troop-transport" label="transport" />}
                 </span>
               </div>
               <button className="g-primary" onClick={() => setMovePick(null)}>
@@ -455,14 +467,22 @@ export function App2() {
                     <button
                       key={d.face}
                       className="g-die"
-                      disabled={diceUsed >= diceAvail}
-                      title={diceUsed >= diceAvail ? 'All Harkonnen dice for this round are spent (adjust in the Harkonnen sheet if needed)' : undefined}
+                      disabled={diceUsed >= diceAvail || mustReroll(s, d.face)}
+                      title={
+                        diceUsed >= diceAvail
+                          ? 'All Harkonnen dice for this round are spent (adjust in the Harkonnen sheet if needed)'
+                          : mustReroll(s, d.face)
+                            ? `${d.label} slots are full — roll the die again (solo reroll rule)`
+                            : undefined
+                      }
                       onClick={() => rollDie(d.face)}
                     >
                       <Icon name={d.icon} size={20} />
                       <span>{d.label}</span>
                     </button>
                   ))}
+                  <RuleInfo id="harkonnen-dice" />
+                  {DIE.some((d) => mustReroll(s, d.face)) && <RuleInfo id="reroll" label="reroll" />}
                 </div>
               )}
               {guide.action && (

@@ -10,6 +10,7 @@ import { resolveSpiceHarvesting, totalHarvesterSpice, TOP_ROW, BOTTOM_ROW } from
 import { SUPREMACY_WIN } from '../engine/round';
 import type { ImperiumPower } from '../engine/state';
 import { Icon } from './icons';
+import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 import { AreaRef, AreaRefs, AzRef } from './refs';
 
@@ -89,6 +90,8 @@ export function HazardsPanel({ game }: { game: Game }) {
             devoured unless a connected carryall saves it; a Harkonnen legion there must retreat
             first — if it can’t, the worm attacks it and is not placed). Burrowing worm = only in
             deep desert. At most 4 signs spawn worms — you discard the excess.
+            <RuleInfo id="wormsign-flip" />
+            <RuleInfo id="carryall-save" label="carryall" />
           </span>
         </div>
         <button
@@ -109,7 +112,7 @@ export function HazardsPanel({ game }: { game: Game }) {
     );
   }
 
-  if (targets.length === 0) return <div className="pp"><div className="pp-row"><Icon name="storm" size={16} /><span>No Harkonnen legions are exposed to storms.</span></div></div>;
+  if (targets.length === 0) return <div className="pp"><div className="pp-row"><Icon name="storm" size={16} /><span>No Harkonnen legions are exposed to storms. <RuleInfo id="storms" /></span></div></div>;
 
   return (
     <div className="pp">
@@ -123,9 +126,9 @@ export function HazardsPanel({ game }: { game: Game }) {
               <label key={k} className="bs-count">
                 {k}
                 <span className="mini-stepper">
-                  <button type="button" disabled={d[k] <= 0} onClick={() => setDice({ ...dice, [t.legionIndex]: { ...d, [k]: d[k] - 1 } })}>−</button>
+                  <button type="button" aria-label={`${k} −1`} disabled={d[k] <= 0} onClick={() => setDice({ ...dice, [t.legionIndex]: { ...d, [k]: d[k] - 1 } })}>−</button>
                   <b>{d[k]}</b>
-                  <button type="button" disabled={d[k] >= 2} onClick={() => setDice({ ...dice, [t.legionIndex]: { ...d, [k]: d[k] + 1 } })}>+</button>
+                  <button type="button" aria-label={`${k} +1`} disabled={d[k] >= 2} onClick={() => setDice({ ...dice, [t.legionIndex]: { ...d, [k]: d[k] + 1 } })}>+</button>
                 </span>
               </label>
             ))}
@@ -143,6 +146,7 @@ export function HazardsPanel({ game }: { game: Game }) {
       >
         Apply storms
       </button>
+      <RuleInfo id="storms" />
     </div>
   );
 }
@@ -167,6 +171,7 @@ export function SpicePanel({ game }: { game: Game }) {
     <div className="pp">
       <div className="pp-row">
         <Icon name="spice" size={16} />
+        <RuleInfo id="spice-harvest" />
         <label className="bs-count pp-spice">
           Spice collected
           <span className="mini-stepper">

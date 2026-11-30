@@ -20,6 +20,9 @@ import { ATREIDES_ACTION_DICE } from '../engine/state';
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../engine/atreidesCards';
 import { areaLabel } from '../ui/describeAction';
 import { Icon } from './icons';
+import { RuleInfo } from './RuleInfo';
+import { canTroopTransport } from '../engine/movement';
+import { AREAS } from '../engine/board';
 import type { Game } from './useGame';
 
 export function YouSheet({ game, initialStationPick }: { game: Game; initialStationPick?: string | null }) {
@@ -54,6 +57,10 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
   const unrevealed = s.sietches.filter((si) => !si.revealed && !si.destroyed);
   const liveSettlements = s.settlements.filter((st) => !st.destroyed);
   const sgBanned = scoutingBanned(s.spice.activeBans);
+  // Solo ornithopter rule (p42): no voluntary reveal in a sector connected to an air zone
+  // holding an ornithopter (a forced reveal when attacked still happens).
+  const orniZones = s.vehicles.filter((v) => v.type === 'ornithopter').map((v) => v.location);
+  const orniCovered = (area: string) => canTroopTransport(AREAS[area].sector, orniZones);
 
   const reveal = (area: string, rank: 1 | 2 | 3, voluntary: boolean) => {
     let next: GameState = {
@@ -104,6 +111,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
         <span className={`ap-tag ${desertPowerAvailable(s) ? 'target' : ''}`}>
           ◈ Desert Power {desertPowerAvailable(s) ? 'available' : 'not available'}
         </span>
+        <RuleInfo id="desert-power" />
       </div>
       <p className="sheet-hint">
         You and the Harkonnen alternate actions (you act first). Desert Power needs fewer unused
@@ -111,6 +119,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
         token counts as an extra die (adjust here).
       </p>
 
+      <p className="sheet-hint">How the game ends <RuleInfo id="victory" /></p>
       <div className="presc-dials">
         {PRESCIENCE_MARKERS.map((m, i) => (
           <div key={m.key} className={`dial ${m.color}`}>
@@ -139,7 +148,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
         Objective's targets — the app announces your victory when all three are met.
       </p>
 
-      <h3 className="ys-h"><Icon name="spice" size={15} /> Testing stations</h3>
+      <h3 className="ys-h"><Icon name="spice" size={15} /> Testing stations <RuleInfo id="testing-station" /></h3>
       {stations.length === 0 ? (
         <p className="sheet-hint">All stations taken.</p>
       ) : (
@@ -188,13 +197,27 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
                     {r}
                   </button>
                 ))}
-                <button
-                  className="as-btn"
-                  title={sgBanned ? 'Spacing Guild ban — no reinforcements card' : 'Voluntary: +1 Harkonnen reinforcements card'}
-                  onClick={() => reveal(si.area, 1, true)}
-                >
-                  voluntary…
-                </button>
+                {orniCovered(si.area) ? (
+                  <span className="sheet-hint">
+                    no voluntary reveal — an ornithopter covers this sector <RuleInfo id="reveal-ornithopter" />
+                  </span>
+                ) : (
+                  <>
+                    <span className="sheet-hint">voluntary:</span>
+                    <RuleInfo id="voluntary-reveal" />
+                    {[1, 2, 3].map((r) => (
+                      <button
+                        key={`v${r}`}
+                        className="as-btn"
+                        aria-label={`Voluntary reveal rank ${r}`}
+                        title={sgBanned ? 'Spacing Guild ban — no reinforcements card' : 'Voluntary: +1 Harkonnen reinforcements card'}
+                        onClick={() => reveal(si.area, r as 1 | 2 | 3, true)}
+                      >
+                        {r}✦
+                      </button>
+                    ))}
+                  </>
+                )}
                 <button className="ap-close" onClick={() => setRevealPick(null)}>✕</button>
               </span>
             ) : (
@@ -250,7 +273,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
       </select>
       {refCard && <p className="ys-cardtext">{refCard.text}</p>}
 
-      <h3 className="ys-h"><Icon name="mentat" size={15} /> Harkonnen gain a Bene Gesserit token</h3>
+      <h3 className="ys-h"><Icon name="mentat" size={15} /> Harkonnen gain a Bene Gesserit token <RuleInfo id="bene-gesserit" /></h3>
       <p className="sheet-hint">Unused Harkonnen dice: <b>{s.harkonnenUnusedDice}</b>. Is a die still set aside on the SMF board?</p>
       <div className="as-tools">
         <button

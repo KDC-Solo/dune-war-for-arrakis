@@ -291,10 +291,12 @@ export function resolveBattleRound(session: BattleSession, r: RollOutcome): Batt
   const chooseDef = session.ctx.chooseDefenderCasualties ?? ((d: Legion, h: number) => applyHitsFor(d, h).legion);
   const { discards } = battleRoundSetup(session);
 
-  // Assaulting a defended settlement/sietch: the attacker pays 1 hit to CONTINUE the battle —
-  // charged at the start of every round after the first (ceasing instead costs nothing).
+  // Assaulting a defended settlement: the attacker pays 1 hit to CONTINUE the battle — charged
+  // at the start of every round after the first (ceasing instead costs nothing). Solo exception
+  // (rulebook p41): "The Harkonnens do not need to take 1 Hit to continue the battle when
+  // attacking a Sietch when playing solo" — so only an Atreides attacker ever pays.
   let preAttacker = session.attacker;
-  if (session.ctx.defenderSettlementRank && session.rounds > 0) {
+  if (session.ctx.defenderSettlementRank && session.rounds > 0 && session.ctx.attacker.faction === 'atreides') {
     preAttacker = applyHitsFor(preAttacker, 1).legion;
     if (eliminated(preAttacker)) {
       return { ...session, attacker: preAttacker, rounds: session.rounds + 1, status: evalStatus(preAttacker, session.defender) };

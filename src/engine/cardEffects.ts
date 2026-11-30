@@ -70,7 +70,7 @@ const TOKEN_HINT =
 const hasSardaukar = (l: Legion) => l.units.special_elite > 0;
 
 /** Area of the Harkonnen legion containing the named leader, if on the board. */
-function legionAreaOf(s: GameState, name: string): string | null {
+export function legionAreaOf(s: GameState, name: string): string | null {
   const leg = harkonnenLegions(s).find((l) =>
     l.leaders.some((ld) => ld.kind === "named" && ld.name === name && !ld.inRegenerationTank),
   );
@@ -78,7 +78,7 @@ function legionAreaOf(s: GameState, name: string): string | null {
 }
 
 /** Manual step carrying a move recommendation, or the fallback text when no move helps. */
-function moveStep(
+export function moveStep(
   s: GameState,
   fallback: string,
   pred?: (l: Legion) => boolean,
@@ -91,7 +91,7 @@ function moveStep(
 }
 
 /** Manual step carrying a full move-or-attack recommendation. */
-function moveOrAttackStep(
+export function moveOrAttackStep(
   s: GameState,
   fallback: string,
   pred?: (l: Legion) => boolean,
@@ -123,7 +123,7 @@ function artilleryTarget(s: GameState, extraArea?: string | null): string | null
 }
 
 /** Leader-placement step from the deploy priority (priority named → named → Bashar). */
-function deployLeaderStep(s: GameState, area: string, fallback: string): EffectStep {
+export function deployLeaderStep(s: GameState, area: string, fallback: string): EffectStep {
   const leader = chooseDeployLeader(s);
   return leader ? placeLeader(leader, area) : manual(fallback);
 }
@@ -203,9 +203,10 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     steps.push(moveStep(after, "Then move any Legion — no useful move found; you may skip."));
     return steps;
   },
+  // Solo override (p42): the first copy waits beside the board; the second triggers the effect.
   hawats_scheming: () => [
     manual(
-      "Free action: discard 2 or 3 Hawat's Scheming cards to remove Thufir Hawat from the game; then Gaius Helen Mohiam enters play. (Not played/discarded the usual way.)",
+      "Solo: if no Hawat's Scheming is waiting beside the board, place this one there — no effect yet. If one is already waiting, discard both and apply the effect: remove Thufir Hawat from the game; Gaius Helen Mohiam enters play.",
     ),
   ],
   evidence_of_rebellion: (s) => {
@@ -571,6 +572,33 @@ export function resolveCardPlay(
   const build = CARD_STEPS[id];
   const steps = build ? build(s) : [manual(card.text)];
   return { id, name: card.name, steps };
+}
+
+/**
+ * Commit a played Harkonnen planning card: the card leaves its draw pile, its auto steps apply,
+ * and it lands in that deck's discard pile — or, when no part of it could be resolved, on the
+ * Reinforcements deck instead (solo p40: "the card has no effect and is placed on the
+ * Reinforcements deck").
+ */
+export function commitCardPlay(
+  s: GameState,
+  id: string,
+  opts: { noEffect?: boolean } = {},
+): GameState {
+  const card = cardById(id);
+  const res = resolveCardPlay(id, s);
+  if (!card || !res) return s;
+  const deck = card.deck;
+  const base = opts.noEffect ? s : applyEffectSteps(s, res.steps);
+  const planning = { ...base.decks.planning, [deck]: Math.max(0, base.decks.planning[deck] - 1) };
+  const decks = opts.noEffect
+    ? { ...base.decks, planning, reinforcements: (base.decks.reinforcements ?? 0) + 1 }
+    : {
+        ...base.decks,
+        planning,
+        planningDiscard: { ...base.decks.planningDiscard, [deck]: base.decks.planningDiscard[deck] + 1 },
+      };
+  return { ...base, decks };
 }
 
 /** Which card ids have a structured (non-fallback) step encoding. */

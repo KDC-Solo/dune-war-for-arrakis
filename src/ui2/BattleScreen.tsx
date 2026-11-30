@@ -24,6 +24,7 @@ import { revealDeploymentTokens } from '../engine/revealTokens';
 import { combatDiceDiscardBanned } from '../engine/imperiumBans';
 import { areaLabel } from '../ui/describeAction';
 import { Icon } from './icons';
+import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 
 const emptyRaw = (): RawRoll => ({ hits: 0, shields: 0, specials: 0 });
@@ -236,6 +237,7 @@ export function BattleScreen({
                 <input type="checkbox" checked={surprise} onChange={(e) => setSurprise(e.target.checked)} />
                 Surprise attack (+1 attacker result, first round)
               </label>
+              <RuleInfo id="surprise" />
               {attacker.deploymentTokens > 0 && (
                 <div className="bs-rollrow">
                   <strong>{atkName} ×{attacker.deploymentTokens}</strong>
@@ -268,6 +270,7 @@ export function BattleScreen({
                 <p className="bs-note">
                   The {defenderFaction === 'atreides' ? 'sietch' : 'settlement'} is undefended — the
                   battle is automatically won, no combat roll required (rulebook p27).
+                  <RuleInfo id="undefended" />
                 </p>
               ) : (
                 <label className="bs-surprise">
@@ -300,11 +303,13 @@ export function BattleScreen({
                     : session.reinforcements > 0
                       ? ' — none needed this round.'
                       : ' — empty.'}
+                <RuleInfo id="reinforcements" />
               </p>
               <div className="bs-rollrow atreides">
                 <strong>Your planning cards</strong>
                 <Count label="Discards" value={atCards} onChange={setAtCards} max={Math.max(0, 6 - atBase)} />
                 <span className="bs-note">+1 die each — discard them from your hand</span>
+                <RuleInfo id="hand-discards" />
               </div>
               <p className="bs-note">
                 Roll <b>{attackerDice}</b> {atkName} and <b>{defenderDice}</b> {defName} dice, then enter the results:
@@ -314,6 +319,10 @@ export function BattleScreen({
                 you roll into its combat strip (a generic Naib/Bashar = 1 hit).
                 {defenseRank ? ` The defender rolls +${defenseRank} for the ${defenderFaction === 'atreides' ? 'sietch' : 'settlement'} rank.` : ''}
                 {setup.surprise ? ' Surprise attack: +1 attacker die this round.' : ''}
+                <RuleInfo id="battle-dice" />
+                <RuleInfo id="harkonnen-hits" label="bot casualties" />
+                {attackerFaction === 'harkonnen' && <RuleInfo id="harkonnen-cease" label="when it stops" />}
+                {attackerFaction === 'harkonnen' && sietch && <RuleInfo id="continue-hit" label="no continue cost" />}
               </p>
               <div className={`bs-rollrow ${attackerFaction}`}>
                 <strong>{atkName}</strong>
@@ -336,6 +345,7 @@ export function BattleScreen({
               {attackerFaction === 'atreides' && defenseRank && (
                 <p className="bs-note bs-hintline">
                   Assaulting a defended settlement costs 1 hit per continued round (applied automatically).
+                  <RuleInfo id="continue-hit" />
                 </p>
               )}
             </div>

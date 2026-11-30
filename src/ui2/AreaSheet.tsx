@@ -15,6 +15,7 @@ import { NAMED_LEADERS } from '../engine/leaders';
 import { ATREIDES_LEADERS } from '../engine/atreidesLeaders';
 import { areaLabel } from '../ui/describeAction';
 import { Icon } from './icons';
+import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 
 export interface MovePick {
@@ -262,9 +263,13 @@ export function AreaSheet({
               <Icon name="settlement" size={13} /> Settlement {settlement.destroyed ? '· destroyed' : `· rank ${settlement.rank}`}
             </span>
           )}
+          {settlement && !settlement.destroyed && <RuleInfo id="garrison" />}
           {s.targetSietchId === area && <span className="ap-tag target"><Icon name="objective" size={13} /> Target sietch</span>}
+          {s.targetSietchId === area && <RuleInfo id="target-sietch" />}
           {station && <span className="ap-tag target"><Icon name="prescience" size={13} /> Station{station.revealed ? ' · taken' : ''}</span>}
+          {station && !station.revealed && <RuleInfo id="testing-station" />}
           {worm >= 0 && <span className="ap-tag target"><Icon name="wormsign" size={13} /> Wormsign</span>}
+          {worm >= 0 && <RuleInfo id="wormsign-entry" />}
           {sand >= 0 && <span className="ap-tag target"><Icon name="sandworm" size={13} /> Sandworm</span>}
           {s.vehicles.filter((v) => v.location === area && v.type === 'harvester').length > 0 && (
             <span className="ap-tag harkonnen"><Icon name="harvester" size={13} /> Harvester</span>
@@ -371,6 +376,9 @@ export function AreaSheet({
             <button type="button" className="as-btn" onClick={() => sandwormArrives({ saveHarvester: true })}>
               <Icon name="sandworm" size={15} /> Sandworm (carryall saves harvester)
             </button>
+          )}
+          {harvester >= 0 && carryallNearby && (
+            <RuleInfo id="carryall-save" />
           )}
           {desert && harvester < 0 && sand < 0 &&
             s.vehicles.filter((v) => v.type === 'harvester').length < COMPONENTS.vehicles.harvester && (

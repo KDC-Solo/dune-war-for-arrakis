@@ -3,6 +3,55 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.2.0] — 2026-11-30
+
+Full rules re-audit against the rulebook's Mahdi Solo Mode (pp37–42) and FAQ 3.1, plus in-app
+rule explanations.
+
+### Added
+- **ⓘ rule buttons everywhere the app restricts or automates something.** Tap one for a
+  plain-language explanation and the exact rulebook page (or FAQ entry) — 30 rules covered:
+  the reroll rule, Harkonnen dice, Target Sietch / temporary targets, Imperium Bans, Mahdi's
+  picks, card draws and no-effect cards, Mentat, battle dice, Reinforcements, hand discards,
+  the continue-hit cost and its solo exemption, Harkonnen cease and casualty order, surprise
+  attacks, undefended strongholds, troop transport, legal moves and stacking, garrison tokens,
+  wormsign entry and flipping, carryall rescue, Coriolis storms, spice spending, Desert Power,
+  voluntary reveals and the ornithopter block, testing stations, Bene Gesserit, victory, and
+  Hawat's Scheming. A test keeps every entry wired to a button and cited to a page.
+
+### Fixed
+- **The Harkonnen no longer pay a hit to continue a battle against a sietch** (solo p41
+  exemption); an Atreides attacker still pays against a Harkonnen settlement.
+- **Card "draw" effects feed the Reinforcements deck**, alternating House Harkonnen / Corrino
+  Ally (solo p40) — previously the cards just vanished from the piles. An exhausted Harkonnen
+  pile reshuffles its discards (p42).
+- **Played Harkonnen cards land in their deck's discard pile**, and a card that can't be resolved
+  at all can be sent to the Reinforcements deck instead ("No effect → Reinforcements", p40).
+  All-manual cards now get a "Done — card resolved" commit, so every play is logged and undoable.
+- **A destroyed Target Sietch is replaced at once** with a new tactical draw (p37) instead of
+  leaving the bot without a target.
+- **Solo reroll rule**: a Harkonnen die face whose dashboard slots are full (3, or 2 for
+  Deployment/House) is disabled with a "roll the die again" hint (p38).
+- **Voluntary sietch reveals record the real rank** and are blocked in sectors covered by an
+  ornithopter (p42 / FAQ); forced reveals are unaffected.
+- **Solo card overrides**: Hawat's Scheming (first copy waits beside the board, p42); Truthtrance
+  (choose the bot's next die result, p42); Thufir / Gaius specials draw 3 and play them.
+
+### Changed
+- **The bot resolves its leader specials** like its cards: Baron (regular→elite swaps by the
+  House priority), Shaddam (elite→Sardaukar), Aramsham (settlement drop + leader), Feyd
+  (move/attack pick), Rabban (move pick) — all with concrete areas.
+- Mentat directive explains which deck to start from (top discard), per p40.
+
+### Tests
+- **Every card has an E2E test** (`e2e/cards.spec.ts`, 76 tests): all 34 Harkonnen planning cards
+  played through the UI and checked against the engine, all 7 leader specials, and all 34
+  Atreides cards' reference text.
+- **Start-to-finish campaign** (`e2e/campaign.spec.ts`): both sides act every phase — Atreides
+  moves, Harkonnen dice and Mentat card plays, battles, wormsign flips into a sandworm, storms,
+  spice — until the Atreides win by prescience; plus the reroll rule, Target Sietch redraw, and
+  the ⓘ explanations opening with their rulebook citations.
+
 ## [1.1.5] — 2026-07-15
 
 ### Changed

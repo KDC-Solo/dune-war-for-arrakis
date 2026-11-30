@@ -63,11 +63,23 @@ describe('applyCardSteps', () => {
     expect(harkAt(next, 'arrakeen')?.units.elite).toBe(1);
   });
 
-  it('draws cards by decrementing the planning pile', () => {
+  it('draws cards alternating decks onto the reinforcements deck (solo p40)', () => {
     const s = sampleState();
-    const r = resolveCardPlay('spotter_control', s)!; // discard wormsigns (manual) + draw 2 (auto)
+    const r = resolveCardPlay('spotter_control', s)!; // discard wormsigns + draw 2 (auto)
     const next = applyCardSteps(s, r.steps);
-    expect(next.decks.planning.house_harkonnen).toBe(s.decks.planning.house_harkonnen - 2);
+    expect(next.decks.planning.house_harkonnen).toBe(s.decks.planning.house_harkonnen - 1);
+    expect(next.decks.planning.corrino_ally).toBe(s.decks.planning.corrino_ally - 1);
+    expect(next.decks.reinforcements).toBe(s.decks.reinforcements + 2);
+  });
+
+  it('reshuffles an exhausted Harkonnen pile from its discards (solo p42)', () => {
+    const s = sampleState();
+    s.decks.planning.house_harkonnen = 0;
+    s.decks.planningDiscard.house_harkonnen = 5;
+    const next = applyCardSteps(s, resolveCardPlay('sandmasters', s)!.steps); // draw 1
+    expect(next.decks.planning.house_harkonnen).toBe(4);
+    expect(next.decks.planningDiscard.house_harkonnen).toBe(0);
+    expect(next.decks.reinforcements).toBe(s.decks.reinforcements + 1);
   });
 
   it('places vehicles via the placement engine', () => {
@@ -75,7 +87,7 @@ describe('applyCardSteps', () => {
     const r = resolveCardPlay('sandmasters', s)!; // 3 harvesters + draw 1
     const next = applyCardSteps(s, r.steps);
     expect(next.vehicles.filter((v) => v.type === 'harvester').length).toBeGreaterThan(0);
-    expect(next.decks.planning.house_harkonnen).toBe(s.decks.planning.house_harkonnen - 1);
+    expect(next.decks.reinforcements).toBe(s.decks.reinforcements + 1);
   });
 
   it('leaves manual steps unapplied (no state change from them)', () => {

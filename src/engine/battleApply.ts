@@ -10,7 +10,7 @@ import { battleReserveDelta, type BattleSession } from './combat';
 import { applyReserveDelta } from './reserve';
 import { upsertLegion, tokenPoolShortNote } from './applyAction';
 import { areaLabel } from './describeArea';
-import { SUPREMACY_WIN } from './round';
+import { SUPREMACY_WIN, TACTICAL_CARDS, shuffle, reselectTargetSietch } from './round';
 
 const isEmpty = (l: Legion) =>
   l.units.regular + l.units.elite + l.units.special_elite + l.deploymentTokens === 0 && l.leaders.length === 0;
@@ -104,7 +104,15 @@ export function commitBattle(s: GameState, session: BattleSession): CommitBattle
         ? ((destroyedSietch = true), (destroyedSietchRank = si.rank ?? 0), { ...si, destroyed: true, revealed: true })
         : si,
     );
-    if (destroyedSietch && targetSietchId === def.area) targetSietchId = null;
+    // A destroyed Target Sietch is replaced at once (solo p37): draw tactical cards until one
+    // shows a different sector from the harvesting sector and a sietch still in play.
+    if (destroyedSietch && targetSietchId === def.area) {
+      const gone = (id: string) => id === def.area || s.sietches.some((x) => x.area === id && x.destroyed);
+      targetSietchId = s.harvestingSector
+        ? reselectTargetSietch(shuffle(TACTICAL_CARDS), s.harvestingSector, gone)
+        : null;
+      if (targetSietchId) advanceNotes.push(`New Target Sietch drawn: ${areaLabel(targetSietchId)}.`);
+    }
     // A destroyed sietch immediately scores supremacy equal to its rank (rulebook p27).
     if (destroyedSietch && destroyedSietchRank > 0) {
       tracks = { ...tracks, supremacy: Math.min(SUPREMACY_WIN, tracks.supremacy + destroyedSietchRank) };

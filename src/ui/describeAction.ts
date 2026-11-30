@@ -86,7 +86,7 @@ export function describeAction(a: HarkonnenAction): string {
       return `Deploy ${lines.join("; ")}.`;
     }
     case "mentat":
-      return "Mentat: draw 2 planning cards (alternating House Harkonnen / Corrino Ally) and play them immediately.";
+      return "Mentat: draw 2 planning cards and play them immediately, alternating decks — start with Corrino Ally if the top discard is a Harkonnen card, with House Harkonnen if it is a Corrino card or the discard pile is empty. Play each under Harkonnen sheet → Play a card.";
     case "house_replace":
       return `House: replace ${a.count} regular unit${a.count === 1 ? "" : "s"} with elite${
         a.count === 1 ? "" : "s"

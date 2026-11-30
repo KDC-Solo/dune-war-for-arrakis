@@ -296,6 +296,10 @@ export interface GameState {
   /** Harkonnen action dice resolved so far this round (reset by setupRound). Optional for
    *  save-compatibility — absent means 0. The SMF active row caps how many are available. */
   harkonnenDiceUsed?: number;
+  /** Faces of the Harkonnen dice spent this round, in order (reset by setupRound). Drives the
+   *  solo reroll rule: a face whose dashboard slots are full must be rolled again. Optional
+   *  for save-compatibility. */
+  harkonnenSpentFaces?: ActionResult[];
   /** Atreides action dice spent so far this round (reset by setupRound). Optional for
    *  save-compatibility — absent means 0. The pool is ATREIDES_ACTION_DICE (physical dice;
    *  a Bene Gesserit token slotted as a die effectively adds one — adjust the counter). */
@@ -304,6 +308,16 @@ export interface GameState {
 
 /** The Atreides action-dice pool (component list: 4 dice; the Harkonnen pool comes from SMF). */
 export const ATREIDES_ACTION_DICE = 4;
+
+/**
+ * Solo reroll rule (p38): "if there are ever 3 spent Action dice on the Harkonnen dashboard
+ * showing the same result and you get that result rolling an unused Action die, you must roll
+ * it again" — the dashboard caps Deployment/House at 2 (Truthtrance solo note).
+ */
+export function mustReroll(s: GameState, face: ActionResult): boolean {
+  const spent = (s.harkonnenSpentFaces ?? []).filter((f) => f === face).length;
+  return spent >= DASHBOARD_SLOTS.harkonnen[face];
+}
 
 // ---------------------------------------------------------------------------
 // Component reference counts (from the rulebook component list)

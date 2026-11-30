@@ -276,6 +276,53 @@ export function chooseEliteSwaps(
 }
 
 /**
+ * "Replace N Regular Units on the board with Elite Units" — the HOUSE-action priority (solo
+ * p40): legions closest to a sietch first, then the highest combat power relative to that
+ * sietch's defender, then closest to the target sietch. Capped by Elites in the reserve.
+ */
+export function chooseRegularSwaps(
+  s: GameState,
+  n: number,
+): { area: string; count: number }[] {
+  const target = marchTarget(s);
+  const live = s.sietches.filter((si) => !si.destroyed).map((si) => si.area);
+  const nearest = (area: string) => {
+    let best: string | null = null;
+    let d = Infinity;
+    for (const si of live) {
+      const x = harkonnenDistance(area, si);
+      if (x < d) {
+        d = x;
+        best = si;
+      }
+    }
+    return { d, sietch: best };
+  };
+  let left = Math.min(n, s.harkonnenReserve.units.elite);
+  const cands = harkonnenLegions(s)
+    .filter((l) => l.units.regular > 0)
+    .map((l) => {
+      const near = nearest(l.area);
+      const def = near.sietch ? legionAt(s, near.sietch, "atreides") : undefined;
+      return {
+        l,
+        d: near.d,
+        diff: combatPower(l) - (def ? combatPower(def) : 0),
+        t: distTo(l.area, target),
+      };
+    })
+    .sort((a, b) => a.d - b.d || b.diff - a.diff || a.t - b.t || a.l.area.localeCompare(b.l.area));
+  const out: { area: string; count: number }[] = [];
+  for (const c of cands) {
+    if (left <= 0) break;
+    const count = Math.min(left, c.l.units.regular);
+    out.push({ area: c.l.area, count });
+    left -= count;
+  }
+  return out;
+}
+
+/**
  * Troop Carriers: teleport a settlement legion to a friendly legion nearer the front. Only pairs
  * where the destination is strictly closer to the march target than the source qualify (moving
  * troops backwards never helps); the destination must have stacking room.

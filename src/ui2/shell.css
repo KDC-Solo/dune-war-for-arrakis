@@ -822,3 +822,29 @@ html[data-ui='v2'] .wizard .wizard-dot.done { background: var(--fremen); border-
 .bs-rank { flex: 1; animation: none; }
 
 .bs-from { font-size: 0.75em; opacity: 0.75; font-weight: 500; }
+
+/* ⓘ rule explanations */
+.rule-info {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; height: 22px; padding: 0 4px; margin-left: 4px;
+  border: 1px solid var(--line); border-radius: var(--r-pill);
+  background: transparent; color: inherit; font-size: 13px; line-height: 1;
+  cursor: pointer; vertical-align: middle; opacity: 0.85;
+}
+.rule-info:hover, .rule-info:focus-visible { opacity: 1; }
+.rule-info-label { font-size: 12px; }
+.rule-veil {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(0, 0, 0, 0.35); padding: 16px;
+}
+.rule-card {
+  max-width: 520px; width: 100%; max-height: 70vh; overflow-y: auto;
+  background: var(--bone); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-card);
+  padding: 14px 16px; box-shadow: var(--shadow);
+  font-size: 15px; line-height: 1.45;
+}
+.rule-card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.rule-card p { margin: 6px 0; }
+.rule-source { font-size: var(--fs-small); color: var(--ink-soft); }

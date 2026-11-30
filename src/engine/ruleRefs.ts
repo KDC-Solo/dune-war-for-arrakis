@@ -1,0 +1,203 @@
+// Rules registry for the in-app ⓘ buttons: each tricky or restrictive rule the app enforces,
+// explained in plain words, with where to find it in the printed rulebook (Dune_Rulebook_2_web,
+// "p" = page) or the official FAQ 3.1. Keep entries short — the point is to spare a trip to
+// the book at the table; the citation is there when you want the full text.
+
+export interface RuleRef {
+  title: string;
+  /** Plain-language explanation (1–4 sentences). */
+  body: string;
+  /** Where it is printed. */
+  source: string;
+}
+
+export const RULES = {
+  'mahdi-picks': {
+    title: 'Who makes the Harkonnen choices',
+    body:
+      'When a Harkonnen card or action leaves a choice ("of your choice", "any Legion"), solo play lets you pick the option best for the Harkonnen. The app makes that pick for you with the same criteria the dice use — closest to the Target Sietch, strongest legion — so you never choose against yourself. Picks are marked "Mahdi\'s pick".',
+    source: 'Rulebook p37 — Mahdi Solo Mode, "If you can, you choose"; p40 (card effects resolve toward the Target Sietch)',
+  },
+  'harkonnen-dice': {
+    title: 'Harkonnen action dice',
+    body:
+      'The Harkonnen dice are not rolled together: after each of your action turns, roll 1 unused Harkonnen die and resolve it at once. How many dice they get comes from the lowest Imperium marker on The Spice Must Flow board.',
+    source: 'Rulebook p38 — Mahdi Solo Mode, 2. Action Resolution',
+  },
+  reroll: {
+    title: 'Reroll rule (full dashboard slots)',
+    body:
+      'Spent Harkonnen dice stay on the dashboard showing their face. If 3 spent dice already show a result (2 for Deployment and House — those boxes only have 2 slots) and you roll it again, roll the die again until you get a different result. A disabled face means its slots are full.',
+    source: 'Rulebook p38 — Mahdi Solo Mode, 2. Action Resolution; p42 (Truthtrance note on slot counts)',
+  },
+  'target-sietch': {
+    title: 'Target Sietch & temporary targets',
+    body:
+      'Each round the second tactical card names the Target Sietch the Harkonnen march on. If it is destroyed mid-round, a new card is drawn at once (different sector from the harvesting sector, sietch still in play). If no Harkonnen legion can beat its defenders, the legions temporarily head for the nearest beatable sietch instead.',
+    source: 'Rulebook p37 — Start of the Round; p40 — Harkonnen Movement Criteria',
+  },
+  'imperium-bans': {
+    title: 'Imperium Bans',
+    body:
+      'A marker on the bottom row of The Spice Must Flow activates its ban: CHOAM lowers the Harkonnen stacking limit to 5, the Spacing Guild stops voluntary reveals from feeding the Reinforcements deck, the Landsraad stops the Harkonnen discarding Reinforcements for combat dice.',
+    source: 'Rulebook p21 — Imperium Bans; p42 — Spacing Guild / Landsraad Ban (solo)',
+  },
+  'card-draws': {
+    title: 'Harkonnen card draws go to Reinforcements',
+    body:
+      'When a Harkonnen card says "draw cards", draw them alternating House Harkonnen / Corrino Ally and put them facedown on the Reinforcements deck (they are not played). A card that says "play a card" draws AND plays the next one. An empty deck reshuffles its discards.',
+    source: 'Rulebook p40 — Mentat Action; p42 — Harkonnen Planning Cards',
+  },
+  'no-effect-card': {
+    title: 'A card that can\'t be resolved',
+    body:
+      'If no part of a Harkonnen card can be resolved for any reason, it has no effect and goes onto the Reinforcements deck instead of the discard pile.',
+    source: 'Rulebook p40 — Mentat Action, "Important"',
+  },
+  mentat: {
+    title: 'Mentat action',
+    body:
+      'Draw 2 cards and play them immediately, alternating decks. Start with Corrino Ally if the top of the discard pile is a Harkonnen card, with House Harkonnen if it is a Corrino card or the pile is empty.',
+    source: 'Rulebook p40 — Mentat Action',
+  },
+  'battle-dice': {
+    title: 'How many combat dice',
+    body:
+      'Each side rolls 1 die per unit (deployment tokens count, after being revealed) plus 1 per planning card discarded this round; a defender in a settlement or sietch adds its rank. Never more than 6. Leaders add no dice — each one turns a ✴ special into its combat ability.',
+    source: 'Rulebook p24–26 — Battles, Battle Sequence & Leader Combat Abilities',
+  },
+  reinforcements: {
+    title: 'Harkonnen Reinforcements deck',
+    body:
+      'Starts with 2 cards (1 Harkonnen + 1 Corrino). In every battle round — attacking or defending — the bot discards as many as needed to reach 6 dice. Blocked while the Landsraad Ban is active. Cards are never discarded from this deck otherwise.',
+    source: 'Rulebook p37 (setup); p41 — Harkonnen Planning Cards in Combat; p42 — Landsraad Ban',
+  },
+  'hand-discards': {
+    title: 'Discarding your planning cards in battle',
+    body:
+      'At the start of each combat round, starting with the attacker, either player may discard planning cards from hand for +1 combat die each (still max 6 dice).',
+    source: 'Rulebook p24 — Battle Sequence, step 1',
+  },
+  'continue-hit': {
+    title: 'Paying 1 hit to continue',
+    body:
+      'Attacking a defended settlement, the attacker must take 1 hit at the end of each round to keep fighting — or cease. Solo exception: the Harkonnen never pay this when attacking a sietch.',
+    source: 'Rulebook p26 — Battle Sequence step 4; p41 — Harkonnen Combat Criteria, "Important"',
+  },
+  'harkonnen-cease': {
+    title: 'When the Harkonnen stop fighting',
+    body:
+      'Harkonnen legions never retreat during a battle. They cease an attack only when, at the start of a round, their combat power is ≤ half the enemy\'s (counting individual units: Bashar 1, Regular/Named 2, Elite 3, Sardaukar 4). An attack also needs strictly more combat power to start.',
+    source: 'Rulebook p39 — Combat Power; p41 — End of the Battle',
+  },
+  'harkonnen-hits': {
+    title: 'Harkonnen casualties',
+    body:
+      'Hits on the bot: first remove extra leaders (Bashars first) down to 1, then turn Elites into Regulars, then Sardaukar into Regulars, then remove Regulars — but the last leader dies before the last Regular. The app applies this automatically.',
+    source: 'Rulebook p41 — Applying Hits',
+  },
+  surprise: {
+    title: 'Surprise attack',
+    body:
+      'Some actions and cards allow a Surprise Attack: the attacker adds 1 die to the first combat round only.',
+    source: 'Rulebook p24 — Battle Sequence, "Surprise attack"',
+  },
+  undefended: {
+    title: 'Undefended strongholds',
+    body:
+      'Attacking a sietch or settlement with no defending units wins automatically — no dice are rolled. A destroyed sietch scores its rank in Supremacy; a destroyed settlement advances all prescience markers by its rank.',
+    source: 'Rulebook p27 — Destroying Settlements',
+  },
+  'troop-transport': {
+    title: 'Troop transport (ornithopter)',
+    body:
+      'A Harkonnen legion may use 1 ornithopter in an air zone connected to the sector it starts in to move or attack 1 extra area away, jumping over impassable borders, enemy legions or sandworms. The ornithopter is removed when used. Max 1 per turn; in solo, ornithopters can\'t be used to attack legions.',
+    source: 'Rulebook p23 — Troop-Transport; p39 — Attack a Legion, "Important"',
+  },
+  'move-rules': {
+    title: 'Where a legion may move',
+    body:
+      'Move to an adjacent free area: no enemy units or settlement, no sandworm, and room under the stacking limit (6 units, 5 under the CHOAM Ban). Solo Harkonnen ignore impassable borders. Atreides may sandride along wormsign/sandworm chains.',
+    source: 'Rulebook p22 — Movement & Stacking Limit; p23 — Sandriding; p41 (Harkonnen ignore impassable borders)',
+  },
+  garrison: {
+    title: 'Settlement garrison tokens',
+    body:
+      'Whenever a Harkonnen legion leaves an area with a settlement, place 2 Harkonnen deployment tokens there (1 black, 1 silver) from the pool. If the pool is empty, first reveal 2 tokens of your choice on the board, then place those.',
+    source: 'Rulebook p41 — Placing Harkonnen Deployment Tokens; p42 — Harkonnen Deployment Tokens',
+  },
+  'wormsign-entry': {
+    title: 'A Harkonnen legion enters a wormsign',
+    body:
+      'When a Harkonnen legion enters (or advances into) an area with a wormsign token, flip and resolve it immediately. Atreides legions never trigger wormsigns.',
+    source: 'Rulebook p30 — Wormsigns & Sandworms',
+  },
+  'wormsign-flip': {
+    title: 'Resolving wormsigns (Desert Hazards)',
+    body:
+      'Flip every sign: Sand = false alarm. Sandworm = place a sandworm. Burrowing worm = sandworm only in deep desert. At most 4 signs spawn worms per phase (you discard the excess). Then: a harvester alone is destroyed (unless a carryall saves it); a Harkonnen legion must retreat, and if it can\'t, the worm attacks it. All tokens then shuffle back into the pool.',
+    source: 'Rulebook p20 — 3. Desert Hazards; FAQ 3.1 (Harkonnen do retreat from sandworms)',
+  },
+  'carryall-save': {
+    title: 'Carryall rescue',
+    body:
+      'Only during Desert Hazards: when a sandworm would destroy a harvester, remove a carryall from an air zone connected to that sector instead. The harvester stays and the sandworm is still placed.',
+    source: 'Rulebook p20 — Carryalls; p30 (not during Action Resolution)',
+  },
+  storms: {
+    title: 'Coriolis storms',
+    body:
+      'Every Harkonnen legion on plateau, minor erg or desert is exposed (except the 5 central plateaus ringed by mountains; mountains are always safe). Roll 2 combat dice per legion: each sword is 1 hit, each ✴ is 2 hits in deep desert, 1 in desert, 0 on plateau/minor erg. Hits follow the Harkonnen casualty order.',
+    source: 'Rulebook p20 — 2. Resolve Coriolis Storms; p38 (solo hit criteria)',
+  },
+  'spice-harvest': {
+    title: 'Spending Harkonnen spice',
+    body:
+      'Collect 1 spice per desert harvester, 2 per deep desert. Spend it all to stop Imperium markers dropping (3 raises, 2 keeps, 0 drops), lowest first; extra spice raises the lowest. With every marker at the top and 7+ spice, the Harkonnen score 1 Supremacy instead. Leftover goes to the Spice Reserve (max 1). No stockpiling in solo.',
+    source: 'Rulebook p21 — 4. Spice Harvesting; p38 — solo spending criteria',
+  },
+  'desert-power': {
+    title: 'Desert Power availability',
+    body:
+      'A Desert Power action costs no die, but you may only take it when you have fewer unused action dice than the Harkonnen (or a card/special grants it). Harkonnen "unused" dice are those not yet rolled and not locked on The Spice Must Flow board.',
+    source: 'Rulebook p18 — Desert Power; p42 — Harkonnen Unused Action Dice',
+  },
+  'voluntary-reveal': {
+    title: 'Voluntary reveals feed the bot',
+    body:
+      'Each sietch or Atreides deployment token you reveal voluntarily (Guerrilla Training) adds 1 Harkonnen planning card to the Reinforcements deck — unless the Spacing Guild Ban is active. Reveals forced by an attack don\'t count.',
+    source: 'Rulebook p42 — Revealing a Sietch or a Deployment Token',
+  },
+  'reveal-ornithopter': {
+    title: 'No voluntary reveal under ornithopter cover',
+    body:
+      'You can never voluntarily reveal a sietch or deployment token in a sector connected to an air zone holding an ornithopter. You still reveal it when attacked, and attacking with a legion that holds tokens is allowed.',
+    source: 'Rulebook p42 — Ornithopters Special Rule; FAQ 3.1',
+  },
+  'testing-station': {
+    title: 'Ecological testing stations',
+    body:
+      'When an Atreides legion ends its move in (or advances into) a station\'s area, remove the station, reveal its symbol and advance that prescience marker 1 step.',
+    source: 'Rulebook p31 — Ecological Testing Stations',
+  },
+  'bene-gesserit': {
+    title: 'Harkonnen Bene Gesserit tokens',
+    body:
+      'When the Harkonnen would gain a Bene Gesserit token, they take 1 action die from The Spice Must Flow board into their unused dice instead; if none is left there, Supremacy advances 1 step.',
+    source: 'Rulebook p42 — Harkonnen Bene Gesserit Tokens',
+  },
+  victory: {
+    title: 'How the game ends',
+    body:
+      'The Harkonnen win when Supremacy reaches 10 — it advances 1 step every round end in solo, plus destroyed sietches (their rank) and spice surplus. You win when all three prescience markers reach your Secret Objective\'s targets.',
+    source: 'Rulebook p10 — Victory; p39 — End of the Round (solo)',
+  },
+  'hawats-scheming': {
+    title: "Hawat's Scheming (solo)",
+    body:
+      'The first copy played waits beside the board with no effect. When a second is played, discard both and apply the effect: Thufir Hawat leaves the game and Gaius Helen Mohiam enters play.',
+    source: 'Rulebook p42 — Hawat\'s Scheming',
+  },
+} satisfies Record<string, RuleRef>;
+
+export type RuleId = keyof typeof RULES;

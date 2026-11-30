@@ -266,3 +266,27 @@ describe('reinforcements for a DEFENDING Harkonnen legion (Atreides attack)', ()
     expect(battleRoundSetup(session).discards).toBe(0); // deck exhausted
   });
 });
+
+describe('continue-hit cost (solo p41)', () => {
+  const roll1 = { attacker: { hits: 0, shields: 0 }, defender: { hits: 0, shields: 0 } };
+  it('the Harkonnen never pay a hit to continue against a sietch', () => {
+    let s = beginBattle({
+      attacker: leg({ units: { regular: 4, elite: 0, special_elite: 0 } }),
+      defender: leg({ faction: 'atreides', area: 'sihaya_ridge', units: { regular: 2, elite: 0, special_elite: 0 } }),
+      defenderSettlementRank: 3,
+    });
+    s = resolveBattleRound(s, roll1);
+    s = resolveBattleRound(s, roll1); // round 2 would charge a continue hit in the 2-player rules
+    expect(s.attacker.units.regular).toBe(4);
+  });
+  it('an Atreides attacker still pays to continue against a Harkonnen settlement', () => {
+    let s = beginBattle({
+      attacker: { ...leg({ units: { regular: 4, elite: 0, special_elite: 0 } }), faction: 'atreides', area: 'arsunt' },
+      defender: leg({ area: 'carthag', units: { regular: 2, elite: 0, special_elite: 0 } }),
+      defenderSettlementRank: 2,
+    });
+    s = resolveBattleRound(s, roll1);
+    s = resolveBattleRound(s, roll1);
+    expect(s.attacker.units.regular).toBe(3);
+  });
+});

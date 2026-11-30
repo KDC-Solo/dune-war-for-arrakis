@@ -5,12 +5,13 @@ import { useMemo, useState } from 'react';
 import type { ImperiumPower, UnitType } from '../engine/state';
 import { availability, activeBans } from '../engine/spiceMustFlow';
 import { harkonnenFigureTally } from '../engine/figureBudget';
-import { resolveCardPlay } from '../engine/cardEffects';
+import { resolveCardPlay, commitCardPlay } from '../engine/cardEffects';
 import { resolveLeaderSpecial } from '../engine/leaderEffects';
 import { applyEffectSteps } from '../engine/effectSteps';
 import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../engine/planningCards';
 import { NAMED_LEADERS } from '../engine/leaders';
 import { Icon } from './icons';
+import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 import { AreaRef, AreaRefs, AzRef } from './refs';
 
@@ -82,9 +83,9 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
         <span><Icon name="harvester" size={16} /> Vehicles</span>
         <b>{avail.harvesters}·{avail.ornithopters}·{avail.carryalls}</b>
         <span><Icon name="objective" size={16} /> Target</span>
-        <b>{s.targetSietchId ? <AreaRef id={s.targetSietchId} /> : '—'}</b>
+        <b>{s.targetSietchId ? <AreaRef id={s.targetSietchId} /> : '—'} <RuleInfo id="target-sietch" /></b>
         <span><Icon name="ban" size={16} /> Bans</span>
-        <b>{s.spice.activeBans.length ? s.spice.activeBans.join(', ') : 'none'}</b>
+        <b>{s.spice.activeBans.length ? s.spice.activeBans.join(', ') : 'none'} <RuleInfo id="imperium-bans" /></b>
       </div>
 
       <h3 className="ys-h"><Icon name="spice" size={15} /> Imperium markers <span className="sheet-hint">(1 top … 5 ban)</span></h3>
@@ -175,7 +176,7 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
         </>
       )}
 
-      <h3 className="ys-h"><Icon name="log" size={15} /> Play a card or leader special</h3>
+      <h3 className="ys-h"><Icon name="log" size={15} /> Play a card or leader special <RuleInfo id="mahdi-picks" /> <RuleInfo id="card-draws" label="draws" /></h3>
       <select className="ts-select" value={sel} onChange={(e) => setSel(e.target.value)}>
         <option value="">— choose —</option>
         <optgroup label="House Harkonnen">
@@ -210,19 +211,40 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
               </li>
             ))}
           </ol>
-          {autoCount > 0 ? (
+          <div className="as-tools">
             <button
               className="g-primary"
               onClick={() => {
-                commit(applyEffectSteps(s, resolution.steps), { headline: sel.startsWith('card:') ? 'Card played' : 'Leader special', text: resolution.name });
+                const isCard = sel.startsWith('card:');
+                const next = isCard ? commitCardPlay(s, sel.slice(5)) : applyEffectSteps(s, resolution.steps);
+                commit(next, {
+                  headline: isCard ? 'Card played' : 'Leader special',
+                  text: resolution.name,
+                  note: autoCount > 0 ? `${autoCount} auto step${autoCount === 1 ? '' : 's'} applied` : undefined,
+                });
                 setSel('');
               }}
             >
-              Apply {autoCount} auto step{autoCount === 1 ? '' : 's'}
+              {autoCount > 0 ? `Apply ${autoCount} auto step${autoCount === 1 ? '' : 's'}` : 'Done — card resolved'}
             </button>
-          ) : (
-            <p className="sheet-hint">All steps are yours to resolve on the board.</p>
-          )}
+            {sel.startsWith('card:') && (
+              <button
+                className="as-btn"
+                onClick={() => {
+                  commit(commitCardPlay(s, sel.slice(5), { noEffect: true }), {
+                    headline: 'Card had no effect',
+                    text: `${resolution.name} → Reinforcements deck`,
+                  });
+                  setSel('');
+                }}
+              >
+                No effect → Reinforcements
+              </button>
+            )}
+            {sel.startsWith('card:') && <RuleInfo id="no-effect-card" />}
+            {sel === 'card:hawats_scheming' && <RuleInfo id="hawats-scheming" />}
+          </div>
+          {autoCount === 0 && <p className="sheet-hint">All steps are yours to resolve on the board.</p>}
         </>
       )}
     </>
