@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
-## [Unreleased]
+## [1.4.0] — 2026-12-01
 
 ### Added
 - **Atreides moves destroy lone harvesters (rulebook p33).** An Atreides legion that ends a
