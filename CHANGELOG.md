@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- **Atreides moves destroy lone harvesters (rulebook p33).** An Atreides legion that ends a
+  move — on foot or by sandriding along wormsigns/sandworms — in an area holding only a
+  harvester now removes it automatically ("Legion moved — harvester destroyed"). Battle
+  advances already did this.
+
+### Fixed
+- **Wormsigns under a Harkonnen legion can now be resolved.** Entering a wormsign (by a move
+  or an AI directive) only left a note in the log, and the area sheet hid its worm tools
+  whenever a legion was present — so the sign just sat there. Now the destination's sheet
+  opens with "flip it — Sand / Sandworm / Burrowing worm" (a burrowing worm only surfaces in
+  deep desert). A sandworm then lists the legal retreat areas for you to choose (adjacent,
+  free, no wormsign); with none, "Worm attacks" removes the worm and you record casualties.
+  The same panel covers signs flipped under Harkonnen legions in Desert Hazards.
+
 ## [1.3.1] — 2026-11-30
 
 ### Fixed

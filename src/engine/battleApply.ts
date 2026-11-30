@@ -77,7 +77,7 @@ export function commitBattle(s: GameState, session: BattleSession): CommitBattle
       if (dropped < 2) advanceNotes.push(tokenPoolShortNote(2 - dropped));
     }
     if (hkAttacking && s.wormsigns.some((w) => w.area === def.area)) {
-      advanceNotes.push('The advance enters a Wormsign — reveal and resolve it.');
+      advanceNotes.push('The advance enters a Wormsign — flip it and tap what it shows in that area\'s sheet.');
     }
     // A victorious Atreides legion advancing into an area with a harvester removes it (rulebook).
     if (!hkAttacking && vehicles.some((v) => v.type === 'harvester' && v.location === def.area)) {

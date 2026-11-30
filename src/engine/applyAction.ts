@@ -35,9 +35,8 @@ export function tokenPoolShortNote(shortfall: number): string {
 
 /** Note for a Harkonnen legion entering a wormsign area — the reveal happens physically. */
 export const WORMSIGN_ENTRY_NOTE =
-  'The legion enters a Wormsign — reveal and resolve it physically, then record the outcome ' +
-  'with the area-sheet worm tools (− Wormsign, Sandworm, “Sandworm (devours harvester)”; ' +
-  'edit the legion for any casualties).';
+  'The legion enters a Wormsign — flip it now and tap what it shows in the area sheet ' +
+  '(Sand / Sandworm / Burrowing worm); a sandworm makes the legion retreat or attacks it.';
 
 function mergeInto(target: Legion, src: Legion): Legion {
   return {
@@ -335,7 +334,19 @@ export function moveLegionUnits(
       reserve = { ...reserve, deploymentTokens: reserve.deploymentTokens - dropped };
     }
   }
-  return { ...s, legions, harkonnenReserve: reserve };
+  // An Atreides legion ending its move (ground or sandride) in an area holding only a harvester
+  // removes it — not an attack (rulebook p33, Destroying Harvesters). A legal Atreides move never
+  // ends among Harkonnen units, so any harvester there is alone.
+  const vehicles =
+    faction === "atreides" && harvesterAt(s, to)
+      ? s.vehicles.filter((v) => !(v.type === "harvester" && v.location === to))
+      : s.vehicles;
+  return { ...s, legions, harkonnenReserve: reserve, vehicles };
+}
+
+/** Whether a Harkonnen harvester sits in `area`. */
+export function harvesterAt(s: GameState, area: string): boolean {
+  return s.vehicles.some((v) => v.type === "harvester" && v.location === area);
 }
 
 // --- house: replace regulars with elites -----------------------------------

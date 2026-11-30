@@ -7,6 +7,20 @@ import type { GameState, Legion, UnitType } from '../engine/state';
 import { emptyLegion, unitCount, COMPONENTS } from '../engine/state';
 import { AREAS } from '../engine/board';
 import { canPlaceSandworm, canPlaceWormsign } from '../engine/wormsigns';
+import {
+  revealWormsign,
+  legionUnderWorm,
+  wormRetreatOptions,
+  retreatFromWorm,
+  wormAttacksLegion,
+  type WormsignResult,
+} from '../engine/wormsignReveal';
+
+const WORM_LABEL: Record<WormsignResult, string> = {
+  sand: 'Sand',
+  sandworm: 'Sandworm',
+  burrowing: 'Burrowing worm',
+};
 import { hasCarryallForSector, removeCarryallForSector } from '../engine/vehiclePlacement';
 import { revealDeploymentTokens } from '../engine/revealTokens';
 import { ADJACENCY } from '../engine/board';
@@ -304,6 +318,87 @@ export function AreaSheet({
               ⚔ Battle — Atreides attack from {l.area === area ? 'here' : areaLabel(l.area)}{!hk ? ' (undefended)' : ''}
             </button>
           ));
+        })()}
+
+        {/* A wormsign under a Harkonnen legion is revealed at once (p30 on entry, p20 in Desert
+            Hazards); a sandworm with the legion forces a retreat the Atreides pick, else it attacks. */}
+        {hk && worm >= 0 && (
+          <div className="as-worm" role="group" aria-label="Reveal the wormsign">
+            <p className="as-worm-head">
+              <Icon name="wormsign" size={15} /> Wormsign under the Harkonnen legion — flip it. What does it show?
+              <RuleInfo id="wormsign-entry" />
+            </p>
+            <div className="as-worm-actions">
+              {(['sand', 'sandworm', 'burrowing'] as const).map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className="as-btn"
+                  onClick={() => {
+                    const res = revealWormsign(s, area, r);
+                    commit(res.state, {
+                      headline: res.worm ? 'Sandworm appears' : 'False alarm',
+                      text: `${areaLabel(area)}: ${WORM_LABEL[r]}`,
+                      note: res.worm ? 'The Harkonnen legion must retreat — pick where.' : 'The wormsign returns to the pool.',
+                    });
+                  }}
+                >
+                  {WORM_LABEL[r]}
+                </button>
+              ))}
+            </div>
+            {!a?.deep && <p className="sheet-hint">Not deep desert: a Burrowing worm is a false alarm here.</p>}
+          </div>
+        )}
+        {(() => {
+          if (!legionUnderWorm(s, area)) return null;
+          const options = wormRetreatOptions(s, area);
+          return (
+            <div className="as-worm" role="group" aria-label="Sandworm with the Harkonnen legion">
+              <p className="as-worm-head">
+                <Icon name="sandworm" size={15} />{' '}
+                {options.length > 0
+                  ? 'A sandworm is here — the Harkonnen legion must retreat. You choose where:'
+                  : 'A sandworm is here and the legion has nowhere to retreat — the worm attacks it.'}
+              </p>
+              <div className="as-worm-actions">
+                {options.map((to) => (
+                  <button
+                    key={to}
+                    type="button"
+                    className="as-btn"
+                    onClick={() =>
+                      commit(retreatFromWorm(s, area, to), {
+                        headline: 'Harkonnen legion retreats',
+                        text: `${areaLabel(area)} → ${areaLabel(to)}`,
+                        note: harvester >= 0 ? `The harvester left in ${areaLabel(area)} is devoured.` : undefined,
+                      })
+                    }
+                  >
+                    → {areaLabel(to)}
+                  </button>
+                ))}
+                {options.length === 0 && (
+                  <button
+                    type="button"
+                    className="g-primary"
+                    onClick={() =>
+                      commit(wormAttacksLegion(s, area), {
+                        headline: 'Sandworm attacks',
+                        text: areaLabel(area),
+                        note: 'Roll 4 combat dice (6 for the Wild Maker); hits depend on the terrain (p31). Remove the casualties with the legion editor. The sandworm leaves the board.',
+                      })
+                    }
+                  >
+                    Worm attacks → roll 4 dice
+                  </button>
+                )}
+              </div>
+              {options.length === 0 && (
+                <p className="sheet-hint">After rolling, edit the Harkonnen legion below to remove the casualties.</p>
+              )}
+            </div>
+          );
         })()}
 
         <div className="as-tools">
