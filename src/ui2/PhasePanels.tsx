@@ -84,16 +84,22 @@ export function HazardsPanel({ game }: { game: Game }) {
     return (
       <div className="pp">
         <div className="pp-row"><Icon name="wormsign" size={16} />
-          <span>
-            Flip every sign on the physical board{signs.length > 0 && <>: <AreaRefs ids={[...new Set(signs)]} /></>}.
-            Sand = false alarm. Sandworm icon = tap the area → “Sandworm appears” (a harvester is
-            devoured unless a connected carryall saves it; a Harkonnen legion there must retreat
-            first — if it can’t, the worm attacks it and is not placed). Burrowing worm = only in
-            deep desert. At most 4 signs spawn worms — you discard the excess.
+          <span className="pp-text">
+            Flip every wormsign on the physical board{signs.length > 0 ? ':' : '.'}
             <RuleInfo id="wormsign-flip" />
-            <RuleInfo id="carryall-save" label="carryall" />
           </span>
         </div>
+        {signs.length > 0 && (
+          <ul className="pp-list">
+            {[...new Set(signs)].map((a) => <li key={a}><AreaRef id={a} /></li>)}
+          </ul>
+        )}
+        <ul className="pp-legend">
+          <li><b>Sand</b> — false alarm.</li>
+          <li><b>Sandworm</b> — tap the area → “Sandworm appears”. <RuleInfo id="carryall-save" label="carryall" /></li>
+          <li><b>Burrowing worm</b> — counts only in deep desert.</li>
+          <li>At most 4 signs become worms; discard the rest.</li>
+        </ul>
         <button
           className="g-primary"
           onClick={() => {

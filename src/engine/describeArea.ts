@@ -8,6 +8,7 @@
 
 import { AREAS, ADJACENCY, AIR_ZONES } from './board';
 import type { Area } from './board';
+import { AREA_POSITIONS, BOARD_ASPECT } from './boardPositions';
 
 function terrainWord(a: Area): string {
   if (a.deep) return 'Deep desert';
@@ -70,11 +71,33 @@ const LABELS: Record<string, string> = (() => {
     base[id] = b;
     counts[b] = (counts[b] ?? 0) + 1;
   }
+  const groups: Record<string, string[]> = {};
   for (const id of Object.keys(base)) {
-    out[id] = counts[base[id]] > 1 ? `${base[id]} · ${id}` : base[id];
+    if (counts[base[id]] > 1) (groups[base[id]] ??= []).push(id);
+    else out[id] = base[id];
+  }
+  // Same description for 2–3 areas: tell them apart by where they sit on the board (upper/lower or
+  // left/right, along whichever axis they spread more), never by internal ids.
+  for (const [b, ids] of Object.entries(groups)) {
+    const words = positionWords(ids);
+    for (const id of ids) out[id] = words ? `${b} (${words[id]})` : `${b} (${AREAS[id].sector.replace('s', 'sector ')})`;
   }
   return out;
 })();
+
+/** Relative-position words for areas sharing a label, or null if they can't be told apart. */
+function positionWords(ids: string[]): Record<string, string> | null {
+  if (ids.length > 3 || ids.some((id) => !AREA_POSITIONS[id])) return null;
+  const pt = (id: string) => ({ x: AREA_POSITIONS[id][0], y: AREA_POSITIONS[id][1] * BOARD_ASPECT });
+  const xs = ids.map((id) => pt(id).x);
+  const ys = ids.map((id) => pt(id).y);
+  const horizontal = Math.max(...xs) - Math.min(...xs) >= Math.max(...ys) - Math.min(...ys);
+  const sorted = ids.slice().sort((a, b) => (horizontal ? pt(a).x - pt(b).x : pt(a).y - pt(b).y));
+  const names = horizontal
+    ? ids.length === 2 ? ['left', 'right'] : ['left', 'middle', 'right']
+    : ids.length === 2 ? ['upper', 'lower'] : ['upper', 'middle', 'lower'];
+  return Object.fromEntries(sorted.map((id, i) => [id, names[i]]));
+}
 
 /** Display label for an area: its proper name, or a locating description for unnamed areas. */
 export function areaLabel(id: string): string {
