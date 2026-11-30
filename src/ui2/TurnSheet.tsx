@@ -13,13 +13,9 @@ import { NAMED_LEADERS } from '../engine/leaders';
 import { Icon } from './icons';
 import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
-import { AreaRef, AreaRefs, AzRef } from './refs';
+import { AreaRef } from './refs';
+import { CardSteps, RAGE } from './CardSteps';
 
-const RAGE: Record<string, string> = {
-  rage_overcame_shaddam_iv_a: ' (+4 Regulars)',
-  rage_overcame_shaddam_iv_b: ' (+2 Sardaukar)',
-  rage_overcame_shaddam_iv_c: ' (Surprise)',
-};
 const IMPERIUM: { key: ImperiumPower; label: string }[] = [
   { key: 'choam', label: 'CHOAM' },
   { key: 'spacing_guild', label: 'Spacing Guild' },
@@ -197,20 +193,7 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
       </select>
       {resolution && (
         <>
-          <ol className="ts-steps">
-            {resolution.steps.map((st, i) => (
-              <li key={i} className={st.auto ? 'auto' : 'manual'}>
-                <span className="ts-badge">{st.auto ? 'auto' : 'you'}</span>
-                {st.text}
-                {st.groundLocations && st.groundLocations.length > 0 && <> — <AreaRefs ids={st.groundLocations} /></>}
-                {st.airLocations && st.airLocations.length > 0 && (
-                  <> — {st.airLocations.map((z, zi) => (
-                    <span key={z}>{zi > 0 && ', '}<AzRef id={z} /></span>
-                  ))}</>
-                )}
-              </li>
-            ))}
-          </ol>
+          <CardSteps steps={resolution.steps} />
           <div className="as-tools">
             <button
               className="g-primary"

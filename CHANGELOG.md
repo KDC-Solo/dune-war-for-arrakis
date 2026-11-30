@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- **Mentat card picker in the directive.** Tapping Mentat now walks through both drawn cards
+  in place: a dropdown of every House Harkonnen and Corrino Ally card for card 1, then card 2,
+  each resolved like the Turn sheet picker (auto steps, or No effect → Reinforcements). The
+  deck to draw from is named and listed first, following the p40 alternation; the top of the
+  Harkonnen discard pile is now tracked to pick the starting deck.
+
 ## [1.2.0] — 2026-11-30
 
 Full rules re-audit against the rulebook's Mahdi Solo Mode (pp37–42) and FAQ 3.1, plus in-app

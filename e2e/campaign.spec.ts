@@ -57,23 +57,20 @@ async function harkonnenDice(page: Page, cardsPlayed: { n: number }) {
       await done.click();
     } else if (await confirm.isVisible().catch(() => false)) {
       await confirm.click();
+    } else if (face === 'Mentat') {
+      // Draw 2 and play them right in the directive: card 1 from one deck, card 2 from the other.
+      const picker = card.locator('select#mentat-card');
+      for (const c of [HOUSE_HARKONNEN_CARDS[cardsPlayed.n % HOUSE_HARKONNEN_CARDS.length], CORRINO_ALLY_CARDS[cardsPlayed.n % CORRINO_ALLY_CARDS.length]]) {
+        await picker.selectOption(c.id);
+        await card.getByRole('button', { name: /Apply \d+ auto steps?|Done — card resolved/ }).click();
+        await expect(page.locator('.toast2')).toContainText('Mentat card');
+      }
+      cardsPlayed.n += 1;
     } else {
       await card.getByRole('button', { name: 'Dismiss' }).click();
     }
     await expect(card).toBeHidden();
 
-    if (face === 'Mentat') {
-      // Draw 2 and play them: one from each Harkonnen deck, through the card picker.
-      await page.getByRole('button', { name: 'Harkonnen', exact: true }).click();
-      const picker = page.locator('select:has(option[value^="card:"])');
-      for (const c of [HOUSE_HARKONNEN_CARDS[cardsPlayed.n % HOUSE_HARKONNEN_CARDS.length], CORRINO_ALLY_CARDS[cardsPlayed.n % CORRINO_ALLY_CARDS.length]]) {
-        await picker.selectOption(`card:${c.id}`);
-        await page.locator('.sheet').getByRole('button', { name: /Apply \d+ auto steps?|Done — card resolved/ }).click();
-        await expect(page.locator('.toast2')).toContainText('Card played');
-      }
-      cardsPlayed.n += 1;
-      await closeSheets(page);
-    }
   }
 }
 
@@ -267,4 +264,30 @@ test('destroying the Target Sietch draws a new one at once', async ({ page }) =>
   expect(after.sietches.find((x) => x.area === 'gara_kulon')!.destroyed).toBe(true);
   expect(after.targetSietchId).toBeTruthy();
   expect(after.targetSietchId).not.toBe('gara_kulon');
+});
+
+test('Mentat: the directive picks card 1 then card 2 from alternating decks and plays both', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.targetSietchId = 'gara_kulon';
+  s.harvestingSector = 's3';
+  s.lastHarkonnenDiscard = 'house_harkonnen'; // Harkonnen card on top → start with Corrino Ally
+  await page.addInitScript(([k, j]) => localStorage.setItem(k, j), [STORAGE_KEY, JSON.stringify(s)] as const);
+  await page.goto('/');
+  await page.locator('.g-dice').getByRole('button', { name: 'Mentat' }).click();
+  const card = page.locator('.directive-card');
+  await expect(card).toContainText('Card 1 of 2 — draw from Corrino Ally');
+  const picker = card.locator('select#mentat-card');
+  await expect(picker.locator('optgroup').first()).toHaveAttribute('label', 'Corrino Ally (this draw)');
+  await picker.selectOption(CORRINO_ALLY_CARDS[0].id);
+  await expect(card.locator('.ts-steps li').first()).toBeVisible();
+  await page.screenshot({ path: 'test-results/mentat-card1.png' });
+  await card.getByRole('button', { name: /→ card 2/ }).click();
+  await expect(card).toContainText('Card 2 of 2 — draw from House Harkonnen');
+  await picker.selectOption(HOUSE_HARKONNEN_CARDS[0].id);
+  await card.getByRole('button', { name: /No effect → Reinforcements/ }).click();
+  await expect(card).toBeHidden();
+  const end = await saved(page);
+  expect(end.decks.planningDiscard.corrino_ally).toBe(1);
+  expect(end.decks.reinforcements).toBe((s.decks.reinforcements ?? 0) + 1);
 });

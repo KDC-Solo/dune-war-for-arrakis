@@ -598,10 +598,24 @@ export function commitCardPlay(
         planning,
         planningDiscard: { ...base.decks.planningDiscard, [deck]: base.decks.planningDiscard[deck] + 1 },
       };
-  return { ...base, decks };
+  const onTop = !opts.noEffect && (deck === 'house_harkonnen' || deck === 'corrino_ally');
+  return onTop ? { ...base, decks, lastHarkonnenDiscard: deck } : { ...base, decks };
 }
 
 /** Which card ids have a structured (non-fallback) step encoding. */
 export function hasCardEncoding(id: string): boolean {
   return id in CARD_STEPS;
+}
+
+export type HarkonnenDeck = 'house_harkonnen' | 'corrino_ally';
+
+/** Mentat (p40): the deck the first card is drawn from — Corrino Ally if the top discard is a
+ *  House Harkonnen card, otherwise (Corrino on top, or empty pile) House Harkonnen. */
+export function mentatStartDeck(s: GameState): HarkonnenDeck {
+  return s.lastHarkonnenDiscard === 'house_harkonnen' ? 'corrino_ally' : 'house_harkonnen';
+}
+
+/** The other Harkonnen deck (Mentat draws alternate). */
+export function otherHarkonnenDeck(d: HarkonnenDeck): HarkonnenDeck {
+  return d === 'house_harkonnen' ? 'corrino_ally' : 'house_harkonnen';
 }

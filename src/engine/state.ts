@@ -300,6 +300,10 @@ export interface GameState {
    *  solo reroll rule: a face whose dashboard slots are full must be rolled again. Optional
    *  for save-compatibility. */
   harkonnenSpentFaces?: ActionResult[];
+  /** Deck of the card on top of the Harkonnen planning discard pile (last card played with an
+   *  effect). Drives the Mentat alternation start (p40). Optional for save-compatibility —
+   *  absent means the pile is empty / unknown. */
+  lastHarkonnenDiscard?: 'house_harkonnen' | 'corrino_ally';
   /** Atreides action dice spent so far this round (reset by setupRound). Optional for
    *  save-compatibility — absent means 0. The pool is ATREIDES_ACTION_DICE (physical dice;
    *  a Bene Gesserit token slotted as a die effectively adds one — adjust the counter). */

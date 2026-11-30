@@ -848,3 +848,5 @@ html[data-ui='v2'] .wizard .wizard-dot.done { background: var(--fremen); border-
 .rule-card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
 .rule-card p { margin: 6px 0; }
 .rule-source { font-size: var(--fs-small); color: var(--ink-soft); }
+.mentat-play { display: flex; flex-direction: column; gap: 0.4rem; }
+.mentat-play .mp-label { font-size: 0.95rem; }

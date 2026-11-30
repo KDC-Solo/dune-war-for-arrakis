@@ -31,6 +31,7 @@ import { BoardMap } from '../ui/BoardMap';
 import { Icon, type IconName } from './icons';
 import { guideFor } from './flow';
 import { useGame } from './useGame';
+import { MentatPlay } from './MentatPlay';
 import { AreaSheet, type MovePick } from './AreaSheet';
 import { StageFocusContext, AreaRef } from './refs';
 import { BattleScreen } from './BattleScreen';
@@ -409,15 +410,15 @@ export function App2() {
                 {directive.kind === 'attack_sietch' && directive.useOrnithopter && <RuleInfo id="troop-transport" />}
                 {(directive.kind === 'attack_sietch' || directive.kind === 'attack_legion') && <RuleInfo id="harkonnen-cease" label="attack rules" />}
                 {directive.kind === 'move' && <RuleInfo id="target-sietch" label="why here" />}
-                {directive.kind === 'mentat' && <RuleInfo id="mentat" />}
                 {directive.kind === 'none' && <RuleInfo id="target-sietch" />}
               </p>
+              {directive.kind === 'mentat' && <MentatPlay game={game} onDone={() => setDirective(null)} />}
               <div className="dc-actions">
                 {directive.kind === 'attack_sietch' || directive.kind === 'attack_legion' ? (
                   <button className="g-primary dc-battle" onClick={directiveToBattle}>⚔ To battle</button>
                 ) : isAutoApplied(directive) ? (
                   <button className="g-primary" onClick={confirmDirective}>Confirm &amp; apply</button>
-                ) : directive.kind === 'none' ? null : (
+                ) : directive.kind === 'none' || directive.kind === 'mentat' ? null : (
                   <span className="dc-manual">Resolve this on the board, then record any changes.</span>
                 )}
                 <button className="as-btn" onClick={() => setDirective(null)}>Dismiss</button>
