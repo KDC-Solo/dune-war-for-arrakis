@@ -799,6 +799,27 @@ html[data-ui='v2'] .wizard .confirm-btn {
 }
 html[data-ui='v2'] .wizard .wizard-dot.current { background: var(--spice); border-color: var(--spice); }
 html[data-ui='v2'] .wizard .wizard-dot.done { background: var(--fremen); border-color: var(--fremen); }
+/* Header blends into the sheet (the v1 panel colour showed as a pale band). */
+html[data-ui='v2'] .wizard .map-modal-head { background: var(--sand-0); }
+html[data-ui='v2'] .wizard .map-close { color: var(--harkonnen); }
+/* Back / Next: one row, same size and type, Back quiet on the left, Next on the right. */
+html[data-ui='v2'] .wizard .wizard-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 0.8rem; }
+html[data-ui='v2'] .wizard .wizard-nav button {
+  flex: 0 0 auto;
+  min-width: 7.5rem;
+  min-height: var(--tap);
+  padding: 0.55rem 1.3rem;
+  border-radius: var(--r-pill);
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+}
+html[data-ui='v2'] .wizard .wizard-nav .die {
+  background: var(--sand-0);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
 .welcome h2 { border-bottom-color: var(--spice); }
 
 /* --- location chips (tap → pan + pulse on the stage) ---------------------------------- */
@@ -850,3 +871,7 @@ html[data-ui='v2'] .wizard .wizard-dot.done { background: var(--fremen); border-
 .rule-source { font-size: var(--fs-small); color: var(--ink-soft); }
 .mentat-play { display: flex; flex-direction: column; gap: 0.4rem; }
 .mentat-play .mp-label { font-size: 0.95rem; }
+.pp-row > span { flex: 1; min-width: 0; }
+.pp-list { margin: 0; padding-left: 2.2rem; display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.9rem; }
+.pp-legend { margin: 0; padding-left: 1.6rem; list-style: none; display: flex; flex-direction: column; gap: 0.15rem; font-size: 0.85rem; color: var(--ink-soft); }
+.pp-legend b { color: var(--ink); }

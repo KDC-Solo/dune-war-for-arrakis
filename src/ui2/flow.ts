@@ -4,6 +4,7 @@
 import type { GameState } from '../engine/state';
 import { availability } from '../engine/spiceMustFlow';
 import { gameOutcome } from '../engine/victory';
+import { unrevealedGarrisons } from '../engine/revealTokens';
 
 export interface GuideStep {
   /** Short imperative headline shown in the guide bar. */
@@ -30,7 +31,10 @@ export function guideFor(s: GameState): GuideStep {
     case 'start':
       return {
         now: `Begin round ${s.round}`,
-        detail: 'Draws the harvesting sector and target sietch, and places the vehicles.',
+        detail:
+          s.round === 1 && unrevealedGarrisons(s).length > 0
+            ? 'First flip the Harkonnen starting tokens faceup (p14): tap each settlement → Reveal tokens and enter the figures they show.'
+            : 'Draws the harvesting sector and target sietch, and places the vehicles.',
         action: 'begin-round',
         actionLabel: `Begin round ${s.round}`,
       };

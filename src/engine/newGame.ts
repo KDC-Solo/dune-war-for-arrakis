@@ -8,8 +8,9 @@
 //  • Each Sietch area holds 1 Atreides legion: 1 Deployment token + 1 Naib (generic) leader.
 //  • Each Harkonnen Settlement holds 1 legion of 2 facedown Starting Deployment tokens (1 of each
 //    type), per the 2-player setup (rulebook p14 step 6) that solo inherits (p37: "set up the game
-//    as in a 2-player game"). Their unit composition is hidden until revealed, so they're modeled
-//    as deployment tokens (combat power 2, counting as 1 unit each), not specific figures.
+//    as in a 2-player game"). Step 6 then flips them faceup and swaps in the figures they show;
+//    only the player can read those, so a fresh state keeps them as tokens and the guided setup
+//    (or each settlement's Reveal tokens) applies the figures via revealStartingGarrisons.
 //  • The 3 Imperium markers start on the TOP step (best for the Harkonnen → 8 action dice).
 //  • Supremacy & Prescience tracks at 0. Wormsign pool 16, Tactical deck 8.
 //  • Solo: the two sets of Harkonnen Starting Deployment tokens (12) ARE those on-board garrisons

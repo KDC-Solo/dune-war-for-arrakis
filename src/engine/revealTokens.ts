@@ -64,8 +64,60 @@ export function revealDeploymentTokens(
         harkonnenReserve.deploymentTokens + target.deploymentTokens,
       ),
       bashars: Math.max(0, harkonnenReserve.bashars - newLeaders.length),
+      // The figures that replace the tokens come out of the off-board supply.
+      units: {
+        regular: Math.max(0, harkonnenReserve.units.regular - revealed.regular),
+        elite: Math.max(0, harkonnenReserve.units.elite - revealed.elite),
+        special_elite: Math.max(0, harkonnenReserve.units.special_elite - revealed.special_elite),
+      },
     };
   }
 
   return { ...s, legions, harkonnenReserve };
+}
+
+/** Figures one settlement's two Starting Deployment tokens show once flipped faceup. */
+export interface GarrisonReveal {
+  regular: number;
+  elite: number;
+  special_elite: number;
+  bashars: number;
+}
+
+export const emptyGarrisonReveal = (): GarrisonReveal => ({ regular: 0, elite: 0, special_elite: 0, bashars: 0 });
+
+/** Whether a reveal names at least one figure. */
+export const garrisonRevealed = (r: GarrisonReveal | undefined): boolean =>
+  !!r && r.regular + r.elite + r.special_elite + r.bashars > 0;
+
+/**
+ * Setup step 6 (rulebook p14): the Harkonnen Starting Deployment tokens in each Settlement are
+ * flipped faceup and replaced with the corresponding figures. Applies each entered reveal to that
+ * settlement's legion; settlements left blank keep their facedown tokens.
+ */
+export function revealStartingGarrisons(
+  s: GameState,
+  reveals: Record<string, GarrisonReveal>,
+): GameState {
+  let next = s;
+  for (const [area, r] of Object.entries(reveals)) {
+    if (!garrisonRevealed(r)) continue;
+    next = revealDeploymentTokens(
+      next,
+      area,
+      'harkonnen',
+      { regular: r.regular, elite: r.elite, special_elite: r.special_elite },
+      r.bashars,
+    );
+  }
+  return next;
+}
+
+/** Harkonnen settlement areas whose legion still holds facedown tokens. */
+export function unrevealedGarrisons(s: GameState): string[] {
+  return s.settlements
+    .filter((st) => !st.destroyed)
+    .map((st) => s.legions.find((l) => l.faction === 'harkonnen' && l.area === st.area))
+    .filter((l): l is Legion => !!l && l.deploymentTokens > 0)
+    .map((l) => l.area);
 }

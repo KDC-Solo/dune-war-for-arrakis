@@ -3,6 +3,26 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- **Harkonnen starting garrisons are now real figures (rulebook p14).** Setup flips the
+  Starting Deployment tokens faceup and replaces them with the figures they show; the app kept
+  them as facedown tokens, so cards needing a Sardaukar (e.g. "I Decide What Best Serves His
+  Majesty") found none. The guided setup's Harkonnen settlements step now takes each
+  settlement's Regular / Elite / Sardaukar / Bashar figures, and round 1 reminds you to flip
+  any settlement still holding tokens (area sheet → Reveal tokens).
+- Revealing Harkonnen tokens now takes the revealed figures out of the reserve, so the figure
+  budget no longer drifts over the component count.
+- **Unnamed areas no longer show internal ids.** Areas that share a description (e.g. two
+  "Deep desert by Habbanya Ridge") were told apart with ids like "· s3_4"; they now read
+  "(left)" / "(right)" or "(upper)" / "(lower)" by where they sit on the board.
+- **Desert hazards panel reads cleanly.** Wormsigns to flip are a list, and the Sand / Sandworm /
+  Burrowing worm outcomes are a short legend (full rule behind the ⓘ); the icon no longer
+  wraps onto its own line.
+- **Guided setup header and buttons.** No more pale band behind the title; Back and Next share
+  one style and size, Back sits left, Next right, and Back is hidden on the first step.
+
 ## [1.3.0] — 2026-11-30
 
 ### Added

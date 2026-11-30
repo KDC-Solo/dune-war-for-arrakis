@@ -7,6 +7,12 @@ import { useEffect, useState } from 'react';
 import { AREA_IDS, AREAS } from '../engine/board';
 import { NAMED_LEADERS } from '../engine/leaders';
 import { newGameState } from '../engine/newGame';
+import {
+  emptyGarrisonReveal,
+  garrisonRevealed,
+  revealStartingGarrisons,
+  type GarrisonReveal,
+} from '../engine/revealTokens';
 import type { GameState } from '../engine/state';
 import { AreaChips } from './locate';
 
@@ -17,7 +23,66 @@ const START_LEADERS = NAMED_LEADERS.filter((l) => l.entry.kind === 'start').map(
 
 interface Step {
   title: string;
-  body: React.ReactNode;
+  body: React.ReactNode | ((ctx: RevealCtx) => React.ReactNode);
+}
+
+interface RevealCtx {
+  reveals: Record<string, GarrisonReveal>;
+  setReveal: (area: string, r: GarrisonReveal) => void;
+}
+
+const FIGURES: { key: keyof GarrisonReveal; label: string; short: string }[] = [
+  { key: 'regular', label: 'Regular', short: 'Reg' },
+  { key: 'elite', label: 'Elite', short: 'Elite' },
+  { key: 'special_elite', label: 'Sardaukar', short: 'Sard' },
+  { key: 'bashars', label: 'Bashar', short: 'Bash' },
+];
+
+/** Per-settlement steppers for the figures its two flipped Starting Deployment tokens show. */
+function GarrisonEntry({ reveals, setReveal }: RevealCtx) {
+  return (
+    <div className="garrison-wrap">
+    <table className="garrison-entry">
+      <thead>
+        <tr>
+          <th>Settlement</th>
+          {FIGURES.map((f) => (
+            <th key={f.key}><span className="gl-long">{f.label}</span><span className="gl-short">{f.short}</span></th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {SETTLEMENTS.map((area) => {
+          const r = reveals[area] ?? emptyGarrisonReveal();
+          return (
+            <tr key={area} className={garrisonRevealed(r) ? 'done' : ''}>
+              <td><AreaChips ids={[area]} /></td>
+              {FIGURES.map((f) => (
+                <td key={f.key}>
+                  <span className="mini-stepper">
+                    <button
+                      type="button"
+                      aria-label={`${AREAS[area].name} ${f.label} −1`}
+                      disabled={r[f.key] <= 0}
+                      onClick={() => setReveal(area, { ...r, [f.key]: r[f.key] - 1 })}
+                    >−</button>
+                    <b>{r[f.key]}</b>
+                    <button
+                      type="button"
+                      aria-label={`${AREAS[area].name} ${f.label} +1`}
+                      disabled={r[f.key] >= 6}
+                      onClick={() => setReveal(area, { ...r, [f.key]: r[f.key] + 1 })}
+                    >+</button>
+                  </span>
+                </td>
+              ))}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+    </div>
+  );
 }
 
 const STEPS: Step[] = [
@@ -73,18 +138,19 @@ const STEPS: Step[] = [
   },
   {
     title: 'Harkonnen settlements',
-    body: (
+    body: (ctx) => (
       <>
         <p>
-          In each of the 6 Harkonnen settlements place <strong>2 facedown Starting Deployment
-          tokens</strong> (1 black + 1 silver):
+          Shuffle the 2 sets of Harkonnen <strong>Starting Deployment tokens</strong> and place 1 of
+          each type facedown in each of the 6 Harkonnen settlements. Then <strong>flip them faceup
+          and replace them with the figures they show</strong> (rulebook p14), and enter those
+          figures here:
         </p>
-        <p>
-          <AreaChips ids={[...SETTLEMENTS]} />
-        </p>
+        <GarrisonEntry {...ctx} />
         <p className="hint">
-          The rest of the Harkonnen units wait in the reserve — the AI's Deployment action brings
-          them in. Tokens count as 1 unit (combat power 2) until revealed.
+          Bashar counts generic leaders. A settlement left at 0 keeps 2 facedown tokens in the app
+          (combat power 2 each) — you can flip them later from its area sheet → Reveal tokens. The
+          rest of the Harkonnen units wait in the reserve for the AI's Deployment action.
         </p>
       </>
     ),
@@ -174,11 +240,15 @@ export function SetupWizard({
   onFinish: (s: GameState) => void;
 }) {
   const [step, setStep] = useState(0);
+  const [reveals, setReveals] = useState<Record<string, GarrisonReveal>>({});
+  const setReveal = (area: string, r: GarrisonReveal) => setReveals((prev) => ({ ...prev, [area]: r }));
   const last = step === STEPS.length - 1;
   const close = () => {
     setStep(0);
+    setReveals({});
     onClose();
   };
+  const body = STEPS[step].body;
   // Escape closes the wizard (matching the map/history overlays).
   useEffect(() => {
     if (!open) return;
@@ -212,7 +282,7 @@ export function SetupWizard({
             />
           ))}
         </div>
-        <div className="wizard-body">{STEPS[step].body}</div>
+        <div className="wizard-body">{typeof body === 'function' ? body({ reveals, setReveal }) : body}</div>
         <div className="directive-actions wizard-nav">
           <button className="die" disabled={step === 0} onClick={() => setStep(step - 1)}>
             ← Back
@@ -221,7 +291,7 @@ export function SetupWizard({
             <button
               className="confirm-btn"
               onClick={() => {
-                onFinish(newGameState());
+                onFinish(revealStartingGarrisons(newGameState(), reveals));
                 close();
               }}
             >
