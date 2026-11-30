@@ -15,6 +15,8 @@ import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
 import { legalMoveDestinations } from '../src/engine/moveTargets';
 import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../src/engine/planningCards';
+import { AREAS } from '../src/engine/board';
+import { harkonnenNeighbors } from '../src/engine/movement';
 
 const saved = (page: Page): Promise<GameState> =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), STORAGE_KEY);
@@ -331,4 +333,40 @@ test('an Atreides legion ending its move on a lone harvester destroys it (p33)',
   await expect(page.locator('.toast2')).toContainText('harvester');
   const end = await saved(page);
   expect(end.vehicles.some((v) => v.type === 'harvester' && v.location === dest)).toBe(false);
+});
+
+test('a Harkonnen legion moving onto a wormsign reveals it; a sandworm forces a retreat (p30)', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.targetSietchId = 'gara_kulon';
+  s.harvestingSector = 's3';
+  // A lone Harkonnen legion next to a deep-desert wormsign.
+  const deep = Object.keys(AREAS).find((id) => {
+    if (!AREAS[id].deep || AREAS[id].terrain !== 'desert') return false;
+    return s.legions.every((l) => l.area !== id) && !s.sietches.some((x) => x.area === id);
+  })!;
+  const from = harkonnenNeighbors(deep).find(
+    (n) => AREAS[n].terrain === 'desert' && s.legions.every((l) => l.area !== n) && !s.sietches.some((x) => x.area === n),
+  )!;
+  s.legions = [...s.legions, { faction: 'harkonnen', area: from, units: { regular: 3, elite: 0, special_elite: 0 }, deploymentTokens: 0, leaders: [] }];
+  s.wormsigns = [{ area: deep }];
+  await page.addInitScript(([k, j]) => localStorage.setItem(k, j), [STORAGE_KEY, JSON.stringify(s)] as const);
+  await page.goto('/');
+  await page.locator(`path[data-area="${from}"]`).dispatchEvent('click');
+  await page.locator('.area-sheet .as-legion.harkonnen').getByRole('button', { name: /Move/ }).first().click();
+  await page.locator(`path[data-area="${deep}"]`).dispatchEvent('click');
+  await expect(page.locator('.toast2')).toContainText('reveal the wormsign');
+  // The destination's sheet opens with the reveal prompt.
+  const reveal = page.getByRole('group', { name: 'Reveal the wormsign' });
+  await expect(reveal).toBeVisible();
+  await reveal.getByRole('button', { name: 'Sandworm' }).click();
+  const retreat = page.getByRole('group', { name: 'Sandworm with the Harkonnen legion' });
+  await expect(retreat).toContainText('must retreat');
+  await page.screenshot({ path: 'test-results/worm-retreat.png' });
+  await retreat.getByRole('button', { name: /^→/ }).first().click();
+  await expect(page.locator('.toast2')).toContainText('retreats');
+  const end = await saved(page);
+  expect(end.wormsigns).toEqual([]);
+  expect(end.sandworms).toEqual([{ area: deep }]);
+  expect(end.legions.some((l) => l.faction === 'harkonnen' && l.area === deep)).toBe(false);
 });

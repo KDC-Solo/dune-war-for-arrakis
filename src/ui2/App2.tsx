@@ -203,7 +203,15 @@ export function App2() {
     if (!directive) return;
     const res = applyHarkonnenAction(s, directive);
     if (res.applied) {
-      commit(res.state, { headline: actionHeadline(directive), text: describeAction(directive), note: res.note });
+      // An AI move onto a wormsign: open the destination so the sign is revealed at once (p30).
+      const dest = directive.kind === 'move' ? directive.path[directive.path.length - 1] : null;
+      const intoWorm = !!dest && s.wormsigns.some((w) => w.area === dest);
+      commit(res.state, {
+        headline: intoWorm ? `${actionHeadline(directive)} — reveal the wormsign` : actionHeadline(directive),
+        text: describeAction(directive),
+        note: res.note,
+      });
+      if (intoWorm && dest) setAreaOpen(dest);
     } else {
       setToast(res.note ?? 'Nothing to apply');
     }
@@ -314,12 +322,20 @@ export function App2() {
         notes.push('Testing station: flip its token and pick the marker it advances.');
       if (movePick.faction === 'atreides' && harvesterAt(s, id))
         notes.push(`The harvester in ${areaLabel(id)} is destroyed — remove it from the board.`);
+      // Entering a wormsign reveals it at once (p30): open the area so it can be resolved.
+      const enteredWormsign = movePick.faction === 'harkonnen' && s.wormsigns.some((w) => w.area === id);
       commit(next, {
-        headline: movePick.faction === 'atreides' && harvesterAt(s, id) ? 'Legion moved — harvester destroyed' : 'Legion moved',
+        headline:
+          movePick.faction === 'atreides' && harvesterAt(s, id)
+            ? 'Legion moved — harvester destroyed'
+            : enteredWormsign
+              ? 'Legion moved — reveal the wormsign'
+              : 'Legion moved',
         text: `${movePick.faction === 'harkonnen' ? 'Harkonnen' : 'Atreides'}: ${areaLabel(movePick.from)} → ${areaLabel(id)}`,
         note: notes.length > 0 ? notes.join(' ') : undefined,
       });
       setMovePick(null);
+      if (enteredWormsign) setAreaOpen(id);
       if (ontoStation) {
         setStationPrompt(id);
         setSheet('you');
