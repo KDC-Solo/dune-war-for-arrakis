@@ -3,7 +3,7 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
-## [Unreleased]
+## [1.3.0] — 2026-11-30
 
 ### Added
 - **Mentat card picker in the directive.** Tapping Mentat now walks through both drawn cards
