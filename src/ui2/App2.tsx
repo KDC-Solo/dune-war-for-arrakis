@@ -22,7 +22,7 @@ import { legalMoveDestinations } from '../engine/moveTargets';
 import { transportNeeded } from '../engine/movement';
 import { removeOrnithopterForSector } from '../engine/vehiclePlacement';
 import { AREAS } from '../engine/board';
-import { moveLegionUnits, applyHarkonnenAction, isAutoApplied, tokenPoolShortNote, WORMSIGN_ENTRY_NOTE, deployFromReserve, reserveDeployAreas } from '../engine/applyAction';
+import { moveLegionUnits, harvesterAt, applyHarkonnenAction, isAutoApplied, tokenPoolShortNote, WORMSIGN_ENTRY_NOTE, deployFromReserve, reserveDeployAreas } from '../engine/applyAction';
 import { type HarkonnenAction } from '../engine/harkonnenActions';
 import { decideHarkonnenAction, ensureBrainPlan, BRAIN_LABELS, type BrainId } from '../engine/harkonnenBrain';
 import { describeAction, actionHeadline } from '../ui/describeAction';
@@ -312,8 +312,10 @@ export function App2() {
         s.testingStations.some((t) => t.area === id && !t.revealed);
       if (ontoStation)
         notes.push('Testing station: flip its token and pick the marker it advances.');
+      if (movePick.faction === 'atreides' && harvesterAt(s, id))
+        notes.push(`The harvester in ${areaLabel(id)} is destroyed — remove it from the board.`);
       commit(next, {
-        headline: 'Legion moved',
+        headline: movePick.faction === 'atreides' && harvesterAt(s, id) ? 'Legion moved — harvester destroyed' : 'Legion moved',
         text: `${movePick.faction === 'harkonnen' ? 'Harkonnen' : 'Atreides'}: ${areaLabel(movePick.from)} → ${areaLabel(id)}`,
         note: notes.length > 0 ? notes.join(' ') : undefined,
       });

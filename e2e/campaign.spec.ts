@@ -313,3 +313,22 @@ test('guided setup flips the Harkonnen starting tokens into figures (p14)', asyn
   // The other five still hold tokens, so round 1 reminds the player to flip them.
   await expect(page.locator('.guide')).toContainText('flip the Harkonnen starting tokens');
 });
+
+test('an Atreides legion ending its move on a lone harvester destroys it (p33)', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.targetSietchId = 'gara_kulon';
+  s.harvestingSector = 's3';
+  const leg = s.legions.find((l) => l.faction === 'atreides')!;
+  const dest = [...legalMoveDestinations(s, leg)].find((d) => !s.testingStations.some((t) => t.area === d))!;
+  s.vehicles = [{ type: 'harvester', location: dest }] as typeof s.vehicles;
+  await page.addInitScript(([k, j]) => localStorage.setItem(k, j), [STORAGE_KEY, JSON.stringify(s)] as const);
+  await page.goto('/');
+  await page.locator(`path[data-area="${leg.area}"]`).dispatchEvent('click');
+  await page.locator('.area-sheet .as-legion.atreides').getByRole('button', { name: /Move/ }).first().click();
+  await expect(page.locator('.guide')).toContainText('Choose a destination');
+  await page.locator(`path[data-area="${dest}"]`).dispatchEvent('click');
+  await expect(page.locator('.toast2')).toContainText('harvester');
+  const end = await saved(page);
+  expect(end.vehicles.some((v) => v.type === 'harvester' && v.location === dest)).toBe(false);
+});

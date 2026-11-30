@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [Unreleased]
+
+### Added
+- **Atreides moves destroy lone harvesters (rulebook p33).** An Atreides legion that ends a
+  move — on foot or by sandriding along wormsigns/sandworms — in an area holding only a
+  harvester now removes it automatically ("Legion moved — harvester destroyed"). Battle
+  advances already did this.
+
 ## [1.3.1] — 2026-11-30
 
 ### Fixed
