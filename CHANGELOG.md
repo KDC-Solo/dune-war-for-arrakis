@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [Unreleased]
+
+### Fixed
+- **Harkonnen starting garrisons are now real figures (rulebook p14).** Setup flips the
+  Starting Deployment tokens faceup and replaces them with the figures they show; the app kept
+  them as facedown tokens, so cards needing a Sardaukar (e.g. "I Decide What Best Serves His
+  Majesty") found none. The guided setup's Harkonnen settlements step now takes each
+  settlement's Regular / Elite / Sardaukar / Bashar figures, and round 1 reminds you to flip
+  any settlement still holding tokens (area sheet → Reveal tokens).
+- Revealing Harkonnen tokens now takes the revealed figures out of the reserve, so the figure
+  budget no longer drifts over the component count.
+
 ## [1.3.0] — 2026-11-30
 
 ### Added

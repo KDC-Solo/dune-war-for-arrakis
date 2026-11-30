@@ -677,3 +677,22 @@ footer {
 [data-theme='dark'] footer {
   color: #c2ab84;
 }
+
+/* Guided setup: figures revealed from each settlement's Starting Deployment tokens. */
+.garrison-entry { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.garrison-entry th { text-align: center; font-weight: 600; padding: 0.2rem; }
+.garrison-entry th:first-child, .garrison-entry td:first-child { text-align: left; }
+.garrison-entry td { padding: 0.25rem 0.2rem; text-align: center; border-top: 1px solid rgba(0, 0, 0, 0.08); }
+.garrison-entry tr.done td:first-child { font-weight: 600; }
+.garrison-entry .mini-stepper { gap: 0.2rem; }
+.garrison-wrap { overflow-x: auto; }
+.garrison-entry .gl-short { display: none; }
+@media (max-width: 520px) {
+  .garrison-entry { font-size: 0.76rem; }
+  .garrison-entry .gl-long { display: none; }
+  .garrison-entry .gl-short { display: inline; }
+  .garrison-entry td { padding: 0.25rem 0.05rem; }
+  .garrison-entry .mini-stepper { gap: 0.05rem; }
+  .garrison-entry .mini-stepper button { width: 1.4rem; height: 1.6rem; min-width: 0; padding: 0; font-size: 0.95rem; }
+  .garrison-entry .mini-stepper b { min-width: 0.9rem; font-size: 0.9rem; }
+}

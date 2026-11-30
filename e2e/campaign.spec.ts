@@ -291,3 +291,25 @@ test('Mentat: the directive picks card 1 then card 2 from alternating decks and 
   expect(end.decks.planningDiscard.corrino_ally).toBe(1);
   expect(end.decks.reinforcements).toBe((s.decks.reinforcements ?? 0) + 1);
 });
+
+test('guided setup flips the Harkonnen starting tokens into figures (p14)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Walk me through the setup/ }).click();
+  const wizard = page.getByRole('dialog', { name: 'Guided setup' });
+  await wizard.getByRole('button', { name: /Harkonnen settlements/ }).click();
+  await expect(wizard).toContainText('flip them faceup');
+  await wizard.getByRole('button', { name: 'Arrakeen Sardaukar +1' }).click();
+  await wizard.getByRole('button', { name: 'Arrakeen Regular +1' }).click();
+  await wizard.getByRole('button', { name: 'Arrakeen Bashar +1' }).click();
+  await page.screenshot({ path: 'test-results/setup-garrisons.png' });
+  // Jump to the last step and start.
+  await wizard.locator('.wizard-dot').last().click();
+  await wizard.getByRole('button', { name: 'Start the game' }).click();
+  const s = await saved(page);
+  const ark = s.legions.find((l) => l.faction === 'harkonnen' && l.area === 'arrakeen')!;
+  expect(ark.deploymentTokens).toBe(0);
+  expect(ark.units).toEqual({ regular: 1, elite: 0, special_elite: 1 });
+  expect(s.harkonnenReserve.units.special_elite).toBe(7);
+  // The other five still hold tokens, so round 1 reminds the player to flip them.
+  await expect(page.locator('.guide')).toContainText('flip the Harkonnen starting tokens');
+});
