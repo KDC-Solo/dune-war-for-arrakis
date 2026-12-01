@@ -8,6 +8,7 @@ import { emptyLegion, unitCount } from "./state";
 import type { DeployPlacement, HarkonnenAction } from "./harkonnenActions";
 import { placeHarvesters, placeOrnithopters } from "./vehiclePlacement";
 import { stackingLimit, stackingLimitFor } from "./imperiumBans";
+import { syncTokenPool } from "./revealTokens";
 
 export interface ApplyResult {
   state: GameState;
@@ -121,8 +122,9 @@ function applyMove(s: GameState, from: string, to: string): ApplyResult {
     leaders: movedLeaders,
   });
 
-  let reserve = s.harkonnenReserve;
-  // When a Harkonnen legion fully leaves a settlement, drop 2 deployment tokens there (from the pool).
+  // Pool derived from the board (solo p42) so a drifted counter never blocks the drop.
+  let reserve = syncTokenPool(s).harkonnenReserve;
+  // When a Harkonnen legion fully leaves a settlement, drop 2 deployment tokens there (from the pool) — p41.
   const leftSettlement =
     remainderEmpty &&
     s.settlements.some((st) => st.area === from && !st.destroyed);
@@ -320,7 +322,7 @@ export function moveLegionUnits(
 
   // Solo garrison rule (fan-summary p9): when a Harkonnen legion fully leaves a live settlement,
   // place 2 deployment tokens there from the pool (mirrors the AI move in applyMove).
-  let reserve = s.harkonnenReserve;
+  let reserve = syncTokenPool(s).harkonnenReserve;
   if (
     faction === "harkonnen" &&
     legionEmpty(remainder) &&

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { newGameState } from "./newGame";
+import { setupRound } from "./round";
 import { AREA_IDS, AREAS } from "./board";
 import { deckSize, HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from "./planningCards";
 
@@ -93,11 +94,14 @@ describe("newGameState", () => {
 });
 
 describe('reinforcements deck at setup', () => {
-  it('starts with 2 cards (1 Harkonnen + 1 Corrino), drawn from those piles', () => {
+  it('starts empty with full Harkonnen piles — round 1 setup draws the first 2 cards', () => {
     const s = newGameState();
-    expect(s.decks.reinforcements).toBe(2);
-    // The seeded cards came out of the two Harkonnen planning draw piles.
-    expect(s.decks.planning.house_harkonnen).toBe(deckSize(HOUSE_HARKONNEN_CARDS) - 1);
-    expect(s.decks.planning.corrino_ally).toBe(deckSize(CORRINO_ALLY_CARDS) - 1);
+    expect(s.decks.reinforcements).toBe(0);
+    expect(s.decks.planning.house_harkonnen).toBe(deckSize(HOUSE_HARKONNEN_CARDS));
+    expect(s.decks.planning.corrino_ally).toBe(deckSize(CORRINO_ALLY_CARDS));
+    const r1 = setupRound(s, () => 0);
+    expect(r1.decks.reinforcements).toBe(2);
+    expect(r1.decks.planning.house_harkonnen).toBe(deckSize(HOUSE_HARKONNEN_CARDS) - 1);
+    expect(r1.decks.planning.corrino_ally).toBe(deckSize(CORRINO_ALLY_CARDS) - 1);
   });
 });

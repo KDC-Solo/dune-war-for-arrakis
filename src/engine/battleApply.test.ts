@@ -154,7 +154,9 @@ describe('commitBattle — adjacent battles (rulebook positions)', () => {
     expect(state.legions.find((l) => l.faction === 'harkonnen' && l.area === 'arsunt')).toBeTruthy();
     const garrison = state.legions.find((l) => l.faction === 'harkonnen' && l.area === 'carthag');
     expect(garrison?.deploymentTokens).toBe(2);
-    expect(state.harkonnenReserve.deploymentTokens).toBe(3);
+    // Pool = 12 − Harkonnen tokens on the board (the 2-token garrison is now one of them).
+    const onBoard = state.legions.filter((l) => l.faction === 'harkonnen').reduce((n, l) => n + l.deploymentTokens, 0);
+    expect(state.harkonnenReserve.deploymentTokens).toBe(12 - onBoard);
     expect(note).toMatch(/garrison/);
   });
 

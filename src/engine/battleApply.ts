@@ -9,6 +9,7 @@ import { emptyLegion } from './state';
 import { battleReserveDelta, type BattleSession } from './combat';
 import { applyReserveDelta } from './reserve';
 import { upsertLegion, tokenPoolShortNote } from './applyAction';
+import { syncTokenPool } from './revealTokens';
 import { areaLabel } from './describeArea';
 import { SUPREMACY_WIN, TACTICAL_CARDS, shuffle, reselectTargetSietch } from './round';
 
@@ -69,7 +70,8 @@ export function commitBattle(s: GameState, session: BattleSession): CommitBattle
     }
     // Solo garrison rule (Harkonnen only): fully leaving a live settlement drops 2 tokens there.
     if (hkAttacking && s.settlements.some((st) => st.area === atk.area && !st.destroyed)) {
-      const dropped = Math.min(2, s.harkonnenReserve.deploymentTokens);
+      // Pool after this battle's reveals (tokens revealed in combat go back to the pool).
+      const dropped = Math.min(2, syncTokenPool({ ...s, legions }).harkonnenReserve.deploymentTokens);
       if (dropped > 0) {
         legions = [...legions, { ...emptyLegion(atk.faction, atk.area), deploymentTokens: dropped }];
         advanceNotes.push(`${dropped} garrison token${dropped === 1 ? '' : 's'} left in ${areaLabel(atk.area)}.`);
@@ -133,16 +135,7 @@ export function commitBattle(s: GameState, session: BattleSession): CommitBattle
   }
 
   const reservedReinforcements = Math.max(0, (s.decks.reinforcements ?? 0) - session.reinforcementsUsed);
-  let harkonnenReserve = applyReserveDelta(s.harkonnenReserve, battleReserveDelta(session));
-  const garrisonDropped = advanceNotes.some((n) => n.includes('garrison'))
-    ? Math.min(2, s.harkonnenReserve.deploymentTokens)
-    : 0;
-  if (garrisonDropped > 0) {
-    harkonnenReserve = {
-      ...harkonnenReserve,
-      deploymentTokens: Math.max(0, harkonnenReserve.deploymentTokens - garrisonDropped),
-    };
-  }
+  const harkonnenReserve = applyReserveDelta(s.harkonnenReserve, battleReserveDelta(session));
 
   const where = areaLabel(def.area);
   const who = hkAttacking ? 'Harkonnen' : 'Atreides';
@@ -160,7 +153,8 @@ export function commitBattle(s: GameState, session: BattleSession): CommitBattle
   notes.push(...advanceNotes);
 
   return {
-    state: {
+    // The token pool is derived from the board (tokens revealed in battle return, garrisons leave).
+    state: syncTokenPool({
       ...s,
       legions,
       sietches,
@@ -170,7 +164,7 @@ export function commitBattle(s: GameState, session: BattleSession): CommitBattle
       targetSietchId,
       decks: { ...s.decks, reinforcements: reservedReinforcements },
       harkonnenReserve,
-    },
+    }),
     note: notes.join(' '),
   };
 }

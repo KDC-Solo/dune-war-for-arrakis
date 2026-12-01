@@ -18,6 +18,21 @@ import type { GameState, Legion, UnitType } from './state';
 export const HARKONNEN_TOKEN_POOL = 12; // the two sets of Harkonnen Starting Deployment tokens
 
 /**
+ * Solo p42: the 12 Harkonnen Starting Deployment tokens form ONE pool — every token not facedown
+ * on the board is available. Derive the pool from the board so it can't drift (manual legion
+ * edits, saves from before the in-app garrison reveal): pool = 12 − Harkonnen tokens on board.
+ * The garrison drop (p41) reads this pool, so keeping it exact is what makes the drop automatic.
+ */
+export function syncTokenPool(s: GameState): GameState {
+  const onBoard = s.legions
+    .filter((l) => l.faction === 'harkonnen')
+    .reduce((n, l) => n + l.deploymentTokens, 0);
+  const pool = Math.max(0, HARKONNEN_TOKEN_POOL - onBoard);
+  if (s.harkonnenReserve.deploymentTokens === pool) return s;
+  return { ...s, harkonnenReserve: { ...s.harkonnenReserve, deploymentTokens: pool } };
+}
+
+/**
  * Reveal a legion's deployment tokens, replacing them with `revealed` units. Returns a new state
  * with that legion's `deploymentTokens` cleared and its units increased; for the Harkonnen, the
  * freed token markers return to the reserve pool (capped at the pool size). A no-op if the legion

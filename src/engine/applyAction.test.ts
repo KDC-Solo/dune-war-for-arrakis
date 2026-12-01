@@ -7,6 +7,7 @@ import {
   reserveDeployAreas,
 } from "./applyAction";
 import { emptyLegion, type GameState, type Legion } from "./state";
+import { syncTokenPool } from "./revealTokens";
 
 function state(over: Partial<GameState> = {}): GameState {
   return {
@@ -112,15 +113,27 @@ describe("applyHarkonnenAction — move", () => {
     });
     const left = r.state.legions.find((l) => l.area === "carthag");
     expect(left?.deploymentTokens).toBe(2);
-    expect(r.state.harkonnenReserve.deploymentTokens).toBe(6); // 8 - 2
+    // The pool is derived from the board: 12 − the 2 tokens now in Carthag.
+    expect(r.state.harkonnenReserve.deploymentTokens).toBe(10);
+  });
+
+  it("still drops the garrison when the stored pool counter has drifted to 0 (p41/p42)", () => {
+    const s = state({
+      settlements: [{ area: "carthag", rank: 2, destroyed: false }],
+      legions: [hLeg("carthag", { regular: 3 })],
+    });
+    s.harkonnenReserve = { ...s.harkonnenReserve, deploymentTokens: 0 }; // e.g. pre-1.3.1 save
+    const r = applyHarkonnenAction(s, { kind: "move", legion: "carthag", path: ["carthag", "s5_2"] });
+    expect(r.state.legions.find((l) => l.area === "carthag")?.deploymentTokens).toBe(2);
+    expect(r.note).not.toMatch(/Token pool exhausted/);
   });
 
   it("surfaces the reveal-first instruction when the token pool cannot cover the garrison", () => {
     const s = state({
       settlements: [{ area: "carthag", rank: 2, destroyed: false }],
-      legions: [hLeg("carthag", { regular: 3 })],
+      // 11 of the 12 tokens are facedown elsewhere on the board → only 1 left in the pool.
+      legions: [hLeg("carthag", { regular: 3 }), { ...hLeg("arrakeen", {}), deploymentTokens: 11 }],
     });
-    s.harkonnenReserve = { ...s.harkonnenReserve, deploymentTokens: 1 };
     const r = applyHarkonnenAction(s, {
       kind: "move",
       legion: "carthag",
@@ -232,7 +245,7 @@ describe("moveLegionUnits — manual split move", () => {
     const garrison = next.legions.find((l) => l.area === "carthag")!;
     expect(garrison.deploymentTokens).toBe(2);
     expect(next.harkonnenReserve.deploymentTokens).toBe(
-      s.harkonnenReserve.deploymentTokens - 2,
+      syncTokenPool(s).harkonnenReserve.deploymentTokens - 2,
     );
     // A split (units remain) leaves no garrison drop.
     const split = moveLegionUnits(s, "harkonnen", "carthag", "arsunt", {
@@ -241,7 +254,7 @@ describe("moveLegionUnits — manual split move", () => {
       leaderIndices: [],
     });
     expect(split.legions.find((l) => l.area === "carthag")!.deploymentTokens).toBe(0);
-    expect(split.harkonnenReserve.deploymentTokens).toBe(s.harkonnenReserve.deploymentTokens);
+    expect(split.harkonnenReserve.deploymentTokens).toBe(syncTokenPool(s).harkonnenReserve.deploymentTokens);
   });
 
   it("clamps the moved units to the destination's stacking room (highest value first)", () => {

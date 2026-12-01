@@ -27,6 +27,7 @@ import { type HarkonnenAction } from '../engine/harkonnenActions';
 import { decideHarkonnenAction, ensureBrainPlan, BRAIN_LABELS, type BrainId } from '../engine/harkonnenBrain';
 import { describeAction, actionHeadline } from '../ui/describeAction';
 import { areaLabel } from '../ui/describeAction';
+import { syncTokenPool } from '../engine/revealTokens';
 import { BoardMap } from '../ui/BoardMap';
 import { Icon, type IconName } from './icons';
 import { guideFor } from './flow';
@@ -301,8 +302,10 @@ export function App2() {
             l.units.regular + l.units.elite + l.units.special_elite + l.leaders.length > 0,
         );
         const fromSettlement = s.settlements.some((st) => st.area === movePick.from && !st.destroyed);
-        if (fullyLeft && fromSettlement && s.harkonnenReserve.deploymentTokens < 2) {
-          notes.push(tokenPoolShortNote(2 - s.harkonnenReserve.deploymentTokens));
+        if (fullyLeft && fromSettlement) {
+          const pool = syncTokenPool(s).harkonnenReserve.deploymentTokens;
+          if (pool < 2) notes.push(tokenPoolShortNote(2 - pool));
+          else notes.push(`2 deployment tokens left in ${areaLabel(movePick.from)} (garrison).`);
         }
       }
       // An Atreides legion ending its move on an untaken testing station takes it immediately

@@ -17,6 +17,7 @@ import type {
 import { ATREIDES_ACTION_DICE } from "./state";
 import { availability } from "./spiceMustFlow";
 import { placeVehicles } from "./vehiclePlacement";
+import { takeAlternating } from "./effectSteps";
 
 // ---------------------------------------------------------------------------
 // Sectors: the 4 sectors adjacent to the North Pole are "central" and a tactical
@@ -150,6 +151,9 @@ export const SUPREMACY_WIN = 10;
 /** Atreides draws this many prescience cards each round in solo mode (2, not 3). */
 export const PRESCIENCE_DRAW_SOLO = 2;
 
+/** Harkonnen start-of-round draw in solo: 1 Corrino Ally + 1 House Harkonnen onto reinforcements. */
+export const REINFORCEMENTS_PER_ROUND = 2;
+
 /** Fisher–Yates shuffle (pure; returns a new array). `rng` returns [0,1). */
 export function shuffle<T>(
   arr: readonly T[],
@@ -171,7 +175,7 @@ export interface NextRoundResult {
 
 /**
  * Set up the CURRENT round: reshuffle the tactical deck and draw its harvesting sector + target
- * sietch, then move to the first phase (vehicle placement). Sietches already destroyed are skipped
+ * sietch, draw the Harkonnen's 2 reinforcement cards, then move to the first phase (vehicle placement). Sietches already destroyed are skipped
  * for the target. This is the start-of-round step — it does NOT touch the round number or the
  * supremacy marker (those are end-of-round concerns), so it's what begins round 1 of a new game.
  * `rng` is injectable for deterministic tests.
@@ -194,8 +198,20 @@ export function setupRound(
     // No eligible target (e.g. few sietches left) — leave target unset for the player to pick.
   }
 
+  // Start-of-round planning draw for the Harkonnen (solo p37): 1 Corrino Ally + 1 House Harkonnen
+  // facedown onto the reinforcements deck. An exhausted pile is reshuffled from its discards or
+  // the draw comes from the other pile (solo p42). The Atreides hand and the prescience row are
+  // physical-only — the guide prompts the player to draw them.
+  const drawn = takeAlternating(s, "corrino_ally", REINFORCEMENTS_PER_ROUND);
+
   const roundState: GameState = {
     ...s,
+    decks: {
+      ...s.decks,
+      planning: drawn.planning,
+      planningDiscard: drawn.discard,
+      reinforcements: s.decks.reinforcements + drawn.taken,
+    },
     phase: "vehicle_placement",
     harvestingSector,
     targetSietchId,

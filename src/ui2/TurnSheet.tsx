@@ -110,12 +110,11 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
             </span>
           </label>
         ))}
-        <label className="bs-count">
-          Tokens
+        <label className="bs-count" title="12 minus the facedown Harkonnen tokens on the board — set automatically">
+          Tokens in pool
           <span className="mini-stepper">
-            <button type="button" disabled={r.deploymentTokens <= 0} onClick={() => edit({ ...s, harkonnenReserve: { ...r, deploymentTokens: r.deploymentTokens - 1 } }, 'Harkonnen reserve')}>−</button>
             <b>{r.deploymentTokens}</b>
-            <button type="button" onClick={() => edit({ ...s, harkonnenReserve: { ...r, deploymentTokens: r.deploymentTokens + 1 } }, 'Harkonnen reserve')}>+</button>
+            <RuleInfo id="garrison" />
           </span>
         </label>
         <label className="bs-count">

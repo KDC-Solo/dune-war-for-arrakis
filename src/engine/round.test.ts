@@ -147,6 +147,21 @@ describe('setupRound', () => {
     expect(next.tracks.supremacy).toBe(0);
   });
 
+  it('draws 1 Corrino + 1 Harkonnen card onto the reinforcements deck every round', () => {
+    const s = miniState({ round: 3, phase: 'start' });
+    const next = setupRound({ ...s, decks: { ...s.decks, reinforcements: 1 } }, () => 0);
+    expect(next.decks.reinforcements).toBe(3);
+    expect(next.decks.planning.corrino_ally).toBe(9);
+    expect(next.decks.planning.house_harkonnen).toBe(9);
+    // Atreides piles are physical-only (the guide prompts the draw).
+    expect(next.decks.planning.house_atreides).toBe(10);
+  });
+
+  it('startNextRound tops up reinforcements for the next round', () => {
+    const { state } = startNextRound(miniState(), () => 0);
+    expect(state.decks.reinforcements).toBe(2);
+  });
+
   it('resets both dice-used counters for the new round', () => {
     const s = {
       ...miniState({ round: 1, phase: 'start', tracks: { supremacy: 0, prescience: [0, 0, 0] } }),
