@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.7.2] — 2026-12-01
+
+### Changed
+- **Desert Power shows how many are left.** The Atreides sheet now reads e.g. "Desert Power
+  available — 1 left this round (unused dice: you 4, Harkonnen 5)". Spending a die lowers both
+  sides; Desert Power lowers only the Harkonnen, so the gap is what's left (rulebook p17–18,
+  p42).
+
 ## [1.7.1] — 2026-12-01
 
 ### Fixed
