@@ -3,6 +3,21 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.4.1] — 2026-12-01
+
+### Fixed
+- **Start-of-round card draws are prompted (rulebook p15, p37).** After "Begin round" the
+  Vehicles panel reminds you to draw 1 House Atreides + 1 Fremen Ally planning card and to
+  reveal 2 prescience cards, with an ⓘ explanation.
+- **The Harkonnen reinforcements deck refills every round.** It gets 1 Corrino Ally + 1 House
+  Harkonnen card at the start of each round (it used to get 2 cards once, at game creation).
+  New games start with an empty deck; round 1's draw brings it to 2.
+- **Garrison tokens are always placed when a Harkonnen legion leaves a settlement (p41).** The
+  deployment-token pool is now always 12 minus the Harkonnen tokens on the board, so a pool
+  counter that had drifted to 0 (games started before 1.3.1, or tokens edited away by hand) no
+  longer silently skips the 2-token drop. The Harkonnen sheet shows the pool read-only.
+- A new game's prescience deck holds 16 cards (was 18).
+
 ## [1.4.0] — 2026-12-01
 
 ### Added
