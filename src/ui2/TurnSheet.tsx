@@ -10,6 +10,7 @@ import { resolveLeaderSpecial } from '../engine/leaderEffects';
 import { applyEffectSteps } from '../engine/effectSteps';
 import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../engine/planningCards';
 import { NAMED_LEADERS } from '../engine/leaders';
+import { DASHBOARD_SLOTS } from '../engine/state';
 import { leaderStatus, enterPlay, type LeaderStatus } from '../engine/leaderEntry';
 
 const LEADER_STATUS: Record<LeaderStatus, string> = {
@@ -76,7 +77,9 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
               type="button"
               aria-label="Dice used −1"
               disabled={(s.harkonnenDiceUsed ?? 0) <= 0}
-              onClick={() => edit({ ...s, harkonnenDiceUsed: (s.harkonnenDiceUsed ?? 0) - 1 }, 'Dice used')}
+              // Un-spending a die also frees its dashboard slot, or the reroll rule would keep
+              // blocking that face (the slots fill from harkonnenSpentFaces, not the counter).
+              onClick={() => edit({ ...s, harkonnenDiceUsed: (s.harkonnenDiceUsed ?? 0) - 1, harkonnenSpentFaces: (s.harkonnenSpentFaces ?? []).slice(0, -1) }, 'Dice used')}
             >−</button>
             <button
               type="button"
@@ -84,6 +87,17 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
               onClick={() => edit({ ...s, harkonnenDiceUsed: (s.harkonnenDiceUsed ?? 0) + 1 }, 'Dice used')}
             >+</button>
           </span>
+        </b>
+        <span><Icon name="deployment" size={16} /> Dashboard</span>
+        <b data-testid="hk-spent">
+          {(s.harkonnenSpentFaces ?? []).length === 0
+            ? 'no dice spent'
+            : (['leadership', 'strategy', 'deployment', 'mentat', 'house'] as const)
+                .map((f) => ({ f, n: (s.harkonnenSpentFaces ?? []).filter((x) => x === f).length }))
+                .filter(({ n }) => n > 0)
+                .map(({ f, n }) => `${f[0].toUpperCase()}${f.slice(1)} ${n}/${DASHBOARD_SLOTS.harkonnen[f]}`)
+                .join(' · ')}{' '}
+          <RuleInfo id="reroll" />
         </b>
         <span><Icon name="harvester" size={16} /> Vehicles</span>
         <b>{avail.harvesters}·{avail.ornithopters}·{avail.carryalls}</b>
