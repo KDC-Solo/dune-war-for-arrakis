@@ -185,9 +185,14 @@ export interface Decks {
 /** The 5 action-die results. (Desert Power is an Atreides free action, not a die face.) */
 export type ActionResult = 'leadership' | 'strategy' | 'mentat' | 'deployment' | 'house';
 
-/** Dashboard slot caps: 3 per result for Harkonnen / 2 for Atreides, but deployment & house cap at 2. */
+/**
+ * Dashboard slot caps: 3 per result for the Harkonnen (every column on the Giedi Prime board has
+ * 3 slots; the solo reroll rule p38 triggers at 3 of a result) / 2 for Atreides. The "2 for
+ * Deployment and House" in the solo Truthtrance note (p42) limits only which result that card
+ * may choose — it is not a dashboard cap.
+ */
 export const DASHBOARD_SLOTS: Record<Faction, Record<ActionResult, number>> = {
-  harkonnen: { leadership: 3, strategy: 3, mentat: 3, deployment: 2, house: 2 },
+  harkonnen: { leadership: 3, strategy: 3, mentat: 3, deployment: 3, house: 3 },
   atreides: { leadership: 2, strategy: 2, mentat: 2, deployment: 2, house: 2 },
 };
 
@@ -320,7 +325,7 @@ export const ATREIDES_ACTION_DICE = 4;
 /**
  * Solo reroll rule (p38): "if there are ever 3 spent Action dice on the Harkonnen dashboard
  * showing the same result and you get that result rolling an unused Action die, you must roll
- * it again" — the dashboard caps Deployment/House at 2 (Truthtrance solo note).
+ * it again" — the same 3 for every result.
  */
 export function mustReroll(s: GameState, face: ActionResult): boolean {
   const spent = (s.harkonnenSpentFaces ?? []).filter((f) => f === face).length;

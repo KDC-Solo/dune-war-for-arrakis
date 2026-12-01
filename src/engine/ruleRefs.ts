@@ -27,8 +27,8 @@ export const RULES = {
   reroll: {
     title: 'Reroll rule (full dashboard slots)',
     body:
-      'Spent Harkonnen dice stay on the dashboard showing their face. If 3 spent dice already show a result (2 for Deployment and House — those boxes only have 2 slots) and you roll it again, roll the die again until you get a different result. A disabled face means its slots are full.',
-    source: 'Rulebook p38 — Mahdi Solo Mode, 2. Action Resolution; p42 (Truthtrance note on slot counts)',
+      'Spent Harkonnen dice stay on the dashboard showing their face. If 3 spent dice already show a result and you roll it again, roll the die again until you get a different result — the same for every result. A disabled face means 3 dice already show it. (Only the Truthtrance card is stricter: it can\'t choose Deployment or House once 2 dice show them.)',
+    source: 'Rulebook p38 — Mahdi Solo Mode, 2. Action Resolution; p42 — Truthtrance',
   },
   'target-sietch': {
     title: 'Target Sietch & temporary targets',

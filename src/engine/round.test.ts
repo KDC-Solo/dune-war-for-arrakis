@@ -226,3 +226,14 @@ describe('reselectTargetSietch', () => {
     expect(reselectTargetSietch(deck, 's1', () => false)).toBeNull();
   });
 });
+
+describe('solo reroll rule (p38)', () => {
+  it('blocks a result only once 3 spent dice show it — Deployment and House included', async () => {
+    const { mustReroll } = await import('./state');
+    const s = (faces: GameState['harkonnenSpentFaces']) => ({ ...miniState(), harkonnenSpentFaces: faces });
+    expect(mustReroll(s(['deployment', 'deployment']), 'deployment')).toBe(false);
+    expect(mustReroll(s(['house', 'house']), 'house')).toBe(false);
+    expect(mustReroll(s(['deployment', 'deployment', 'deployment']), 'deployment')).toBe(true);
+    expect(mustReroll(s(['mentat', 'mentat', 'mentat']), 'mentat')).toBe(true);
+  });
+});
