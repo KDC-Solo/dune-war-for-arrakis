@@ -3,6 +3,19 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.6.0] — 2026-12-01
+
+### Added
+- **Sandworm attack (Desert Power, rulebook p18 / p31).** During Action Resolution, open a
+  sandworm's area → "Sandworm attack" to see every target within 2 areas. A lone harvester is
+  devoured on the spot (worm and harvester removed, no roll, no carryall). For a Harkonnen
+  legion, enter the swords and specials you rolled; the app applies the hits by terrain and
+  removes the harvester too if the legion is wiped out. Facedown tokens must be revealed first.
+
+### Changed
+- "Sandworm (devours harvester)" and "Sandworm (carryall saves harvester)" only appear in the
+  Desert Hazards phase, where they apply.
+
 ## [1.5.3] — 2026-12-01
 
 ### Fixed
