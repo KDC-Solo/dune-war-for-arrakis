@@ -3,6 +3,24 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.5.0] — 2026-12-01
+
+### Fixed
+- **Feyd-Rautha entering play now removes Beast Rabban (rulebook p32).** "Beloved Feyd-Rautha"
+  only showed text, so Rabban stayed in the pool and later Deploy actions placed him. Feyd now
+  joins the Harkonnen pool and Rabban is removed from the game — pool, regeneration tank and
+  board.
+- **Supremacy-track leaders enter on their own (p10):** Thufir Hawat at step 1, Feyd-Rautha at
+  step 6.
+- **Hawat's Scheming is tracked:** the first copy waits beside the board; the second removes
+  Thufir Hawat and brings in Gaius Helen Mohiam (no effect if Thufir is not in play).
+  "Rage Overcame Shaddam IV" brings Shaddam IV into play.
+
+### Added
+- **Named leaders on the Harkonnen sheet:** each leader's status (pool, board, regeneration
+  tank, removed, not yet in play) with an ⓘ rule button and an "Enters play" button to catch
+  up a game where a card was resolved by hand.
+
 ## [1.4.1] — 2026-12-01
 
 ### Fixed
