@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.5.1] — 2026-12-01
+
+### Fixed
+- **A redone Harkonnen die no longer blocks its face.** Deployment and House boxes hold only 2
+  dice (p42), and the app greys out a full face. Lowering "Dice used" on the Harkonnen sheet
+  only changed the counter, so a die you redid still filled its slot. It now frees the slot,
+  and the sheet shows each face's slots (e.g. "Deployment 1/2") with the reroll ⓘ.
+
 ## [1.5.0] — 2026-12-01
 
 ### Fixed
