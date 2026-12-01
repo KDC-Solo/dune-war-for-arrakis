@@ -146,6 +146,7 @@ html[data-ui='v2'] body {
 .ap-tag.harkonnen { background: var(--harkonnen); }
 .ap-tag.atreides { background: var(--atreides); }
 .ap-tag.target { background: var(--fremen); }
+.ap-tag.muted { background: var(--sand-1); color: var(--ink); border: 1px solid var(--line); }
 
 /* --- guide bar — floats over the stage so the map keeps the whole height ------- */
 .guide {

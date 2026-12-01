@@ -111,7 +111,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
         {(() => {
           const dp = desertPowerStatus(s);
           return (
-            <span className={`ap-tag ${dp.available ? 'target' : ''}`} data-testid="desert-power">
+            <span className={`ap-tag ${dp.available ? 'target' : 'muted'}`} data-testid="desert-power">
               ◈ Desert Power {dp.available ? `available — ${dp.left} left this round` : 'not available'}
               <em className="dp-why"> (unused dice: you {dp.atUnused}, Harkonnen {dp.hkUnused})</em>
             </span>

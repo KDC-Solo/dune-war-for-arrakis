@@ -59,6 +59,8 @@ export function sandwormAttackTargets(s: GameState, from: string): SandwormTarge
 export interface SandwormAttackResult {
   state: GameState;
   note: string;
+  /** What to do on the physical board, in order. */
+  tableSteps: string[];
 }
 
 /**
@@ -72,16 +74,20 @@ export function sandwormAttack(
   dice?: StormDice,
 ): SandwormAttackResult {
   const wormIdx = s.sandworms.findIndex((w) => w.area === from);
-  if (wormIdx < 0) return { state: s, note: 'No sandworm there.' };
+  if (wormIdx < 0) return { state: s, note: 'No sandworm there.', tableSteps: [] };
   let next: GameState = { ...s, sandworms: s.sandworms.filter((_, i) => i !== wormIdx) };
   const where = areaLabel(target);
   const legion = hkLegionAt(next, target);
   const hv = harvesterAt(next, target);
 
   if (!legion) {
-    if (hv < 0) return { state: s, note: 'Nothing to attack there.' };
+    if (hv < 0) return { state: s, note: 'Nothing to attack there.', tableSteps: [] };
     next = { ...next, vehicles: next.vehicles.filter((_, i) => i !== hv) };
-    return { state: next, note: `The sandworm devours the harvester in ${where}; the worm leaves the board.` };
+    return {
+      state: next,
+      note: `The sandworm devours the harvester in ${where}; the worm leaves the board.`,
+      tableSteps: [`Remove the harvester in ${where}.`, `Remove the sandworm from ${areaLabel(from)}.`],
+    };
   }
 
   const roll = dice ?? { swords: 0, specials: 0 };
@@ -95,9 +101,13 @@ export function sandwormAttack(
   };
   let note = `${hits} hit${hits === 1 ? '' : 's'} on the Harkonnen legion in ${where}${wiped ? ' — wiped out' : ''}.`;
   if (steps.length > 0) note += ` On the table: ${steps.join('; ')}.`;
+  const tableSteps = steps.length > 0 ? [...steps] : ['No casualties — the legion is unchanged.'];
+  if (wiped) tableSteps.push(`The legion in ${where} is wiped out — clear the area.`);
   if (wiped && hv >= 0) {
     next = { ...next, vehicles: next.vehicles.filter((_, i) => i !== hv) };
     note += ' Its harvester is destroyed too.';
+    tableSteps.push(`Remove the harvester in ${where}.`);
   }
-  return { state: next, note: `${note} The sandworm leaves the board.` };
+  tableSteps.push(`Remove the sandworm from ${areaLabel(from)}.`);
+  return { state: next, note: `${note} The sandworm leaves the board.`, tableSteps };
 }

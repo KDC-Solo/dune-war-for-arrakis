@@ -2,7 +2,7 @@
 // (move a legion with rule-filtered destinations; worm tokens on desert). The board stays the
 // interface: actions that need a "where" hand back to the stage with glowing legal targets.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { GameState, Legion, UnitType } from '../engine/state';
 import { emptyLegion, unitCount, COMPONENTS } from '../engine/state';
 import { AREAS } from '../engine/board';
@@ -97,6 +97,12 @@ export function AreaSheet({
   const { s, commit, edit } = game;
   // Desert Power sandworm attack (p31): pick a target, then (for a legion) enter the dice.
   const [wormAttack, setWormAttack] = useState<{ target: string | null; swords: number; specials: number } | null>(null);
+  // After an attack the worm is gone (so the attack block hides) — keep the outcome on screen.
+  const [wormResult, setWormResult] = useState<{ title: string; steps: string[] } | null>(null);
+  useEffect(() => {
+    setWormResult(null);
+    setWormAttack(null);
+  }, [area]);
   const [editing, setEditing] = useState<Legion['faction'] | null>(null);
   // Revealing Harkonnen tokens outside battle (a Planning-card effect makes it necessary, p42).
   const [revealing, setRevealing] = useState<{ regular: number; elite: number; special_elite: number; bashars: number } | null>(null);
@@ -407,7 +413,22 @@ export function AreaSheet({
           );
         })()}
 
-        {sand >= 0 && s.phase === 'action_resolution' && (() => {
+        {wormResult && (
+          <div className="as-worm" role="status" data-testid="worm-result">
+            <p className="as-worm-head">
+              <Icon name="sandworm" size={15} /> Sandworm attack — {wormResult.title}
+            </p>
+            <p className="sheet-hint">Make these changes on the table:</p>
+            <ul className="pp-list">
+              {wormResult.steps.map((st, i) => <li key={i}>{st}</li>)}
+            </ul>
+            <div className="as-worm-actions">
+              <button type="button" className="g-primary" onClick={() => setWormResult(null)}>Done</button>
+            </div>
+          </div>
+        )}
+
+        {!wormResult && sand >= 0 && s.phase === 'action_resolution' && (() => {
           const targets = sandwormAttackTargets(s, area);
           if (!wormAttack)
             return (
@@ -431,6 +452,8 @@ export function AreaSheet({
             const res = sandwormAttack(s, area, tgt, dice);
             commit(res.state, { headline: 'Sandworm attack', text: `${areaLabel(area)} → ${areaLabel(tgt)}`, note: res.note });
             setWormAttack(null);
+            const hits = (dice?.swords ?? 0) + (dice?.specials ?? 0) * specialHitValue(tgt);
+            setWormResult({ title: `${hits} hit${hits === 1 ? '' : 's'} on ${areaLabel(tgt)}`, steps: res.tableSteps });
           };
           return (
             <div className="as-worm" role="group" aria-label="Sandworm attack">
@@ -446,12 +469,16 @@ export function AreaSheet({
                       className="as-btn"
                       onClick={() =>
                         t.kind === 'harvester'
-                          ? (commit(sandwormAttack(s, area, t.area).state, {
-                              headline: 'Sandworm devours the harvester',
-                              text: `${areaLabel(area)} → ${areaLabel(t.area)}`,
-                              note: 'No roll: the harvester and the sandworm are both removed (no carryall outside Desert Hazards).',
-                            }),
-                            setWormAttack(null))
+                          ? (() => {
+                              const res = sandwormAttack(s, area, t.area);
+                              commit(res.state, {
+                                headline: 'Sandworm devours the harvester',
+                                text: `${areaLabel(area)} → ${areaLabel(t.area)}`,
+                                note: 'No roll: the harvester and the sandworm are both removed (no carryall outside Desert Hazards).',
+                              });
+                              setWormAttack(null);
+                              setWormResult({ title: `Harvester devoured in ${areaLabel(t.area)}`, steps: res.tableSteps });
+                            })()
                           : setWormAttack({ ...wormAttack, target: t.area })
                       }
                     >

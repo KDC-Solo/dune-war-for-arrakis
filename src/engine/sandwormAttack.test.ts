@@ -51,3 +51,19 @@ describe('sandworm attack (p31)', () => {
     }
   });
 });
+
+describe('sandwormAttack table steps', () => {
+  it('lists the unit changes and the worm removal', () => {
+    const s = newGameState();
+    const g: GameState = {
+      ...s,
+      sandworms: [{ area: 's1_9' }],
+      legions: [
+        ...s.legions,
+        { faction: 'harkonnen', area: 's1_13', deploymentTokens: 0, units: { regular: 2, elite: 1, special_elite: 0 }, leaders: [] },
+      ],
+    };
+    const res = sandwormAttack(g, 's1_9', 's1_13', { swords: 2, specials: 0 });
+    expect(res.tableSteps).toEqual(['Swap 1 Elite → 1 Regular', 'Remove 1 Regular → reserve', expect.stringMatching(/^Remove the sandworm/)]);
+  });
+});
