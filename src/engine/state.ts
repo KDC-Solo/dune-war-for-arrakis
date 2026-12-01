@@ -221,6 +221,8 @@ export interface HarkonnenReserve {
    * pool) until regenerated back into play. Optional for back-compat with older saves.
    */
   regenerationTank?: string[];
+  /** Named leaders permanently removed from the game (e.g. Rabban once Feyd-Rautha enters). */
+  removedLeaders?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -281,6 +283,8 @@ export interface GameState {
    * absent/null means "not entered yet".
    */
   atreidesObjective?: [number, number, number] | null;
+  /** Hawat's Scheming cards set aside beside the board, waiting for a second copy (solo). */
+  hawatSchemingWaiting?: number;
 
   /**
    * The current multi-round plan of a human-like Harkonnen brain (M8): a committed push toward

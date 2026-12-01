@@ -19,7 +19,7 @@ describe('resolveCardPlay', () => {
     expect(r.steps).toHaveLength(2);
     expect(r.steps[0].auto).toBe(true); // place 3 reg + 1 elite in Carthag
     expect(r.steps[1].auto).toBe(true); // leader chosen by the AI (deploy priority)
-    expect(r.steps[1].text).toContain('Feyd-Rautha'); // sampleState reserve's named leader
+    expect(r.steps[1].text).toContain('Thufir Hawat'); // sampleState reserve's named leader
   });
 
   it('has a structured encoding for every Harkonnen planning card', () => {
@@ -47,8 +47,8 @@ describe('applyCardSteps', () => {
     // Reserve drained by what was placed (units + the AI-chosen leader).
     expect(next.harkonnenReserve.units.regular).toBe(s.harkonnenReserve.units.regular - 3);
     expect(next.harkonnenReserve.units.elite).toBe(s.harkonnenReserve.units.elite - 1);
-    expect(after.leaders.some((l) => l.name === 'Feyd-Rautha')).toBe(true);
-    expect(next.harkonnenReserve.namedLeaders).not.toContain('Feyd-Rautha');
+    expect(after.leaders.some((l) => l.name === 'Thufir Hawat')).toBe(true);
+    expect(next.harkonnenReserve.namedLeaders).not.toContain('Thufir Hawat');
   });
 
   it('places one unit in each of several fixed areas', () => {

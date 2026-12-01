@@ -10,6 +10,15 @@ import { resolveLeaderSpecial } from '../engine/leaderEffects';
 import { applyEffectSteps } from '../engine/effectSteps';
 import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../engine/planningCards';
 import { NAMED_LEADERS } from '../engine/leaders';
+import { leaderStatus, enterPlay, type LeaderStatus } from '../engine/leaderEntry';
+
+const LEADER_STATUS: Record<LeaderStatus, string> = {
+  pool: 'in the pool',
+  board: 'on the board',
+  tank: 'regeneration tank',
+  removed: 'removed from the game',
+  out: 'not in play yet',
+};
 import { Icon } from './icons';
 import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
@@ -126,7 +135,27 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
           </span>
         </label>
       </div>
-      <p className="sheet-hint">Leaders in the pool: {r.namedLeaders.length ? r.namedLeaders.join(', ') : 'none'}.</p>
+      <h3 className="ys-h"><Icon name="leader" size={15} /> Named leaders <RuleInfo id="leader-entry" /></h3>
+      <ul className="ts-leaders" data-testid="hk-leaders">
+        {NAMED_LEADERS.map((l) => {
+          const st = leaderStatus(s, l.name);
+          return (
+            <li key={l.name}>
+              <span>{l.name}</span>
+              <span className="sheet-hint">{LEADER_STATUS[st]}</span>
+              {st === 'out' && (
+                <button
+                  type="button"
+                  className="as-btn"
+                  onClick={() => commit(enterPlay(s, l.name), { headline: `${l.name} enters play`, text: l.name === 'Feyd-Rautha' ? 'Beast Rabban removed from the game' : '' })}
+                >
+                  Enters play
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
       <p className={`ts-budget${tally.over.length > 0 ? ' over' : ''}`}>
         Figures (board + reserve): Reg {tally.total.regular}/{tally.max.regular} · Elite {tally.total.elite}/{tally.max.elite} · Sardaukar {tally.total.special_elite}/{tally.max.special_elite}
         {tally.over.length > 0

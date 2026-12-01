@@ -7,6 +7,10 @@ import type { GameState } from '../engine/state';
 import { newGameState } from '../engine/newGame';
 import { loadState, saveState } from '../ui/persistence';
 import { syncTokenPool } from '../engine/revealTokens';
+import { syncLeaderEntries } from '../engine/leaderEntry';
+
+/** Rule invariants re-derived after every change (token pool p42, leader entries p32). */
+const normalize = (g: GameState) => syncLeaderEntries(syncTokenPool(g));
 import { sampleState } from '../ui/sampleState';
 import { play } from '../ui/sound';
 
@@ -30,7 +34,7 @@ export interface ApplyLog {
 const UNDO_LIMIT = 30;
 
 export function useGame() {
-  const [s, setS] = useState<GameState>(() => syncTokenPool(loadState() ?? sampleState()));
+  const [s, setS] = useState<GameState>(() => normalize(loadState() ?? sampleState()));
   const [past, setPast] = useState<GameState[]>([]);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [toast, setToast] = useState<string | null>(null);
@@ -60,7 +64,7 @@ export function useGame() {
         note: l.note,
       },
     ]);
-    setS(syncTokenPool(next));
+    setS(normalize(next));
     if (!l.quiet) {
       setToast(`${l.headline}`);
       play('apply');
@@ -80,7 +84,7 @@ export function useGame() {
         { id: nextId.current++, round: s.round, time: Date.now(), headline: label, text: '' },
       ]);
     }
-    setS(syncTokenPool(next));
+    setS(normalize(next));
   };
 
   const undo = () => {
@@ -99,7 +103,7 @@ export function useGame() {
     editBurst.current = null;
     setPast([]);
     setLog([]);
-    setS(syncTokenPool(next));
+    setS(normalize(next));
   };
   const startNew = () => {
     loadGame(newGameState());

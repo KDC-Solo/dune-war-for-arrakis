@@ -45,7 +45,7 @@ function richState(): GameState {
     ...s.harkonnenReserve,
     units: { regular: 8, elite: 5, special_elite: 5 },
     bashars: 2,
-    namedLeaders: ['Feyd-Rautha', 'Baron Harkonnen', 'Captain Aramsham'],
+    namedLeaders: ['Thufir Hawat', 'Baron Harkonnen', 'Captain Aramsham'],
   };
   return s;
 }

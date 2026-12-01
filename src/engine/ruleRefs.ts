@@ -72,6 +72,12 @@ export const RULES = {
       'Every round begins with: you draw 2 planning cards (1 House Atreides, 1 Fremen Ally) into your hand, and draw and reveal 2 prescience cards (3 in the 2-player game) — you may claim up to 2 per round. The Harkonnen draw 1 Corrino Ally + 1 House Harkonnen card facedown onto their reinforcements deck; the app counts these for you. Exhausted Atreides decks are not reshuffled.',
     source: 'Rulebook p15 — Start of the Round; p37 — Mahdi Solo Mode, Start of the Round; p28 — Prescience Cards',
   },
+  'leader-entry': {
+    title: 'Harkonnen named leaders entering play',
+    body:
+      'A named leader that enters play joins the Harkonnen pool and is deployed by Deploy actions (Rabban / Feyd-Rautha first). Thufir Hawat enters at Supremacy 1 and Feyd-Rautha at Supremacy 6 or via Beloved Feyd-Rautha — the app does this automatically. When Feyd-Rautha enters, Beast Rabban is removed from the game for good (card and figure). Two Hawat\'s Scheming cards remove Thufir and bring in Gaius Helen Mohiam. Use “Enters play” only to catch up a card resolved by hand.',
+    source: 'Rulebook p10 — Supremacy Track; p32 — Thufir Hawat and Gaius Helen Mohiam, Beast Rabban and Feyd-Rautha',
+  },
   reinforcements: {
     title: 'Harkonnen Reinforcements deck',
     body:

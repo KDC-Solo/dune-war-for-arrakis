@@ -44,12 +44,14 @@ import {
   chooseSpiesArea,
   chooseShigawire,
   sardaukarLegionAreas,
-  harkonnenLeaderOnBoard,
   recommendMove,
   recommendMoveOrAttack,
   actionText,
   actionAreas,
 } from "./cardChoices";
+import { enterPlay, removeFromGame, inPlay, FEYD, THUFIR, GAIUS } from "./leaderEntry";
+
+const SHADDAM = "Emperor Shaddam IV";
 
 export type {
   EffectStep as CardStep,
@@ -148,10 +150,15 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     const feydArea = legionAreaOf(s, "Feyd-Rautha");
     if (feydArea)
       return [placeUnits({ elite: 2 }, feydArea, "(Feyd-Rautha's legion)")];
+    if (inPlay(s, FEYD))
+      return [manual("Feyd-Rautha is in play but not on the board — no legion to reinforce.")];
     return [
-      manual(
-        "Feyd-Rautha enters play; permanently remove Beast Rabban from play. Then play 1 Planning card.",
-      ),
+      {
+        text: "Feyd-Rautha enters play (into the Harkonnen pool); Beast Rabban is permanently removed from the game — take his card and figure off.",
+        auto: true,
+        apply: (st) => enterPlay(st, FEYD),
+      },
+      manual("Then play 1 Planning card."),
     ];
   },
   harkonnen_patrols: (s) => {
@@ -204,11 +211,24 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     return steps;
   },
   // Solo override (p42): the first copy waits beside the board; the second triggers the effect.
-  hawats_scheming: () => [
-    manual(
-      "Solo: if no Hawat's Scheming is waiting beside the board, place this one there — no effect yet. If one is already waiting, discard both and apply the effect: remove Thufir Hawat from the game; Gaius Helen Mohiam enters play.",
-    ),
-  ],
+  hawats_scheming: (s) =>
+    !inPlay(s, THUFIR)
+      ? [manual("Thufir Hawat is not in play — this card has no effect (p32).")]
+      : (s.hawatSchemingWaiting ?? 0) > 0
+      ? [
+          {
+            text: "A Hawat's Scheming is already waiting: discard both. Thufir Hawat is removed from the game and Gaius Helen Mohiam enters play (into the Harkonnen pool).",
+            auto: true,
+            apply: (st) => enterPlay(removeFromGame({ ...st, hawatSchemingWaiting: 0 }, THUFIR), GAIUS),
+          },
+        ]
+      : [
+          {
+            text: "Place this card beside the board — no effect yet. The next Hawat's Scheming triggers it.",
+            auto: true,
+            apply: (st) => ({ ...st, hawatSchemingWaiting: 1 }),
+          },
+        ],
   evidence_of_rebellion: (s) => {
     const area = chooseSettlementForUnits(s, 2);
     return [
@@ -319,7 +339,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
 
   // --- Corrino Ally deck ---
   rage_overcame_shaddam_iv_a: (s) => {
-    if (harkonnenLeaderOnBoard(s, "Emperor Shaddam IV")) {
+    if (inPlay(s, SHADDAM)) {
       const area = chooseSettlementForUnits(s, 4) ?? ARRAKEEN;
       return [
         manual(
@@ -328,10 +348,17 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         ),
       ];
     }
-    return [manual("Emperor Shaddam IV enters play, then play 1 Planning card.")];
+    return [
+      {
+        text: "Emperor Shaddam IV enters play (into the Harkonnen pool).",
+        auto: true,
+        apply: (st) => enterPlay(st, SHADDAM),
+      },
+      manual("Then play 1 Planning card."),
+    ];
   },
   rage_overcame_shaddam_iv_b: (s) => {
-    if (harkonnenLeaderOnBoard(s, "Emperor Shaddam IV")) {
+    if (inPlay(s, SHADDAM)) {
       const area = chooseLegionForLeader(s);
       return [
         manual(
@@ -342,10 +369,17 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         ),
       ];
     }
-    return [manual("Emperor Shaddam IV enters play, then play 1 Planning card.")];
+    return [
+      {
+        text: "Emperor Shaddam IV enters play (into the Harkonnen pool).",
+        auto: true,
+        apply: (st) => enterPlay(st, SHADDAM),
+      },
+      manual("Then play 1 Planning card."),
+    ];
   },
   rage_overcame_shaddam_iv_c: (s) => {
-    if (harkonnenLeaderOnBoard(s, "Emperor Shaddam IV")) {
+    if (inPlay(s, SHADDAM)) {
       const area = chooseLegionForLeader(s, hasSardaukar);
       const steps: EffectStep[] = [
         manual(
@@ -365,7 +399,14 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         );
       return steps;
     }
-    return [manual("Emperor Shaddam IV enters play, then play 1 Planning card.")];
+    return [
+      {
+        text: "Emperor Shaddam IV enters play (into the Harkonnen pool).",
+        auto: true,
+        apply: (st) => enterPlay(st, SHADDAM),
+      },
+      manual("Then play 1 Planning card."),
+    ];
   },
   manipulation_of_others: () => [
     manual("Force your opponent to discard 2 Planning cards of their choice."),

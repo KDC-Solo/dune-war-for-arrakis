@@ -64,7 +64,7 @@ export function sampleState(): GameState {
       units: { regular: 10, elite: 6, special_elite: 6 },
       deploymentTokens: 8,
       bashars: 2,
-      namedLeaders: ['Feyd-Rautha'],
+      namedLeaders: ['Thufir Hawat'], // Supremacy 3: Thufir has entered; Feyd (step 6) has not — Rabban is on the board
     },
     beneGesserit: { atreides: 1, reserve: 4 },
     harkonnenUnusedDice: 4,
