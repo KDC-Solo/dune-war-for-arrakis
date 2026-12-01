@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.7.0] — 2026-12-01
+
+### Added
+- **Track milestone alerts.** When a marker reaches a step that triggers something, a card
+  says what to do on the table: Supremacy 1 Thufir Hawat enters play, 4 and 7 take a Bene
+  Gesserit token, 6 Feyd-Rautha enters (Rabban leaves). Prescience 3 brings that marker's
+  desert leader (Paul-Muad'Dib / Reverend Mother Jessica / Chani), the first marker at 6 brings
+  Alia, and the first at 8 unlocks the Family Atomics. Alerts show one at a time; tap Done.
+- **Secret Objective at game start.** Round 1's start panel and the guided setup ask for the
+  card's 3 target scores, so the app can tell you when you've won.
+
 ## [1.6.0] — 2026-12-01
 
 ### Added
