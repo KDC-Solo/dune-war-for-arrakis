@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.5.2] — 2026-12-01
+
+### Fixed
+- **Deployment and House are only blocked after 3 spent dice, like every other result
+  (rulebook p38).** The app capped them at 2, misreading the solo Truthtrance note (p42), which
+  only limits the result that card may choose. The Harkonnen sheet's Dashboard line now reads
+  e.g. "Deployment 2/3". (Corrects the 1.5.1 note.)
+
 ## [1.5.1] — 2026-12-01
 
 ### Fixed
