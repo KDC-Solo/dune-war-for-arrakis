@@ -86,7 +86,7 @@ export function sandwormAttack(
 
   const roll = dice ?? { swords: 0, specials: 0 };
   const hits = roll.swords + roll.specials * specialHitValue(target);
-  const { legion: after } = applyHarkonnenHits(legion, hits);
+  const { legion: after, steps } = applyHarkonnenHits(legion, hits);
   const wiped = isEmpty(after);
   next = {
     ...next,
@@ -94,6 +94,7 @@ export function sandwormAttack(
     harkonnenReserve: applyReserveDelta(next.harkonnenReserve, reserveDeltaFromCasualties(legion, after)),
   };
   let note = `${hits} hit${hits === 1 ? '' : 's'} on the Harkonnen legion in ${where}${wiped ? ' — wiped out' : ''}.`;
+  if (steps.length > 0) note += ` On the table: ${steps.join('; ')}.`;
   if (wiped && hv >= 0) {
     next = { ...next, vehicles: next.vehicles.filter((_, i) => i !== hv) };
     note += ' Its harvester is destroyed too.';

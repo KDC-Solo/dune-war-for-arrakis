@@ -9,8 +9,10 @@ import { STORAGE_KEY } from '../src/ui/persistence';
 // Track-milestone alerts (supremacy / prescience steps) pop up mid-flow; acknowledge them
 // whenever they get in the way, as a player at the table would.
 test.beforeEach(async ({ page }) => {
-  await page.addLocatorHandler(page.getByTestId('track-alerts'), async () => {
-    await page.getByTestId('track-alerts').getByRole('button', { name: /^Done/ }).click();
+  const alerts = page.getByTestId('track-alerts');
+  await page.addLocatorHandler(alerts, async () => {
+    // Alerts show one at a time; clear the whole queue.
+    while (await alerts.isVisible()) await alerts.getByRole('button', { name: /^Done/ }).click();
   });
 });
 

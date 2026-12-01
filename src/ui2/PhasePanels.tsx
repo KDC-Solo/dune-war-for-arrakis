@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AREAS } from '../engine/board';
 import { wormsignPlacementAreas, wormsignsToDiscard, placeWormsigns } from '../engine/wormsigns';
-import { stormTargets, stormHits, resolveCoriolisStorms, type StormDice } from '../engine/storms';
+import { stormTargets, stormHits, resolveCoriolisStorms, type StormDice, type StormOutcome } from '../engine/storms';
 import { resolveSpiceHarvesting, totalHarvesterSpice, TOP_ROW, BOTTOM_ROW } from '../engine/spiceMustFlow';
 import { SUPREMACY_WIN } from '../engine/round';
 import type { ImperiumPower } from '../engine/state';
@@ -13,6 +13,7 @@ import { Icon } from './icons';
 import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 import { AreaRef, AreaRefs, AzRef } from './refs';
+import { areaLabel } from '../engine/describeArea';
 import { ObjectiveInputs, completeObjective, useObjectiveDraft } from './ObjectiveInputs';
 
 /** Round-1 start: ask for the Secret Objective's 3 target scores before play begins. */
@@ -93,7 +94,12 @@ export function HazardsPanel({ game }: { game: Game }) {
   const targets = useMemo(() => stormTargets(s), [s]);
   const [dice, setDice] = useState<Record<number, StormDice>>({});
   const [step, setStep] = useState<'signs' | 'resolve' | 'storms'>('signs');
-  useEffect(() => setStep('signs'), [s.round]);
+  // Result of the last "Apply storms": what to change on the physical board, per legion.
+  const [report, setReport] = useState<StormOutcome[] | null>(null);
+  useEffect(() => {
+    setStep('signs');
+    setReport(null);
+  }, [s.round, s.phase]);
   const get = (i: number) => dice[i] ?? { swords: 0, specials: 0 };
 
   if (step === 'signs') {
@@ -160,6 +166,35 @@ export function HazardsPanel({ game }: { game: Game }) {
     );
   }
 
+  if (report) {
+    return (
+      <div className="pp" data-testid="storm-report">
+        <div className="pp-row"><Icon name="storm" size={16} />
+          <span><b>Storms applied</b> — make these changes on the table:</span>
+        </div>
+        {report.map((o) => (
+          <div key={o.legionIndex} className="pp-storm pp-storm-report">
+            <span className="pp-storm-name">
+              <AreaRef id={o.area} />{' '}
+              <em>
+                {o.swords} ⚔ + {o.specials} ✴ = {o.hits} hit{o.hits === 1 ? '' : 's'}
+              </em>
+            </span>
+            {o.steps.length === 0 ? (
+              <span className="pp-hits">No change.</span>
+            ) : (
+              <ul className="pp-list">
+                {o.steps.map((st, i) => <li key={i}>{st}</li>)}
+                {o.eliminated && <li><b>Legion wiped out</b> — clear the area.</li>}
+              </ul>
+            )}
+          </div>
+        ))}
+        <p className="sheet-hint">Each legion's storm is rolled once per round — continue when the table matches.</p>
+      </div>
+    );
+  }
+
   if (targets.length === 0) return <div className="pp"><div className="pp-row"><Icon name="storm" size={16} /><span>No Harkonnen legions are exposed to storms. <RuleInfo id="storms" /></span></div></div>;
 
   return (
@@ -187,9 +222,17 @@ export function HazardsPanel({ game }: { game: Game }) {
       <button
         className="g-primary"
         onClick={() => {
-          const { state } = resolveCoriolisStorms(s, (t) => get(t.legionIndex));
-          commit(state, { headline: 'Coriolis storms', text: `${targets.length} legion${targets.length === 1 ? '' : 's'} weathered the storm` });
+          const { state, outcomes } = resolveCoriolisStorms(s, (t) => get(t.legionIndex));
+          const changes = outcomes
+            .filter((o) => o.steps.length > 0)
+            .map((o) => `${areaLabel(o.area)}: ${o.steps.join('; ')}${o.eliminated ? ' (wiped out)' : ''}`);
+          commit(state, {
+            headline: 'Coriolis storms',
+            text: `${targets.length} legion${targets.length === 1 ? '' : 's'} weathered the storm`,
+            note: changes.length > 0 ? changes.join(' · ') : 'No casualties',
+          });
           setDice({});
+          setReport(outcomes);
         }}
       >
         Apply storms
@@ -209,11 +252,66 @@ export function SpicePanel({ game }: { game: Game }) {
   );
   const auto = useMemo(() => totalHarvesterSpice(harvesters), [harvesters]);
   const [collected, setCollected] = useState(auto);
-  useEffect(() => setCollected(auto), [auto]);
+  // Once applied, the panel shows what to change on the table instead of the form, so the
+  // harvest can't be spent twice. Cleared when the round or phase moves on.
+  const [report, setReport] = useState<string[] | null>(null);
+  useEffect(() => setReport(null), [s.round, s.phase]);
+  useEffect(() => {
+    if (!report) setCollected(auto);
+  }, [auto, report]);
   const outcome = useMemo(
     () => resolveSpiceHarvesting(s.spice.markers, collected, s.spice.spiceReserve),
     [s.spice.markers, s.spice.spiceReserve, collected],
   );
+
+  if (report) {
+    return (
+      <div className="pp" data-testid="spice-report">
+        <div className="pp-row">
+          <Icon name="spice" size={16} />
+          <span><b>Harvest applied</b> — make these changes on The Spice Must Flow board:</span>
+          <RuleInfo id="spice-harvest" />
+        </div>
+        <ul className="pp-list">
+          {report.map((line, i) => <li key={i}>{line}</li>)}
+        </ul>
+      </div>
+    );
+  }
+
+  const apply = () => {
+    const lines: string[] = [];
+    if (harvesters.length > 0)
+      lines.push(`Remove all ${harvesters.length} harvester${harvesters.length === 1 ? '' : 's'} from the board.`);
+    lines.push(`Spend ${collected + s.spice.spiceReserve} spice (${collected} harvested${s.spice.spiceReserve ? ' + 1 from the reserve' : ''}).`);
+    for (const p of Object.keys(s.spice.markers) as ImperiumPower[]) {
+      const before = s.spice.markers[p];
+      const after = outcome.markers[p];
+      lines.push(
+        after < before
+          ? `${POWER_LABEL[p]} marker: move UP 1 step (row ${before} → ${after}).`
+          : after > before
+            ? `${POWER_LABEL[p]} marker: move DOWN 1 step (row ${before} → ${after})${after >= BOTTOM_ROW ? ' — its Ban is now active' : ''}.`
+            : `${POWER_LABEL[p]} marker: stays on row ${before}.`,
+      );
+    }
+    lines.push(outcome.reserve ? 'Put 1 spice in the reserve.' : 'The spice reserve is empty.');
+    if (outcome.supremacyGained) lines.push(`Advance the Supremacy marker ${outcome.supremacyGained} step.`);
+    commit(
+      {
+        ...s,
+        vehicles: s.vehicles.filter((v) => v.type !== 'harvester'),
+        spice: { ...s.spice, markers: outcome.markers, spiceReserve: outcome.reserve, activeBans: outcome.activeBans },
+        tracks: { ...s.tracks, supremacy: Math.min(SUPREMACY_WIN, s.tracks.supremacy + outcome.supremacyGained) },
+      },
+      {
+        headline: 'The spice flowed',
+        text: `Spent ${collected + s.spice.spiceReserve}; reserve ${outcome.reserve}${outcome.supremacyGained ? `; supremacy +${outcome.supremacyGained}` : ''}`,
+        note: lines.join(' '),
+      },
+    );
+    setReport(lines);
+  };
 
   return (
     <div className="pp">
@@ -241,22 +339,7 @@ export function SpicePanel({ game }: { game: Game }) {
           })}
         </span>
       </div>
-      <button
-        className="g-primary"
-        onClick={() =>
-          commit(
-            {
-              ...s,
-              spice: { ...s.spice, markers: outcome.markers, spiceReserve: outcome.reserve, activeBans: outcome.activeBans },
-              tracks: { ...s.tracks, supremacy: Math.min(SUPREMACY_WIN, s.tracks.supremacy + outcome.supremacyGained) },
-            },
-            {
-              headline: 'The spice flowed',
-              text: `Spent ${collected + s.spice.spiceReserve}; reserve ${outcome.reserve}${outcome.supremacyGained ? `; supremacy +${outcome.supremacyGained}` : ''}`,
-            },
-          )
-        }
-      >
+      <button className="g-primary" onClick={apply}>
         Apply harvest →
       </button>
     </div>

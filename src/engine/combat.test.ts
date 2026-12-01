@@ -290,3 +290,36 @@ describe('continue-hit cost (solo p41)', () => {
     expect(s.attacker.units.regular).toBe(3);
   });
 });
+
+describe('applyHarkonnenHits table steps', () => {
+  it('lists each change in casualty order, merging repeats', () => {
+    const legion = {
+      faction: 'harkonnen' as const,
+      area: 's1_9',
+      deploymentTokens: 0,
+      units: { regular: 1, elite: 2, special_elite: 1 },
+      leaders: [
+        { kind: 'named' as const, faction: 'harkonnen' as const, name: 'Beast Rabban' },
+        { kind: 'generic' as const, faction: 'harkonnen' as const },
+      ],
+    };
+    const { steps } = applyHarkonnenHits(legion, 5);
+    expect(steps).toEqual([
+      'Remove 1 Bashar → reserve',
+      'Swap 2 Elite → 2 Regular',
+      'Swap 1 Sardaukar → 1 Regular',
+      'Remove 1 Regular → reserve',
+    ]);
+  });
+  it('a wiped-out legion names the named leader going to the tank', () => {
+    const legion = {
+      faction: 'harkonnen' as const,
+      area: 's1_9',
+      deploymentTokens: 0,
+      units: { regular: 1, elite: 0, special_elite: 0 },
+      leaders: [{ kind: 'named' as const, faction: 'harkonnen' as const, name: 'Beast Rabban' }],
+    };
+    expect(applyHarkonnenHits(legion, 1).steps).toEqual(['Remove Beast Rabban → Regeneration Tank']);
+    expect(applyHarkonnenHits(legion, 0).steps).toEqual([]);
+  });
+});

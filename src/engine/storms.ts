@@ -79,6 +79,8 @@ export interface StormOutcome extends StormTarget {
   specials: number;
   hits: number;
   casualties: Casualties;
+  /** What to change on the table, in order (e.g. "Swap 1 Elite → 1 Regular"). */
+  steps: string[];
   /** True if the legion was wiped out. */
   eliminated: boolean;
 }
@@ -130,7 +132,7 @@ export function resolveCoriolisStorms(
     const dice = diceFor(t);
     const hits = stormHits(t.area, dice);
     const before = legions[t.legionIndex];
-    const { legion, casualties } = applyHarkonnenHits(before, hits);
+    const { legion, casualties, steps } = applyHarkonnenHits(before, hits);
     legions[t.legionIndex] = legion;
     reserveDelta = addReserveDelta(reserveDelta, reserveDeltaFromCasualties(before, legion));
     outcomes.push({
@@ -139,6 +141,7 @@ export function resolveCoriolisStorms(
       specials: dice.specials,
       hits,
       casualties,
+      steps,
       eliminated: isEmpty(legion),
     });
   }

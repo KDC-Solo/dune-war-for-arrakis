@@ -52,12 +52,30 @@ function totalUnits(units: Record<UnitType, number>): number {
 }
 
 /** Remove one leader, preferring generic (Bashar) so a named leader is kept last. */
-function removeOneLeader(leaders: Leader[], cas: Casualties): void {
+function removeOneLeader(leaders: Leader[], cas: Casualties): Leader {
   const genericIdx = leaders.findIndex((l) => l.kind === 'generic');
   const idx = genericIdx >= 0 ? genericIdx : 0;
   const [removed] = leaders.splice(idx, 1);
   if (removed.kind === 'named') cas.namedLeaders++;
   else cas.genericLeaders++;
+  return removed;
+}
+
+const leaderStep = (l: Leader) =>
+  l.kind === 'named' ? `Remove ${l.name ?? 'named leader'} → Regeneration Tank` : 'Remove 1 Bashar → reserve';
+
+/**
+ * Collapse per-hit steps into table instructions: identical consecutive steps are merged
+ * ("Swap 1 Elite → Regular" ×2 → "Swap 2 Elite → Regular").
+ */
+function groupSteps(steps: string[]): string[] {
+  const out: { text: string; n: number }[] = [];
+  for (const st of steps) {
+    const last = out[out.length - 1];
+    if (last && last.text === st) last.n++;
+    else out.push({ text: st, n: 1 });
+  }
+  return out.map(({ text, n }) => (n === 1 ? text : text.replace(/\b1 /g, `${n} `).replace('Bashar', 'Bashars')));
 }
 
 /**
@@ -70,39 +88,46 @@ function removeOneLeader(leaders: Leader[], cas: Casualties): void {
  * If all units are eliminated, any surviving leaders are also removed.
  * Returns the resulting legion and the casualties taken.
  */
-export function applyHarkonnenHits(legion: Legion, hits: number): { legion: Legion; casualties: Casualties } {
+export function applyHarkonnenHits(
+  legion: Legion,
+  hits: number,
+): { legion: Legion; casualties: Casualties; steps: string[] } {
   const l = cloneLegion(legion);
   const cas: Casualties = { units: 0, genericLeaders: 0, namedLeaders: 0 };
+  const steps: string[] = [];
 
   for (let h = 0; h < hits; h++) {
     if (totalUnits(l.units) === 0 && l.leaders.length === 0) break; // nothing left
 
     if (l.leaders.length > 1) {
-      removeOneLeader(l.leaders, cas); // 1. shed extra leaders
+      steps.push(leaderStep(removeOneLeader(l.leaders, cas))); // 1. shed extra leaders
     } else if (l.units.elite > 0) {
       l.units.elite--; // 2. elite -> regular
       l.units.regular++;
+      steps.push('Swap 1 Elite → 1 Regular');
     } else if (l.units.special_elite > 0) {
       l.units.special_elite--; // 3. sardaukar -> regular
       l.units.regular++;
+      steps.push('Swap 1 Sardaukar → 1 Regular');
     } else if (l.units.regular > 0) {
       // 4. remove a regular, unless a leader remains and this would clear the last regular.
       if (l.leaders.length > 0 && l.units.regular === 1) {
-        removeOneLeader(l.leaders, cas);
+        steps.push(leaderStep(removeOneLeader(l.leaders, cas)));
       } else {
         l.units.regular--;
         cas.units++;
+        steps.push('Remove 1 Regular → reserve');
       }
     } else if (l.leaders.length > 0) {
-      removeOneLeader(l.leaders, cas); // only leaders left
+      steps.push(leaderStep(removeOneLeader(l.leaders, cas))); // only leaders left
     }
   }
 
   // If no units survive, remaining leaders are also removed.
   if (totalUnits(l.units) === 0 && l.leaders.length > 0) {
-    while (l.leaders.length > 0) removeOneLeader(l.leaders, cas);
+    while (l.leaders.length > 0) steps.push(leaderStep(removeOneLeader(l.leaders, cas)));
   }
-  return { legion: l, casualties: cas };
+  return { legion: l, casualties: cas, steps: groupSteps(steps) };
 }
 
 /**
