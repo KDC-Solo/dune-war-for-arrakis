@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.7.3] — 2026-12-01
+
+### Fixed
+- **Sandworm attack now tells you what to change.** After "Apply N hits" (or devouring a
+  harvester) the area sheet shows a result card: each unit swap/removal, a wiped-out legion,
+  the harvester and the sandworm to remove. Tap Done to close it.
+- **"Desert Power not available" is readable on the day theme.**
+
 ## [1.7.2] — 2026-12-01
 
 ### Changed
