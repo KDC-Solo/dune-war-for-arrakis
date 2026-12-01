@@ -66,11 +66,17 @@ export const RULES = {
       'Each side rolls 1 die per unit (deployment tokens count, after being revealed) plus 1 per planning card discarded this round; a defender in a settlement or sietch adds its rank. Never more than 6. Leaders add no dice — each one turns a ✴ special into its combat ability.',
     source: 'Rulebook p24–26 — Battles, Battle Sequence & Leader Combat Abilities',
   },
+  'round-start-draws': {
+    title: 'Start-of-round card draws',
+    body:
+      'Every round begins with: you draw 2 planning cards (1 House Atreides, 1 Fremen Ally) into your hand, and draw and reveal 2 prescience cards (3 in the 2-player game) — you may claim up to 2 per round. The Harkonnen draw 1 Corrino Ally + 1 House Harkonnen card facedown onto their reinforcements deck; the app counts these for you. Exhausted Atreides decks are not reshuffled.',
+    source: 'Rulebook p15 — Start of the Round; p37 — Mahdi Solo Mode, Start of the Round; p28 — Prescience Cards',
+  },
   reinforcements: {
     title: 'Harkonnen Reinforcements deck',
     body:
-      'Starts with 2 cards (1 Harkonnen + 1 Corrino). In every battle round — attacking or defending — the bot discards as many as needed to reach 6 dice. Blocked while the Landsraad Ban is active. Cards are never discarded from this deck otherwise.',
-    source: 'Rulebook p37 (setup); p41 — Harkonnen Planning Cards in Combat; p42 — Landsraad Ban',
+      'Gains 2 cards at the start of every round (1 Harkonnen + 1 Corrino). In every battle round — attacking or defending — the bot discards as many as needed to reach 6 dice. Blocked while the Landsraad Ban is active. Cards are never discarded from this deck otherwise.',
+    source: 'Rulebook p37 — Start of the Round; p41 — Harkonnen Planning Cards in Combat; p42 — Landsraad Ban',
   },
   'hand-discards': {
     title: 'Discarding your planning cards in battle',

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../engine/state';
 import { newGameState } from '../engine/newGame';
 import { loadState, saveState } from '../ui/persistence';
+import { syncTokenPool } from '../engine/revealTokens';
 import { sampleState } from '../ui/sampleState';
 import { play } from '../ui/sound';
 
@@ -29,7 +30,7 @@ export interface ApplyLog {
 const UNDO_LIMIT = 30;
 
 export function useGame() {
-  const [s, setS] = useState<GameState>(() => loadState() ?? sampleState());
+  const [s, setS] = useState<GameState>(() => syncTokenPool(loadState() ?? sampleState()));
   const [past, setPast] = useState<GameState[]>([]);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [toast, setToast] = useState<string | null>(null);
@@ -59,7 +60,7 @@ export function useGame() {
         note: l.note,
       },
     ]);
-    setS(next);
+    setS(syncTokenPool(next));
     if (!l.quiet) {
       setToast(`${l.headline}`);
       play('apply');
@@ -79,7 +80,7 @@ export function useGame() {
         { id: nextId.current++, round: s.round, time: Date.now(), headline: label, text: '' },
       ]);
     }
-    setS(next);
+    setS(syncTokenPool(next));
   };
 
   const undo = () => {
@@ -98,7 +99,7 @@ export function useGame() {
     editBurst.current = null;
     setPast([]);
     setLog([]);
-    setS(next);
+    setS(syncTokenPool(next));
   };
   const startNew = () => {
     loadGame(newGameState());

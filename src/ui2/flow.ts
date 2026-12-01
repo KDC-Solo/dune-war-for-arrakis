@@ -34,14 +34,14 @@ export function guideFor(s: GameState): GuideStep {
         detail:
           s.round === 1 && unrevealedGarrisons(s).length > 0
             ? 'First flip the Harkonnen starting tokens faceup (p14): tap each settlement → Reveal tokens and enter the figures they show.'
-            : 'Draws the harvesting sector and target sietch, and places the vehicles.',
+            : 'Draws the harvesting sector, target sietch and 2 Harkonnen reinforcement cards, and places the vehicles. You draw your 2 planning cards and reveal 2 prescience cards.',
         action: 'begin-round',
         actionLabel: `Begin round ${s.round}`,
       };
     case 'vehicle_placement':
       return {
         now: 'Place the Harkonnen vehicles',
-        detail: 'Set the harvesters, carryalls and ornithopters on the table as shown, then continue.',
+        detail: 'Draw your start-of-round cards, set the harvesters, carryalls and ornithopters on the table as shown, then continue.',
         action: 'next-phase',
         actionLabel: 'Vehicles placed →',
       };

@@ -85,9 +85,10 @@ export function newGameState(): GameState {
       planning: {
         house_atreides: 18,
         fremen_ally: 18,
-        // Solo setup: 1 card from each Harkonnen deck seeds the reinforcements deck facedown.
-        house_harkonnen: deckSize(HOUSE_HARKONNEN_CARDS) - 1,
-        corrino_ally: deckSize(CORRINO_ALLY_CARDS) - 1,
+        // Full piles: the start-of-round step (round.ts setupRound) draws 1 of each onto the
+        // reinforcements deck every round, including round 1.
+        house_harkonnen: deckSize(HOUSE_HARKONNEN_CARDS),
+        corrino_ally: deckSize(CORRINO_ALLY_CARDS),
       },
       planningDiscard: {
         house_atreides: 0,
@@ -95,8 +96,8 @@ export function newGameState(): GameState {
         house_harkonnen: 0,
         corrino_ally: 0,
       },
-      prescienceDeck: 18,
-      reinforcements: 2,
+      prescienceDeck: 16,
+      reinforcements: 0,
       wormsignPool: 16,
       tacticalDeck: 8,
     },

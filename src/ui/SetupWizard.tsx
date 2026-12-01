@@ -169,8 +169,9 @@ const STEPS: Step[] = [
         <p>
           Shuffle the <strong>16 wormsign tokens</strong> into a facedown pool. Set up the planning
           decks (House Harkonnen + Corrino Ally for the AI), the prescience deck, and the 8 solo
-          tactical cards. Then draw <strong>1 card from each Harkonnen deck</strong> facedown to
-          form the <strong>reinforcements deck</strong> (the AI spends these for combat dice).
+          tactical cards. Leave space for the Harkonnen <strong>reinforcements deck</strong> — it
+          gets 1 card from each Harkonnen deck at the start of every round (the AI spends these
+          for combat dice).
         </p>
         <p className="hint">
           Named leaders that start in play for the Harkonnen: {START_LEADERS.join(', ')} — they sit
@@ -200,8 +201,10 @@ const STEPS: Step[] = [
       <>
         <ol className="wizard-flow">
           <li>
-            <strong>Setup</strong> — “Begin round” draws the harvesting sector + target sietch for
-            the AI.
+            <strong>Start of round</strong> — “Begin round” draws the harvesting sector + target
+            sietch for the AI. Then draw your cards: <strong>1 House Atreides + 1 Fremen Ally
+            planning card</strong> into your hand, and <strong>reveal 2 prescience cards</strong>.
+            Put 1 Corrino + 1 House Harkonnen card facedown on the reinforcements deck.
           </li>
           <li>
             <strong>Vehicles</strong> — place the Harkonnen harvesters / carryalls / ornithopters

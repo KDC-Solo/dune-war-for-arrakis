@@ -180,7 +180,7 @@ const HK_DECKS: PlanningDeck[] = ["house_harkonnen", "corrino_ally"];
  * (solo p40). A pile that runs out is reshuffled from its discards (solo p42); if both are
  * exhausted, fewer cards come out. Returns the new piles and how many cards were taken.
  */
-function takeAlternating(
+export function takeAlternating(
   s: GameState,
   first: PlanningDeck,
   count: number,

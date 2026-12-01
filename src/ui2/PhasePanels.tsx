@@ -20,6 +20,15 @@ export function VehiclesPanel({ game }: { game: Game }) {
   const zones = s.vehicles.filter((v) => v.type !== 'harvester');
   return (
     <div className="pp">
+      <div className="pp-row" data-testid="round-draws">
+        <Icon name="mentat" size={16} />
+        <span>
+          <b>Start-of-round cards:</b> draw 1 House Atreides + 1 Fremen Ally planning card into your
+          hand; draw and reveal 2 prescience cards faceup; put 1 Corrino Ally + 1 House Harkonnen card
+          facedown on the reinforcements deck (now <b>{s.decks.reinforcements}</b>).
+        </span>
+        <RuleInfo id="round-start-draws" />
+      </div>
       {harvesters.length > 0 && (
         <div className="pp-row">
           <Icon name="harvester" size={16} />
