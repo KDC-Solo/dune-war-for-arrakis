@@ -881,3 +881,36 @@ html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
 .as-worm { display: flex; flex-direction: column; gap: 0.4rem; margin: 0.5rem 0; padding: 0.55rem 0.7rem; border-left: 3px solid var(--spice); border-radius: var(--r-card); background: var(--spice-soft); }
 .as-worm-head { margin: 0; font-size: 0.92rem; font-weight: 600; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
 .as-worm-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+
+/* Track-milestone alerts (supremacy / prescience steps reached) */
+.track-alerts {
+  position: fixed;
+  top: calc(3.6rem + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 58;
+  width: min(26rem, calc(100vw - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.track-alert {
+  background: var(--sand-0);
+  color: var(--ink);
+  border-radius: 14px;
+  border-left: 5px solid var(--harkonnen);
+  padding: 0.7rem 0.9rem;
+  box-shadow: var(--shadow);
+  animation: drift-in var(--t-drift) both;
+}
+.track-alert.prescience { border-left-color: var(--atreides); }
+.track-alert .ta-head { display: flex; align-items: center; gap: 0.4rem; }
+.track-alert p { margin: 0.35rem 0 0.6rem; font-size: 0.92rem; line-height: 1.35; }
+
+/* Secret Objective entry (setup + round-1 start) */
+.obj-inputs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.obj-input { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.78rem; color: var(--ink-soft); flex: 1; min-width: 6.5rem; }
+.obj-input input { width: 100%; font-size: 1rem; padding: 0.3rem 0.45rem; border: 1px solid var(--line); border-radius: 8px; background: var(--sand-0); color: var(--ink); }
+.obj-input.green input { border-left: 4px solid #3f8f4f; }
+.obj-input.orange input { border-left: 4px solid #d9822b; }
+.obj-input.red input { border-left: 4px solid #b23a3a; }

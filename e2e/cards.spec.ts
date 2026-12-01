@@ -18,6 +18,8 @@ import { NAMED_LEADERS } from '../src/engine/leaders';
 import { resolveCardPlay, commitCardPlay } from '../src/engine/cardEffects';
 import { resolveLeaderSpecial } from '../src/engine/leaderEffects';
 import { applyEffectSteps } from '../src/engine/effectSteps';
+import { syncTokenPool } from '../src/engine/revealTokens';
+import { syncLeaderEntries } from '../src/engine/leaderEntry';
 
 /** A busy mid-game board so every card has something to act on. */
 function richState(): GameState {
@@ -67,8 +69,11 @@ const saved = (page: Page): Promise<GameState> =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), STORAGE_KEY);
 
 /** The slices of state a card can touch — compared after a JSON round trip. */
-const slice = (s: GameState) =>
-  JSON.parse(
+// The app re-derives rule invariants after every change (token pool p42, leader entries p32),
+// so compare against the engine result run through the same normalisation.
+const slice = (raw: GameState) => {
+  const s = syncLeaderEntries(syncTokenPool(raw));
+  return JSON.parse(
     JSON.stringify({
       legions: s.legions,
       reserve: s.harkonnenReserve,
@@ -78,6 +83,7 @@ const slice = (s: GameState) =>
       sandworms: s.sandworms,
     }),
   );
+};
 
 async function openHarkonnenSheet(page: Page) {
   await page.goto('/');

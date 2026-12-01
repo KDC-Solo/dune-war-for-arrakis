@@ -7,6 +7,14 @@ import { newGameState } from '../src/engine/newGame';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
 
+// Track-milestone alerts (supremacy / prescience steps) pop up mid-flow; acknowledge them
+// whenever they get in the way, as a player at the table would.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId('track-alerts'), async () => {
+    await page.getByTestId('track-alerts').getByRole('button', { name: /^Done/ }).click();
+  });
+});
+
 async function seed(page: Page, state: GameState) {
   await page.addInitScript(
     ([key, json]) => {

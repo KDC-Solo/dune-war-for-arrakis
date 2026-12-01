@@ -78,6 +78,12 @@ export const RULES = {
       'A named leader that enters play joins the Harkonnen pool and is deployed by Deploy actions (Rabban / Feyd-Rautha first). Thufir Hawat enters at Supremacy 1 and Feyd-Rautha at Supremacy 6 or via Beloved Feyd-Rautha — the app does this automatically. When Feyd-Rautha enters, Beast Rabban is removed from the game for good (card and figure). Two Hawat\'s Scheming cards remove Thufir and bring in Gaius Helen Mohiam. Use “Enters play” only to catch up a card resolved by hand.',
     source: 'Rulebook p10 — Supremacy Track; p32 — Thufir Hawat and Gaius Helen Mohiam, Beast Rabban and Feyd-Rautha',
   },
+  'track-triggers': {
+    title: 'Track milestones',
+    body:
+      'Some track steps trigger an effect the moment a marker reaches them. Supremacy: 1 Thufir Hawat enters play; 4 and 7 the Atreides take 1 Bene Gesserit token each; 6 Feyd-Rautha enters play and Beast Rabban leaves the game. Prescience: at 3, Kwisatz Haderach brings Paul-Muad\'Dib, Sand Dwellers brings Reverend Mother Jessica, Jihad brings Chani; the first marker at 6 brings Alia; the first marker at 8 unlocks the Family Atomics.',
+    source: 'Rulebook p10 — Supremacy & Prescience Tracks; p29 — Other Effects of Prescience; p33 — Bene Gesserit Tokens',
+  },
   'sandworm-attack': {
     title: 'Sandworm attack (Desert Power)',
     body:

@@ -3,6 +3,7 @@
 // is a clickable 📍 chip that pulses the spot on the board map, so a brand-new player can see
 // exactly where each piece goes. The final steps teach how a round flows.
 
+import { ObjectiveInputs, completeObjective } from '../ui2/ObjectiveInputs';
 import { useEffect, useState } from 'react';
 import { AREA_IDS, AREAS } from '../engine/board';
 import { NAMED_LEADERS } from '../engine/leaders';
@@ -29,6 +30,8 @@ interface Step {
 interface RevealCtx {
   reveals: Record<string, GarrisonReveal>;
   setReveal: (area: string, r: GarrisonReveal) => void;
+  objective: (number | null)[];
+  setObjective: (v: (number | null)[]) => void;
 }
 
 const FIGURES: { key: keyof GarrisonReveal; label: string; short: string }[] = [
@@ -182,15 +185,17 @@ const STEPS: Step[] = [
   },
   {
     title: 'Your secret objective',
-    body: (
+    body: (ctx) => (
       <>
         <p>
           Shuffle the 6 <strong>Secret Objective</strong> cards and draw 1 — keep it secret and set
-          the other 5 aside. You win when all 3 prescience markers reach the card's scores.
+          the other 5 aside. You win when all 3 prescience markers reach the card's scores. Enter
+          the card's 3 target scores:
         </p>
+        <ObjectiveInputs value={ctx.objective} onChange={ctx.setObjective} />
         <p className="hint">
-          After setup, enter the card's 3 target scores in <em>Your turn (Atreides) → Prescience
-          &amp; secret objective</em> so the app can announce your victory.
+          The app uses these to announce your victory. You can change them later in the Atreides
+          sheet (the "goal" boxes).
         </p>
       </>
     ),
@@ -245,10 +250,12 @@ export function SetupWizard({
   const [step, setStep] = useState(0);
   const [reveals, setReveals] = useState<Record<string, GarrisonReveal>>({});
   const setReveal = (area: string, r: GarrisonReveal) => setReveals((prev) => ({ ...prev, [area]: r }));
+  const [objective, setObjective] = useState<(number | null)[]>([null, null, null]);
   const last = step === STEPS.length - 1;
   const close = () => {
     setStep(0);
     setReveals({});
+    setObjective([null, null, null]);
     onClose();
   };
   const body = STEPS[step].body;
@@ -285,7 +292,7 @@ export function SetupWizard({
             />
           ))}
         </div>
-        <div className="wizard-body">{typeof body === 'function' ? body({ reveals, setReveal }) : body}</div>
+        <div className="wizard-body">{typeof body === 'function' ? body({ reveals, setReveal, objective, setObjective }) : body}</div>
         <div className="directive-actions wizard-nav">
           <button className="die" disabled={step === 0} onClick={() => setStep(step - 1)}>
             ← Back
@@ -294,7 +301,8 @@ export function SetupWizard({
             <button
               className="confirm-btn"
               onClick={() => {
-                onFinish(revealStartingGarrisons(newGameState(), reveals));
+                const fresh = revealStartingGarrisons(newGameState(), reveals);
+                onFinish({ ...fresh, atreidesObjective: completeObjective(objective) ?? fresh.atreidesObjective ?? null });
                 close();
               }}
             >

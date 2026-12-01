@@ -41,7 +41,7 @@ import { VictoryScene } from './VictoryScene';
 import { TurnSheet, type ReserveDeployPick } from './TurnSheet';
 import { SetupWizard } from '../ui/SetupWizard';
 import { play } from '../ui/sound';
-import { VehiclesPanel, HazardsPanel, SpicePanel } from './PhasePanels';
+import { VehiclesPanel, HazardsPanel, SpicePanel, ObjectivePanel } from './PhasePanels';
 import { exportState, importState, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
 import { setSoundEnabled, soundEnabled } from '../ui/sound';
 
@@ -480,6 +480,7 @@ export function App2() {
                 <span className="g-now">{guide.now}</span>
                 {guide.detail && <span className="g-detail">{guide.detail}</span>}
               </div>
+              {s.phase === 'start' && s.round === 1 && !s.atreidesObjective && <ObjectivePanel game={game} />}
               {s.phase === 'vehicle_placement' && <VehiclesPanel game={game} />}
               {s.phase === 'desert_hazards' && <HazardsPanel game={game} />}
               {s.phase === 'spice_harvesting' && <SpicePanel game={game} />}
@@ -763,6 +764,27 @@ export function App2() {
           onDismiss={() => setSceneDismissed(true)}
         />
       )}
+
+      {!outcome.winner && (s.trackAlerts?.length ?? 0) > 0 && (() => {
+        // One milestone at a time so the card never buries the dice bar.
+        const a = s.trackAlerts![0];
+        const more = s.trackAlerts!.length - 1;
+        return (
+          <div className="track-alerts" role="alert" data-testid="track-alerts">
+            <div key={a.id} className={`track-alert ${a.track}`}>
+              <div className="ta-head">
+                <Icon name={a.track === 'supremacy' ? 'supremacy' : 'prescience'} size={16} />
+                <b>{a.title}</b>
+                <RuleInfo id="track-triggers" />
+              </div>
+              <p>{a.text}</p>
+              <button type="button" className="g-primary" onClick={() => game.dismissAlert(a.id)}>
+                {more > 0 ? `Done (${more} more)` : 'Done'}
+              </button>
+            </div>
+          </div>
+        );
+      })()}
 
       {toast && <div className="toast2" role="status">✓ {toast}</div>}
     </div>

@@ -290,6 +290,8 @@ export interface GameState {
   atreidesObjective?: [number, number, number] | null;
   /** Hawat's Scheming cards set aside beside the board, waiting for a second copy (solo). */
   hawatSchemingWaiting?: number;
+  /** Track milestones reached but not yet acknowledged by the player (see trackTriggers). */
+  trackAlerts?: import('./trackTriggers').TrackTrigger[];
 
   /**
    * The current multi-round plan of a human-like Harkonnen brain (M8): a committed push toward

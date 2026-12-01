@@ -8,6 +8,7 @@ import { newGameState } from '../engine/newGame';
 import { loadState, saveState } from '../ui/persistence';
 import { syncTokenPool } from '../engine/revealTokens';
 import { syncLeaderEntries } from '../engine/leaderEntry';
+import { withTrackAlerts } from '../engine/trackTriggers';
 
 /** Rule invariants re-derived after every change (token pool p42, leader entries p32). */
 const normalize = (g: GameState) => syncLeaderEntries(syncTokenPool(g));
@@ -64,7 +65,7 @@ export function useGame() {
         note: l.note,
       },
     ]);
-    setS(normalize(next));
+    setS(withTrackAlerts(s, normalize(next)));
     if (!l.quiet) {
       setToast(`${l.headline}`);
       play('apply');
@@ -84,7 +85,7 @@ export function useGame() {
         { id: nextId.current++, round: s.round, time: Date.now(), headline: label, text: '' },
       ]);
     }
-    setS(normalize(next));
+    setS(withTrackAlerts(s, normalize(next)));
   };
 
   const undo = () => {
@@ -110,7 +111,11 @@ export function useGame() {
     setToast('New game');
   };
 
-  return { s, commit, edit, undo, canUndo: past.length > 0, log, toast, setToast, loadGame, startNew };
+  /** Acknowledge a track-milestone alert (no undo step — it only clears the notice). */
+  const dismissAlert = (id: string) =>
+    setS((g) => ({ ...g, trackAlerts: (g.trackAlerts ?? []).filter((a) => a.id !== id) }));
+
+  return { s, commit, dismissAlert, edit, undo, canUndo: past.length > 0, log, toast, setToast, loadGame, startNew };
 }
 
 export type Game = ReturnType<typeof useGame>;

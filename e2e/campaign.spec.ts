@@ -18,6 +18,14 @@ import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../src/engine/plannin
 import { AREAS } from '../src/engine/board';
 import { harkonnenNeighbors } from '../src/engine/movement';
 
+// Track-milestone alerts (supremacy / prescience steps) pop up mid-flow; acknowledge them
+// whenever they get in the way, as a player at the table would.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId('track-alerts'), async () => {
+    await page.getByTestId('track-alerts').getByRole('button', { name: /^Done/ }).click();
+  });
+});
+
 const saved = (page: Page): Promise<GameState> =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), STORAGE_KEY);
 
@@ -145,8 +153,8 @@ test('campaign: the Atreides play every phase and win by prescience', async ({ p
   await page.getByRole('button', { name: /New game/ }).click();
   await expect(page.locator('.rb-round')).toHaveText('R1');
 
-  // Setup checks: the solo Reinforcements deck starts with 2 cards.
-  expect((await saved(page)).decks.reinforcements).toBe(2);
+  // Setup checks: the solo Reinforcements deck starts empty — each round's start adds 2 (p37).
+  expect((await saved(page)).decks.reinforcements).toBe(0);
 
   // Secret objective: 2 / 2 / 2.
   await page.getByRole('button', { name: 'Atreides', exact: true }).click();
