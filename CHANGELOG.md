@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.7.1] — 2026-12-01
+
+### Fixed
+- **The Spice Must Flow could be applied twice.** "Apply harvest" now removes the harvesters
+  (rulebook p44) and replaces the form with what to change on the board: each Imperium marker's
+  move, the spice reserve and any supremacy gained.
+- **Coriolis storms now say what happened.** Instead of resetting to 0, the panel lists each
+  legion's roll, hits and the exact table changes (remove a Bashar, swap an Elite for a
+  Regular, send a named leader to the Regeneration Tank, legion wiped out). Sandworm attacks
+  name the same changes.
+
 ## [1.7.0] — 2026-12-01
 
 ### Added
