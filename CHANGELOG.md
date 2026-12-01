@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.5.3] — 2026-12-01
+
+### Fixed
+- **Rule ⓘ popups are readable in dark mode.** Their text was drawn in the same colour as the
+  background; the popup now uses the sheet colours in both themes.
+
 ## [1.5.2] — 2026-12-01
 
 ### Fixed
