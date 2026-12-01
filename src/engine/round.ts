@@ -277,7 +277,18 @@ export function startNextRound(
  * grants it directly (that exception is the player's call, not checked here).
  */
 export function desertPowerAvailable(s: GameState): boolean {
+  return desertPowerStatus(s).available;
+}
+
+/**
+ * Unused dice on each side and how many Desert Power actions are left this round. Each
+ * Atreides turn either spends a die (both sides then drop by 1 — the gap holds) or takes Desert
+ * Power (only the Harkonnen drop — the gap shrinks by 1), so the gap is the number of Desert
+ * Power actions still possible this round.
+ */
+export function desertPowerStatus(s: GameState): { atUnused: number; hkUnused: number; available: boolean; left: number } {
   const hkUnused = Math.max(0, availability(s.spice.markers).diceAvailable - (s.harkonnenDiceUsed ?? 0));
   const atUnused = Math.max(0, ATREIDES_ACTION_DICE - (s.atreidesDiceUsed ?? 0));
-  return atUnused < hkUnused;
+  const left = Math.max(0, hkUnused - atUnused);
+  return { atUnused, hkUnused, available: left > 0, left };
 }

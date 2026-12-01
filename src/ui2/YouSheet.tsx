@@ -14,7 +14,7 @@ import {
   type PrescienceTriple,
 } from '../engine/victory';
 import { scoutingBanned } from '../engine/imperiumBans';
-import { desertPowerAvailable } from '../engine/round';
+import { desertPowerStatus } from '../engine/round';
 import { atreidesFigureTally } from '../engine/figureBudget';
 import { ATREIDES_ACTION_DICE } from '../engine/state';
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../engine/atreidesCards';
@@ -108,9 +108,15 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
             >+</button>
           </span>
         </label>
-        <span className={`ap-tag ${desertPowerAvailable(s) ? 'target' : ''}`}>
-          ◈ Desert Power {desertPowerAvailable(s) ? 'available' : 'not available'}
-        </span>
+        {(() => {
+          const dp = desertPowerStatus(s);
+          return (
+            <span className={`ap-tag ${dp.available ? 'target' : ''}`} data-testid="desert-power">
+              ◈ Desert Power {dp.available ? `available — ${dp.left} left this round` : 'not available'}
+              <em className="dp-why"> (unused dice: you {dp.atUnused}, Harkonnen {dp.hkUnused})</em>
+            </span>
+          );
+        })()}
         <RuleInfo id="desert-power" />
       </div>
       <p className="sheet-hint">

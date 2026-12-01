@@ -183,7 +183,7 @@ export const RULES = {
   'desert-power': {
     title: 'Desert Power availability',
     body:
-      'A Desert Power action costs no die, but you may only take it when you have fewer unused action dice than the Harkonnen (or a card/special grants it). Harkonnen "unused" dice are those not yet rolled and not locked on The Spice Must Flow board.',
+      'A Desert Power action costs no die, but you may only take it when you have fewer unused action dice than the Harkonnen (or a card/special grants it). Harkonnen "unused" dice are those not yet rolled and not locked on The Spice Must Flow board. Spending a die lowers both sides by 1, while Desert Power lowers only the Harkonnen, so the gap between the two counts is how many Desert Power actions are left this round. Keep "Used" up to date with the dice you have spent.',
     source: 'Rulebook p18 — Desert Power; p42 — Harkonnen Unused Action Dice',
   },
   'voluntary-reveal': {

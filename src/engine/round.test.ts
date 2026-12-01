@@ -11,8 +11,10 @@ import {
   setupRound,
   startNextRound,
   desertPowerAvailable,
+  desertPowerStatus,
 } from './round';
 import type { GameState, TacticalCard } from './state';
+import { newGameState } from './newGame';
 
 describe('tactical cards', () => {
   it('has exactly 8 cards, one per sietch', () => {
@@ -235,5 +237,14 @@ describe('solo reroll rule (p38)', () => {
     expect(mustReroll(s(['house', 'house']), 'house')).toBe(false);
     expect(mustReroll(s(['deployment', 'deployment', 'deployment']), 'deployment')).toBe(true);
     expect(mustReroll(s(['mentat', 'mentat', 'mentat']), 'mentat')).toBe(true);
+  });
+});
+
+describe('desertPowerStatus', () => {
+  it('the save from round 3: 4 vs 5 unused leaves 1 Desert Power this round', () => {
+    const s = newGameState();
+    const g = { ...s, spice: { ...s.spice, markers: { choam: 2, spacing_guild: 2, landsraad: 3 } }, harkonnenDiceUsed: 1, atreidesDiceUsed: 0 };
+    expect(desertPowerStatus(g)).toEqual({ atUnused: 4, hkUnused: 5, available: true, left: 1 });
+    expect(desertPowerStatus({ ...g, atreidesDiceUsed: 1 }).left).toBe(2);
   });
 });
