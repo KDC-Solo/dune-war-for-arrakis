@@ -22,6 +22,8 @@ const WORM_LABEL: Record<WormsignResult, string> = {
   burrowing: 'Burrowing worm',
 };
 import { hasCarryallForSector, removeCarryallForSector } from '../engine/vehiclePlacement';
+import { sandwormAttackTargets, sandwormAttack } from '../engine/sandwormAttack';
+import { specialHitValue } from '../engine/storms';
 import { revealDeploymentTokens } from '../engine/revealTokens';
 import { ADJACENCY } from '../engine/board';
 import { harkonnenNeighbors } from '../engine/movement';
@@ -93,6 +95,8 @@ export function AreaSheet({
   onBattleHere: (attackerArea: string, defenderArea: string, attackerFaction: Legion['faction']) => void;
 }) {
   const { s, commit, edit } = game;
+  // Desert Power sandworm attack (p31): pick a target, then (for a legion) enter the dice.
+  const [wormAttack, setWormAttack] = useState<{ target: string | null; swords: number; specials: number } | null>(null);
   const [editing, setEditing] = useState<Legion['faction'] | null>(null);
   // Revealing Harkonnen tokens outside battle (a Planning-card effect makes it necessary, p42).
   const [revealing, setRevealing] = useState<{ regular: number; elite: number; special_elite: number; bashars: number } | null>(null);
@@ -109,6 +113,8 @@ export function AreaSheet({
   const desert = a?.terrain === 'desert' || a?.terrain === 'minor_erg';
   // A carryall in a connected air zone can rescue the harvester (Desert Hazards only).
   const carryallNearby = a ? hasCarryallForSector(s, a.sector) : false;
+  // Worm-devours / carryall-rescue tools belong to the Desert Hazards phase only (p20, p31).
+  const hazards = s.phase === 'desert_hazards';
 
   // A sandworm arrives (wormsign reveal / sandworm attack): one commit places the worm and
   // shuffles the sign back into the pool. The harvester in the area is devoured — unless a
@@ -401,6 +407,95 @@ export function AreaSheet({
           );
         })()}
 
+        {sand >= 0 && s.phase === 'action_resolution' && (() => {
+          const targets = sandwormAttackTargets(s, area);
+          if (!wormAttack)
+            return (
+              <div className="as-tools">
+                <button
+                  type="button"
+                  className="as-btn"
+                  disabled={targets.length === 0}
+                  title={targets.length === 0 ? 'No Harkonnen legion or harvester within 2 areas' : undefined}
+                  onClick={() => setWormAttack({ target: null, swords: 0, specials: 0 })}
+                >
+                  <Icon name="sandworm" size={15} /> Sandworm attack{targets.length === 0 ? ' — nothing in range' : ''}
+                </button>
+                <RuleInfo id="sandworm-attack" />
+              </div>
+            );
+          const tgt = wormAttack.target;
+          const legionTarget = tgt ? s.legions.find((l) => l.faction === 'harkonnen' && l.area === tgt) : undefined;
+          const fire = (dice?: { swords: number; specials: number }) => {
+            if (!tgt) return;
+            const res = sandwormAttack(s, area, tgt, dice);
+            commit(res.state, { headline: 'Sandworm attack', text: `${areaLabel(area)} → ${areaLabel(tgt)}`, note: res.note });
+            setWormAttack(null);
+          };
+          return (
+            <div className="as-worm" role="group" aria-label="Sandworm attack">
+              <p className="as-worm-head">
+                <Icon name="sandworm" size={15} /> Desert Power — attack with this sandworm <RuleInfo id="sandworm-attack" />
+              </p>
+              {!tgt && (
+                <div className="as-worm-actions" data-testid="worm-targets">
+                  {targets.map((t) => (
+                    <button
+                      key={t.area}
+                      type="button"
+                      className="as-btn"
+                      onClick={() =>
+                        t.kind === 'harvester'
+                          ? (commit(sandwormAttack(s, area, t.area).state, {
+                              headline: 'Sandworm devours the harvester',
+                              text: `${areaLabel(area)} → ${areaLabel(t.area)}`,
+                              note: 'No roll: the harvester and the sandworm are both removed (no carryall outside Desert Hazards).',
+                            }),
+                            setWormAttack(null))
+                          : setWormAttack({ ...wormAttack, target: t.area })
+                      }
+                    >
+                      <Icon name={t.kind === 'harvester' ? 'harvester' : 'trooper'} size={14} /> {areaLabel(t.area)}
+                      {t.kind === 'harvester' ? ' — devour harvester' : ' — attack legion'}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {tgt && legionTarget && legionTarget.deploymentTokens > 0 && (
+                <p className="sheet-hint">
+                  The legion in {areaLabel(tgt)} still has facedown tokens — they are revealed when attacked (p42).
+                  Open {areaLabel(tgt)} → Reveal tokens first, then come back.
+                </p>
+              )}
+              {tgt && legionTarget && legionTarget.deploymentTokens === 0 && (
+                <>
+                  <p className="sheet-hint">
+                    Roll 4 combat dice (6 for the Wild Maker) at {areaLabel(tgt)}: 1 hit per sword, {specialHitValue(tgt)} per special here.
+                  </p>
+                  <div className="as-worm-actions">
+                    {(['swords', 'specials'] as const).map((k) => (
+                      <label key={k} className="bs-count">
+                        {k === 'swords' ? 'Swords' : 'Specials'}
+                        <span className="mini-stepper">
+                          <button type="button" aria-label={`Worm ${k} −1`} disabled={wormAttack[k] <= 0} onClick={() => setWormAttack({ ...wormAttack, [k]: wormAttack[k] - 1 })}>−</button>
+                          <b>{wormAttack[k]}</b>
+                          <button type="button" aria-label={`Worm ${k} +1`} disabled={wormAttack.swords + wormAttack.specials >= 6} onClick={() => setWormAttack({ ...wormAttack, [k]: wormAttack[k] + 1 })}>+</button>
+                        </span>
+                      </label>
+                    ))}
+                    <button type="button" className="g-primary" onClick={() => fire({ swords: wormAttack.swords, specials: wormAttack.specials })}>
+                      Apply {wormAttack.swords + wormAttack.specials * specialHitValue(tgt)} hit{wormAttack.swords + wormAttack.specials * specialHitValue(tgt) === 1 ? '' : 's'}
+                    </button>
+                  </div>
+                </>
+              )}
+              <div className="as-worm-actions">
+                <button type="button" className="as-btn" onClick={() => setWormAttack(null)}>Cancel</button>
+              </div>
+            </div>
+          );
+        })()}
+
         <div className="as-tools">
           {hk && hk.deploymentTokens > 0 && (
             <button
@@ -462,17 +557,17 @@ export function AreaSheet({
               <Icon name="sandworm" size={15} /> Sandworm appears (discard sign)
             </button>
           )}
-          {desert && sand < 0 && harvester >= 0 && legions.length === 0 && (
+          {hazards && desert && sand < 0 && harvester >= 0 && legions.length === 0 && (
             <button type="button" className="as-btn" onClick={() => sandwormArrives()}>
               <Icon name="sandworm" size={15} /> Sandworm (devours harvester)
             </button>
           )}
-          {desert && sand < 0 && harvester >= 0 && legions.length === 0 && carryallNearby && (
+          {hazards && desert && sand < 0 && harvester >= 0 && legions.length === 0 && carryallNearby && (
             <button type="button" className="as-btn" onClick={() => sandwormArrives({ saveHarvester: true })}>
               <Icon name="sandworm" size={15} /> Sandworm (carryall saves harvester)
             </button>
           )}
-          {harvester >= 0 && carryallNearby && (
+          {hazards && harvester >= 0 && carryallNearby && (
             <RuleInfo id="carryall-save" />
           )}
           {desert && harvester < 0 && sand < 0 &&

@@ -78,6 +78,12 @@ export const RULES = {
       'A named leader that enters play joins the Harkonnen pool and is deployed by Deploy actions (Rabban / Feyd-Rautha first). Thufir Hawat enters at Supremacy 1 and Feyd-Rautha at Supremacy 6 or via Beloved Feyd-Rautha — the app does this automatically. When Feyd-Rautha enters, Beast Rabban is removed from the game for good (card and figure). Two Hawat\'s Scheming cards remove Thufir and bring in Gaius Helen Mohiam. Use “Enters play” only to catch up a card resolved by hand.',
     source: 'Rulebook p10 — Supremacy Track; p32 — Thufir Hawat and Gaius Helen Mohiam, Beast Rabban and Feyd-Rautha',
   },
+  'sandworm-attack': {
+    title: 'Sandworm attack (Desert Power)',
+    body:
+      'One Desert Power action lets you attack with 1 sandworm (or move 2 worms, or place 2 wormsigns). Remove the worm and target an area up to 2 away — at distance 2 the area in between must be Desert. A lone harvester is removed with the worm, no roll, and no carryall can save it outside Desert Hazards. A Harkonnen legion takes 4 dice (6 for the Wild Maker): 1 hit per sword, per special 2 in Deep Desert, 1 in Desert, 0 on Plateau / Minor Erg; if it is wiped out its harvester goes too. Mountains and settlements are out of reach.',
+    source: 'Rulebook p18 — Desert Power Action; p31 — Sandworm Attack',
+  },
   reinforcements: {
     title: 'Harkonnen Reinforcements deck',
     body:
