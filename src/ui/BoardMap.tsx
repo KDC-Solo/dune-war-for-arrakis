@@ -12,6 +12,7 @@ import type { Terrain } from '../engine/board';
 import { AREA_POSITIONS } from '../engine/boardPositions';
 import { AREA_SHAPES, AIR_ZONE_DOTS } from '../engine/boardShapes';
 import { areaLabel, airZoneLabel } from '../engine/describeArea';
+import { terrainTextures, TEX_SIZE, type TexKey } from './mapTextures';
 import type { GameState } from '../engine/state';
 
 const W = 1000;
@@ -51,7 +52,17 @@ const SECTOR_FILL: Record<string, string> = {
   s5: '#4f9e86', s6: '#4e86b0', s7: '#7a6fb0', s8: '#b05f97', np: '#9c8550',
 };
 const POLAR_FILL = '#b8b1a4'; // the North Pole cap (grey, like the board's polar sink)
-const AIR_ZONE_FILL = '#2563c9'; // ornithopter / carryall air-zone circles (blue — distinct from red walls)
+const AIR_ZONE_RIM = '#2f5f9e'; // ornithopter / carryall air-zone rings (blue — distinct from red walls)
+const AIR_ZONE_INK = '#1d3c66';
+
+function texKeyFor(id: string): TexKey | null {
+  if (id === 'north_pole') return 'pole';
+  const a = AREAS[id];
+  if (!a?.terrain) return null;
+  if (a.terrain === 'desert') return a.deep ? 'deep' : 'desert';
+  if (a.terrain === 'minor_erg') return 'erg';
+  return a.terrain;
+}
 const AIR_ZONE_R = 16; // board units, matching the printed board's circles
 
 // Board geometry from the traced area outlines (boardShapes.ts, derived from docs/images/dune-map.png).
@@ -64,7 +75,16 @@ const GEO = (() => {
   const cells = Object.keys(AREA_SHAPES).map((id) => {
     const poly = px(AREA_SHAPES[id]);
     polyOf[id] = poly;
-    return { id, d: toPath(poly), terrainFill: id === 'north_pole' ? POLAR_FILL : fillFor(id), sector: sectorOf(id) };
+    const tex = texKeyFor(id);
+    return {
+      id,
+      d: toPath(poly),
+      terrainFill: id === 'north_pole' ? POLAR_FILL : fillFor(id),
+      sector: sectorOf(id),
+      tex,
+      // Mountains, plateaus and the pole stand proud of the sand — they get a cast shadow.
+      high: tex === 'mountain' || tex === 'plateau' || tex === 'pole',
+    };
   });
 
   // min distance from point p to a closed polygon's outline
@@ -189,6 +209,7 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
   // Blow the map up to a full-window overlay so it's easy to read (Esc / button to restore).
   const [maximized, setMaximized] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
+  const [tex] = useState(terrainTextures);
   // fill mode: container aspect decides meet (wide screens — whole board visible) vs slice
   // (tall screens — cover, with the horizontal crop pannable via the clamp overflow).
   const [fit, setFit] = useState<{ mode: 'meet' | 'slice'; ox: number; oy: number }>({ mode: 'slice', ox: 0, oy: 0 });
@@ -346,6 +367,9 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
   ]);
   const target = state?.targetSietchId ?? null;
   const ids = Object.keys(AREA_POSITIONS);
+  // Piece/label scale: larger than board units at the overview, growing more slowly than the
+  // map as you zoom in (so pieces stay legible without swallowing their areas).
+  const ps = 1.45 / Math.sqrt(view.k);
   // Area to name in the maximized header (no separate detail card is visible there).
   const active = hover ?? highlight ?? emphasis;
 
@@ -401,53 +425,70 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
         onWheel={onWheel}
       >
         <defs>
-          <filter id="sand-grain" x="0" y="0" width="100%" height="100%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" stitchTiles="stitch" result="n" />
-            <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.30  0 0 0 0 0.22  0 0 0 0 0.10  0 0 0 0.55 0" />
-          </filter>
-          <pattern id="deep-ripples" width="14" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-12)">
-            <path d="M0,5 Q3.5,2.4 7,5 T14,5" fill="none" stroke="#8a5c1e" strokeWidth="1.1" opacity="0.5" />
-          </pattern>
+          {tex &&
+            (Object.keys(tex) as TexKey[]).map((k) => (
+              <pattern key={k} id={`tex-${k}`} patternUnits="userSpaceOnUse" width={TEX_SIZE[k]} height={TEX_SIZE[k]}>
+                <image href={tex[k]} width={TEX_SIZE[k]} height={TEX_SIZE[k]} preserveAspectRatio="none" />
+              </pattern>
+            ))}
         </defs>
-        <rect className="map-frame" x={0} y={0} width={W} height={H} rx={10} fill="#f3e2bd" stroke="#d8c9aa" />
+        <rect className="map-frame" x={0} y={0} width={W} height={H} rx={10} fill="#d8ae66" stroke="#c49a55" />
         <g transform={`translate(${view.tx} ${view.ty}) scale(${view.k})`}>
-          {/* Each area is its traced outline from the board (boardShapes.ts), filled by terrain — or
-              by sector colour in Sectors view. These are the click/hover targets. The .map-ground
-              wrapper lets dark mode dim the terrain without dulling pieces or highlights. */}
+          {/* Each area is its traced outline from the board (boardShapes.ts), filled with a
+              procedurally generated terrain texture (mapTextures.ts) — or by sector colour in
+              Sectors view. These are the click/hover targets. The .map-ground wrapper lets dark
+              mode dim the terrain without dulling pieces or highlights. */}
           <g className="map-ground">
-          {GEO.cells.map(({ id, d, terrainFill, sector }) => {
-            const on = hover === id || highlight === id;
-            const ok = !selectable || selectable(id);
-            const fill = colorBy === 'sector' ? SECTOR_FILL[sector] : terrainFill;
+          {(() => {
+            const paint = (c: (typeof GEO.cells)[number]) =>
+              colorBy === 'sector' ? SECTOR_FILL[c.sector] : tex && c.tex ? `url(#tex-${c.tex})` : c.terrainFill;
+            const low = GEO.cells.filter((c) => !c.high);
+            const high = GEO.cells.filter((c) => c.high);
+            // Bleed: the traced outlines leave hairline gaps between neighbours — a fat stroke in
+            // each cell's own paint (drawn underneath) closes them so the ground reads as one sheet.
+            const bleed = (cs: typeof GEO.cells) =>
+              cs.map((c) => (
+                <path key={`b-${c.id}`} d={c.d} fill="none" stroke={paint(c)} strokeWidth={6} strokeLinejoin="round" pointerEvents="none" />
+              ));
+            const cell = (c: (typeof GEO.cells)[number]) => {
+              const { id, d } = c;
+              const on = hover === id || highlight === id;
+              const ok = !selectable || selectable(id);
+              return (
+                <path
+                  key={`c-${id}`}
+                  data-area={id}
+                  className="map-cell"
+                  d={d}
+                  fill={paint(c)}
+                  stroke={on ? '#7a1d12' : c.high && colorBy === 'terrain' ? 'rgba(255, 240, 214, 0.42)' : 'rgba(255, 249, 235, 0.7)'}
+                  strokeWidth={on ? 2.4 : 0.9}
+                  strokeLinejoin="round"
+                  vectorEffect="non-scaling-stroke"
+                  opacity={ok ? 1 : 0.2}
+                  style={ok ? undefined : { pointerEvents: 'none' }}
+                  onClick={() => ok && tap(id)}
+                  onMouseEnter={() => ok && enter(id)}
+                  onMouseLeave={() => leave(id)}
+                />
+              );
+            };
             return (
-              <path
-                key={`c-${id}`}
-                data-area={id}
-                className="map-cell"
-                d={d}
-                fill={fill}
-                stroke={on ? '#7a1d12' : '#3a2c18'}
-                strokeWidth={on ? 2.4 : 1}
-                vectorEffect="non-scaling-stroke"
-                fillOpacity={on ? 1 : 0.95}
-                opacity={ok ? 1 : 0.2}
-                style={ok ? undefined : { pointerEvents: 'none' }}
-                onClick={() => ok && tap(id)}
-                onMouseEnter={() => ok && enter(id)}
-                onMouseLeave={() => leave(id)}
-              />
+              <>
+                {bleed(low)}
+                {low.map(cell)}
+                {/* High ground casts a soft shadow to the lower right (light from the upper left). */}
+                {colorBy === 'terrain' && (
+                  <g pointerEvents="none" fill="#3b2408">
+                    {high.map((c) => <path key={`s1-${c.id}`} d={c.d} transform="translate(5 6)" opacity={0.14} />)}
+                    {high.map((c) => <path key={`s2-${c.id}`} d={c.d} transform="translate(2.5 3)" opacity={0.2} />)}
+                  </g>
+                )}
+                {bleed(high)}
+                {high.map(cell)}
+              </>
             );
-          })}
-
-          {/* Self-made sand texture: deep-desert ripple stipple, then a whisper of grain over
-              everything (terrain view only — the sector view stays flat and readable). */}
-          {colorBy === 'terrain' &&
-            GEO.cells.map(({ id, d }) =>
-              AREAS[id]?.deep ? <path key={`dd-${id}`} d={d} fill="url(#deep-ripples)" pointerEvents="none" /> : null,
-            )}
-          {colorBy === 'terrain' && (
-            <rect x={0} y={0} width={W} height={H} filter="url(#sand-grain)" opacity={0.16} pointerEvents="none" />
-          )}
+          })()}
           </g>
 
           {/* Selected / located area — highlight the whole polygon (gold), not just a dot. An air
@@ -501,68 +542,79 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
             ) : null;
           })}
 
-          {/* Air zones (ornithopter / carryall) — blue circles matching the board's size/position. */}
-          {GEO.airZones.map((z) => (
-            <circle
-              key={z.id}
-              cx={z.x}
-              cy={z.y}
-              r={AIR_ZONE_R}
-              fill={AIR_ZONE_FILL}
-              fillOpacity={0.92}
-              stroke="#fff"
-              strokeWidth={2}
-              vectorEffect="non-scaling-stroke"
-              pointerEvents="none"
-            >
-              <title>Air zone {z.id}</title>
-            </circle>
-          ))}
-          {/* Ornithopters / carryalls in an air zone — own-drawn wing chevrons on the circle. */}
+          {/* Air zones (ornithopter / carryall) — glassy rings with a wing glyph, like the board's. */}
           {GEO.airZones.map((z) => {
             const zv = zoneVehicles.get(z.id);
-            if (!zv || (zv.o === 0 && zv.c === 0)) return null;
+            const busy = !!zv && (zv.o > 0 || zv.c > 0);
             return (
-              <g key={`zv-${z.id}`} transform={`translate(${z.x} ${z.y})`} pointerEvents="none">
-                {zv.o > 0 && (
-                  <g transform="translate(0 -3)">
-                    <path d="M-4,1.6 L0,-2.2 L4,1.6 M0,-2.2 V2.6" fill="none" stroke="#fff" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
-                    {zv.o > 1 && <text x={5.4} y={3} fontSize={6.5} fontWeight={700} fill="#fff">{zv.o}</text>}
+              <g key={z.id} transform={`translate(${z.x} ${z.y})`} pointerEvents="none">
+                <title>Air zone {z.id}</title>
+                <circle r={AIR_ZONE_R + 1.5} fill="#1b2433" opacity={0.18} transform="translate(1.5 2)" />
+                <circle r={AIR_ZONE_R} fill="#eef3f8" fillOpacity={0.72} stroke={AIR_ZONE_RIM} strokeWidth={2.4} vectorEffect="non-scaling-stroke" />
+                <circle r={AIR_ZONE_R - 3.2} fill="none" stroke={AIR_ZONE_RIM} strokeOpacity={0.45} strokeWidth={0.9} strokeDasharray="2 2" vectorEffect="non-scaling-stroke" />
+                {!busy && (
+                  <path
+                    d="M-7,-5 L-1,5 M-3,-7 L2,4 M2,-6 L5,2"
+                    fill="none"
+                    stroke={AIR_ZONE_INK}
+                    strokeOpacity={0.55}
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                  />
+                )}
+                {zv && zv.o > 0 && (
+                  <g transform={zv.c > 0 ? 'translate(0 -4.5) scale(1.6)' : 'scale(2)'}>
+                    <path d="M-4,1.6 L0,-2.2 L4,1.6 M0,-2.2 V2.6" fill="none" stroke={AIR_ZONE_INK} strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
+                    {zv.o > 1 && <text x={4.6} y={3} fontSize={5} fontWeight={700} fill={AIR_ZONE_INK}>{zv.o}</text>}
                   </g>
                 )}
-                {zv.c > 0 && (
-                  <g transform="translate(0 5)">
-                    <path d="M-3.6,0 h7.2 M-2.4,-1.8 h4.8" fill="none" stroke="#ffe9a8" strokeWidth={1.5} strokeLinecap="round" />
-                    {zv.c > 1 && <text x={5.4} y={2.4} fontSize={6.5} fontWeight={700} fill="#ffe9a8">{zv.c}</text>}
+                {zv && zv.c > 0 && (
+                  <g transform={zv.o > 0 ? 'translate(0 6) scale(1.6)' : 'scale(2)'}>
+                    <path d="M-3.6,0 h7.2 M-2.4,-1.8 h4.8" fill="none" stroke="#8a5a12" strokeWidth={1.4} strokeLinecap="round" />
+                    {zv.c > 1 && <text x={4.6} y={2.2} fontSize={5} fontWeight={700} fill="#8a5a12">{zv.c}</text>}
                   </g>
                 )}
               </g>
             );
           })}
 
-          {/* Target sietch halo (under markers) */}
+          {/* Target sietch halo (around its sietch marker) */}
           {target && AREA_POSITIONS[target] && (() => {
             const [cx, cy] = xy(target);
-            return <circle cx={cx} cy={cy} r={15} fill="none" stroke="#d4a017" strokeWidth={3} strokeDasharray="4 3" />;
+            return (
+              <circle cx={cx} cy={cy - 12 * ps} r={11 * ps} fill="none" stroke="#d4a017" strokeWidth={2.4} vectorEffect="non-scaling-stroke" strokeDasharray="4 3" pointerEvents="none" />
+            );
           })()}
 
-          {/* Small centre dots mark each area (so adjacent same-terrain cells stay distinct).
-              Non-interactive — the cells underneath handle clicks/hover. */}
+          {/* Area names (named areas only), board-style: small caps on a dark halo. Unnamed
+              areas stay clean — the hover/sheet names them. */}
           {ids.map((id) => {
+            const name = AREAS[id]?.name;
+            if (!name) return null;
             const [cx, cy] = xy(id);
             const on = hover === id || highlight === id;
             const ok = !selectable || selectable(id);
             return (
-              <circle
-                key={id}
-                className={`map-dot${on ? ' on' : ''}`}
-                cx={cx}
-                cy={cy}
-                r={(on ? 3.4 : 2.2) / Math.sqrt(view.k)}
-                fill={on ? '#7a1d12' : '#4a3c28'}
-                opacity={ok ? 0.85 : 0.2}
+              <text
+                key={`lb-${id}`}
+                className="map-label"
+                x={cx}
+                y={cy + 2.2 * ps}
+                fontSize={6.2 * ps}
+                fontWeight={700}
+                letterSpacing={0.4 * ps}
+                textAnchor="middle"
+                fill={on ? '#ffe6a8' : '#fff8ea'}
+                stroke="#2a1d0c"
+                strokeOpacity={0.78}
+                strokeWidth={2.2 * ps}
+                strokeLinejoin="round"
+                paintOrder="stroke"
+                opacity={ok ? 0.95 : 0.2}
                 pointerEvents="none"
-              />
+              >
+                {name.toUpperCase()}
+              </text>
             );
           })}
 
@@ -575,14 +627,14 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
             return (
               <g key={`m-${id}`} pointerEvents="none">
                 {si && (
-                  <g transform={`translate(${cx} ${cy - 9})`} opacity={si.destroyed ? 0.4 : 1}>
+                  <g transform={`translate(${cx} ${cy - 12 * ps}) scale(${ps})`} opacity={si.destroyed ? 0.4 : 1}>
                     <path d="M-7,4 V0 Q-7,-5.5 0,-6.5 Q7,-5.5 7,0 V4 Z" fill={si.destroyed ? '#888' : '#2f5d50'} stroke="#1a2e29" strokeWidth={0.8} />
                     <path d="M-1.8,4 v-2.6 a1.8,2 0 0 1 3.6,0 V4 Z" fill="#12211d" />
                     {si.destroyed && <line x1={-8} y1={-6} x2={8} y2={4} stroke="#7a1d12" strokeWidth={1.8} />}
                   </g>
                 )}
                 {st && (
-                  <g transform={`translate(${cx} ${cy - 10})`} opacity={st.destroyed ? 0.4 : 1}>
+                  <g transform={`translate(${cx} ${cy - 12 * ps}) scale(${ps})`} opacity={st.destroyed ? 0.4 : 1}>
                     <path d="M-6,5 V-3 h2.2 v-2 h2.2 v2 h3.2 v-2 h2.2 v2 h2.2 V5 Z" fill={st.destroyed ? '#888' : '#8b1f30'} stroke="#3a120c" strokeWidth={0.8} />
                     <text x={0} y={3.6} fontSize={7} fill="#fff" textAnchor="middle" fontWeight={700}>{st.rank}</text>
                     {st.destroyed && <line x1={-7} y1={-5} x2={7} y2={5} stroke="#2b2117" strokeWidth={1.8} />}
@@ -597,7 +649,7 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
           {[...legionByArea.entries()].map(([id, e]) => {
             const [cx, cy] = xy(id);
             const trooper = (dx: number, fill: string, n: number, key: string) => (
-              <g key={key} transform={`translate(${cx + dx} ${cy + 12})`}>
+              <g key={key} transform={`translate(${cx + dx * ps} ${cy + 13 * ps}) scale(${ps})`}>
                 <circle cy={-4.4} r={2.3} fill={fill} stroke="#fff" strokeWidth={1} />
                 <path d="M-3.4,4.6 V0.8 Q-3.4,-1.8 -1.4,-2.4 h2.8 Q3.4,-1.8 3.4,0.8 V4.6 Z" fill={fill} stroke="#fff" strokeWidth={1} />
                 {n > 1 && (
@@ -617,7 +669,7 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
           {[...harvesterByArea.entries()].map(([id, n]) => {
             const [cx, cy] = xy(id);
             return (
-              <g key={`hv-${id}`} transform={`translate(${cx - 11} ${cy - 2})`} pointerEvents="none">
+              <g key={`hv-${id}`} transform={`translate(${cx - 19 * ps} ${cy + 12 * ps}) scale(${ps})`} pointerEvents="none">
                 <rect x={-5} y={-3.4} width={10} height={5} rx={1} fill="#a67c2e" stroke="#5c4415" strokeWidth={0.9} />
                 <path d="M5,-2.2 l3.2,-1.8 v3 L5,0 Z" fill="#5c4415" />
                 <line x1={-5} y1={2.6} x2={5} y2={2.6} stroke="#3c2c0e" strokeWidth={2.2} strokeLinecap="round" />
@@ -633,14 +685,14 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
             const [cx, cy] = xy(id);
             if (sandwormAreas.has(id)) {
               return (
-                <g key={`w-${id}`} transform={`translate(${cx + 11} ${cy - 4})`} pointerEvents="none">
+                <g key={`w-${id}`} transform={`translate(${cx + 19 * ps} ${cy + 12 * ps}) scale(${ps})`} pointerEvents="none">
                   <path d="M4.5,-2.6 A5,5 0 1 0 4.5,2.6 L0.8,0 Z" fill="#6b4a23" stroke="#3c2a12" strokeWidth={1} strokeLinejoin="round" />
                   <circle cx={-1.4} cy={-1.8} r={0.8} fill="#f4e3c2" />
                 </g>
               );
             }
             return (
-              <g key={`w-${id}`} transform={`translate(${cx + 11} ${cy - 4})`} pointerEvents="none">
+              <g key={`w-${id}`} transform={`translate(${cx + 19 * ps} ${cy + 12 * ps}) scale(${ps})`} pointerEvents="none">
                 <path d="M-4.5,1.6 Q-2.2,-2.6 0,0 T4.5,-1.6" fill="none" stroke="#6b4a23" strokeWidth={2} strokeLinecap="round" />
               </g>
             );

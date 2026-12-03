@@ -526,7 +526,7 @@ html[data-ui='v2'] body {
 [data-theme='dark'] .board-map { background: #241e14; border-color: #372f20; }
 [data-theme='dark'] .map-frame { fill: #241e14; stroke: #372f20; }
 [data-theme='dark'] .map-ground { filter: brightness(0.66) saturate(0.82); }
-[data-theme='dark'] .map-dot:not(.on) { fill: #d5c49b; }
+
 .g-die:disabled { opacity: 0.4; cursor: default; }
 .bs-hintline { margin-top: 0.4rem; font-size: 0.8rem; opacity: 0.75; }
 
