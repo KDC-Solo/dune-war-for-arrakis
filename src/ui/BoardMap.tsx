@@ -366,6 +366,9 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
     ...(state?.sandworms ?? []).map((w) => w.area),
   ]);
   const target = state?.targetSietchId ?? null;
+  const stationAreas = state
+    ? (state.testingStations ?? []).filter((t) => !t.revealed).map((t) => t.area)
+    : Object.keys(AREAS).filter((id) => AREAS[id].testingStation);
   const ids = Object.keys(AREA_POSITIONS);
   // Piece/label scale: larger than board units at the overview, growing more slowly than the
   // map as you zoom in (so pieces stay legible without swallowing their areas).
@@ -615,6 +618,25 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
               >
                 {name.toUpperCase()}
               </text>
+            );
+          })}
+
+          {/* Ecological testing stations — a facedown token with an atom mark, like the board's
+              printed symbol. Taken stations leave the board (rulebook p31), so only the ones
+              still standing are drawn; without a game state, every station spot shows. */}
+          {stationAreas.map((id) => {
+            const [cx, cy] = xy(id);
+            return (
+              <g key={`ts-${id}`} className="map-station" data-station={id} transform={`translate(${cx} ${cy - 12 * ps}) scale(${ps})`} pointerEvents="none">
+                <title>Ecological testing station</title>
+                <path d="M0,-7.2 L6.2,-3.6 V3.6 L0,7.2 L-6.2,3.6 V-3.6 Z" fill="#e9eef0" stroke="#2c4a57" strokeWidth={1.1} strokeLinejoin="round" />
+                <g fill="none" stroke="#2c4a57" strokeWidth={0.75}>
+                  <ellipse rx={4.4} ry={1.6} />
+                  <ellipse rx={4.4} ry={1.6} transform="rotate(60)" />
+                  <ellipse rx={4.4} ry={1.6} transform="rotate(-60)" />
+                </g>
+                <circle r={0.9} fill="#2c4a57" />
+              </g>
             );
           })}
 
