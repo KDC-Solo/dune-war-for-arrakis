@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.9.0] — 2026-12-03
+
+### Added
+- **Ecological testing stations on the map.** Each station still on the board shows as a
+  hexagonal token with an atom mark on its printed spot. When an Atreides legion takes one, it
+  leaves the map, as on the table (rulebook p31).
+
 ## [1.8.0] — 2026-12-03
 
 ### Changed
