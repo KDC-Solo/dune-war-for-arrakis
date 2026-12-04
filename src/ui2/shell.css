@@ -404,11 +404,12 @@ html[data-ui='v2'] body {
 .dial.orange { border-top-color: var(--fremen); }
 .dial.red { border-top-color: var(--harkonnen); }
 .dial b { font-family: var(--font-display); font-size: 1.6rem; line-height: 1; }
-.dial span { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); text-align: center; }
+.dial span { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); text-align: center; }
 .dial em { font-size: 0.72rem; color: var(--ink-soft); font-style: normal; }
 .more-rows { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.8rem; }
 .more-rows button,
-.more-rows a {
+.more-rows a,
+.more-rows .more-import {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -465,6 +466,14 @@ html[data-ui='v2'] body {
   display: flex;
   gap: 0.4rem;
 }
+/* Map controls: 36px buttons (the toolbar floats over the board, so a full 44px would crowd it;
+   each also gets a few px of invisible hit area). */
+.stage .map-colorby { overflow: visible; }
+.stage .map-colorby button,
+.stage .map-zoom button { position: relative; min-height: 36px; }
+.stage .map-zoom button { width: 36px; height: 36px; }
+.stage .map-colorby button::after,
+.stage .map-zoom button::after { content: ''; position: absolute; inset: -4px -2px; }
 
 /* --- area sheet ------------------------------------------------------------- */
 .as-terrain { margin-left: auto; font-size: 0.75rem; color: var(--ink-soft); text-transform: capitalize; font-weight: 400; }
@@ -540,6 +549,7 @@ html[data-ui='v2'] body {
 .ts-budget.over { color: var(--harkonnen); font-weight: 600; }
 .ts-depleader { max-width: 12rem; }
 .more-brain { display: flex; flex-direction: column; gap: 0.35rem; align-items: flex-start; font-size: 0.85rem; font-weight: 600; }
+.more-brain-lbl { display: inline-flex; align-items: center; gap: 0.5rem; padding-left: 0.2rem; }
 .more-brain .ts-select { width: 100%; }
 
 /* --- night map: dim the board's ground layer so it doesn't glare in dark mode --------- */
@@ -748,8 +758,8 @@ html[data-ui='v2'] body {
 .ys-h { display: flex; align-items: center; gap: 0.4rem; margin: 1rem 0 0.4rem; font-family: var(--font-display); font-size: 0.95rem; letter-spacing: 0.05em; text-transform: uppercase; }
 .ys-pick { display: inline-flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; border: 1px dashed var(--line); border-radius: var(--r-card); padding: 0.3rem 0.5rem; }
 .ys-danger { border-color: var(--harkonnen); color: var(--harkonnen); }
-.dial-goal { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: var(--ink-soft); }
-.dial-goal input { width: 2.6rem; padding: 0.15rem 0.3rem; border: 1px solid var(--line); border-radius: 6px; background: var(--sand-0); color: var(--ink); }
+.dial-goal { display: flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--ink-soft); }
+.dial-goal input { width: 3rem; min-height: 36px; padding: 0.2rem 0.4rem; font-size: 1rem; text-align: center; border: 1px solid var(--line); border-radius: 6px; background: var(--sand-0); color: var(--ink); }
 
 /* --- victory scene ------------------------------------------------------------------- */
 .victory {
@@ -877,7 +887,10 @@ html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
   border: 1px solid var(--line); border-radius: var(--r-pill);
   background: transparent; color: inherit; font-size: 13px; line-height: 1;
   cursor: pointer; vertical-align: middle; opacity: 0.85;
+  position: relative;
 }
+/* The ⓘ stays small to sit inside text, but its tap area is ~44px. */
+.rule-info::after { content: ''; position: absolute; inset: -11px -8px; }
 .rule-info:hover, .rule-info:focus-visible { opacity: 1; }
 .rule-info-label { font-size: 12px; }
 .rule-veil {
@@ -994,3 +1007,5 @@ html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
 .confirm-actions .g-primary { animation: none; }
 .g-primary.danger { background: var(--harkonnen); }
 .g-primary:disabled { opacity: 0.5; cursor: default; }
+.stage .map-colorby button:first-child { border-radius: 5px 0 0 5px; }
+.stage .map-colorby button:last-child { border-radius: 0 5px 5px 0; }

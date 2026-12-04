@@ -1,6 +1,7 @@
 // Local persistence for the game state (localStorage). Survives page refreshes.
 // Functions take an optional Storage so they're unit-testable without a browser.
 
+import { PHASE_ORDER } from '../engine/round';
 import type { GameState } from '../engine/state';
 
 // Versioned key — bump the suffix if the GameState shape changes incompatibly.
@@ -21,6 +22,19 @@ const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object
  * field the UI dereferences — an older save missing newer fields (e.g. `harkonnenReserve`) is
  * rejected here and the app falls back to a fresh sample state instead of blanking the screen.
  */
+/**
+ * Patch fields an older or hand-edited save may lack or have out of range, so a bad value
+ * degrades gracefully instead of blanking the app: an unknown phase restarts the round's
+ * start, missing station / alert lists become empty.
+ */
+export function repairState(s: GameState): GameState {
+  const out = { ...s };
+  if (!PHASE_ORDER.includes(out.phase)) out.phase = 'start';
+  if (!Array.isArray(out.testingStations)) out.testingStations = [];
+  if (out.trackAlerts !== undefined && !Array.isArray(out.trackAlerts)) out.trackAlerts = [];
+  return out;
+}
+
 function looksLikeState(x: unknown): x is GameState {
   if (!isObj(x)) return false;
   const s = x as Record<string, unknown>;
@@ -58,7 +72,7 @@ export function loadState(storage: Storage | undefined = safeStorage()): GameSta
     const raw = storage?.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return looksLikeState(parsed) ? parsed : null;
+    return looksLikeState(parsed) ? repairState(parsed) : null;
   } catch {
     return null;
   }
@@ -120,7 +134,7 @@ export function saveNamedGame(name: string, s: GameState, storage: Storage | und
 
 export function loadNamedGame(name: string, storage: Storage | undefined = safeStorage()): GameState | null {
   const save = readSaves(storage)[name.trim()];
-  return save && looksLikeState(save.state) ? save.state : null;
+  return save && looksLikeState(save.state) ? repairState(save.state) : null;
 }
 
 export function deleteNamedGame(name: string, storage: Storage | undefined = safeStorage()): void {
@@ -157,10 +171,10 @@ export function exportState(s: GameState): string {
 export function importState(text: string): GameState | null {
   try {
     const parsed: unknown = JSON.parse(text);
-    if (looksLikeState(parsed)) return parsed;
+    if (looksLikeState(parsed)) return repairState(parsed);
     if (parsed && typeof parsed === 'object' && 'state' in (parsed as object)) {
       const inner = (parsed as { state: unknown }).state;
-      if (looksLikeState(inner)) return inner;
+      if (looksLikeState(inner)) return repairState(inner);
     }
     return null;
   } catch {

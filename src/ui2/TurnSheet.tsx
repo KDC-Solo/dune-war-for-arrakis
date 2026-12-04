@@ -10,6 +10,7 @@ import { resolveLeaderSpecial } from '../engine/leaderEffects';
 import { applyEffectSteps } from '../engine/effectSteps';
 import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../engine/planningCards';
 import { NAMED_LEADERS } from '../engine/leaders';
+import { harkonnenBeneGesserit } from '../engine/victory';
 import { DASHBOARD_SLOTS } from '../engine/state';
 import { leaderStatus, enterPlay, type LeaderStatus } from '../engine/leaderEntry';
 
@@ -149,6 +150,23 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
           </span>
         </label>
       </div>
+      <h3 className="ys-h"><Icon name="mentat" size={15} /> Gain a Bene Gesserit token <RuleInfo id="bene-gesserit" /></h3>
+      <p className="sheet-hint">Unused Harkonnen dice: <b>{s.harkonnenUnusedDice}</b>. Is a die still set aside on the SMF board?</p>
+      <div className="as-tools">
+        <button
+          className="as-btn"
+          onClick={() => commit(harkonnenBeneGesserit(s, true), { headline: 'Bene Gesserit', text: 'SMF die → unused Harkonnen dice' })}
+        >
+          Yes — move 1 die
+        </button>
+        <button
+          className="as-btn"
+          onClick={() => commit(harkonnenBeneGesserit(s, false), { headline: 'Bene Gesserit', text: 'No die left — supremacy +1' })}
+        >
+          No — supremacy +1
+        </button>
+      </div>
+
       <h3 className="ys-h"><Icon name="leader" size={15} /> Named leaders <RuleInfo id="leader-entry" /></h3>
       <ul className="ts-leaders" data-testid="hk-leaders">
         {NAMED_LEADERS.map((l) => {

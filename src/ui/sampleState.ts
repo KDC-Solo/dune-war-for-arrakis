@@ -3,6 +3,7 @@
 
 import type { GameState, Legion, Leader } from '../engine/state';
 import { emptyLegion } from '../engine/state';
+import { AREAS } from '../engine/board';
 
 function legion(
   faction: Legion['faction'],
@@ -34,7 +35,10 @@ export function sampleState(): GameState {
       { area: 'habbanya_ridge', rank: 1, revealed: false, destroyed: false },
       { area: 'sihaya_ridge', rank: 3, revealed: false, destroyed: false },
     ],
-    testingStations: [],
+    // The demo's 1 Kwisatz Haderach point came from a station already taken; 5 still stand.
+    testingStations: Object.values(AREAS)
+      .filter((a) => a.testingStation)
+      .map((a, i) => ({ area: a.id, revealed: i === 0 })),
     legions: [
       // Harkonnen legion adjacent to the target sietch, led by Beast Rabban.
       legion('harkonnen', 's1_11', { regular: 3, elite: 1 }, [

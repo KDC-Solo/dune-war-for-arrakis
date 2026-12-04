@@ -80,5 +80,14 @@ export function guideFor(s: GameState): GuideStep {
         action: 'next-round',
         actionLabel: `Start round ${s.round + 1} →`,
       };
+    default:
+      // A phase this version doesn't know (corrupt or future save) — offer a clean restart of
+      // the round rather than crashing the whole app.
+      return {
+        now: `Round ${s.round}`,
+        detail: 'This save is in a phase the app does not recognise — begin the round again.',
+        action: 'begin-round',
+        actionLabel: `Begin round ${s.round}`,
+      };
   }
 }

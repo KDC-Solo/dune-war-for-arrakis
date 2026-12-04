@@ -10,6 +10,7 @@ import {
   loadNamedGame,
   deleteNamedGame,
   STORAGE_KEY,
+  repairState,
 } from './persistence';
 import { sampleState } from './sampleState';
 
@@ -35,6 +36,19 @@ describe('persistence', () => {
     saveState(s, st);
     const loaded = loadState(st);
     expect(loaded).toEqual(s);
+  });
+
+  it('repairs a save with an unknown phase instead of failing to render', () => {
+    const st = fakeStorage();
+    const s = { ...sampleState(), phase: 'vehicles' as never };
+    saveState(s, st);
+    expect(loadState(st)?.phase).toBe('start');
+    expect(importState(JSON.stringify(s))?.phase).toBe('start');
+  });
+
+  it('repairs a missing testing-station list', () => {
+    const s = { ...sampleState(), testingStations: undefined as never };
+    expect(repairState(s).testingStations).toEqual([]);
   });
 
   it('returns null when nothing is saved', () => {

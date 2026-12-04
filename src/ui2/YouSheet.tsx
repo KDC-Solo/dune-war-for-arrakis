@@ -10,7 +10,6 @@ import {
   destroySettlement,
   takeTestingStation,
   voluntaryRevealBonus,
-  harkonnenBeneGesserit,
   type PrescienceTriple,
 } from '../engine/victory';
 import { scoutingBanned } from '../engine/imperiumBans';
@@ -289,23 +288,6 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
         </optgroup>
       </select>
       {refCard && <p className="ys-cardtext">{refCard.text}</p>}
-
-      <h3 className="ys-h"><Icon name="mentat" size={15} /> Harkonnen gain a Bene Gesserit token <RuleInfo id="bene-gesserit" /></h3>
-      <p className="sheet-hint">Unused Harkonnen dice: <b>{s.harkonnenUnusedDice}</b>. Is a die still set aside on the SMF board?</p>
-      <div className="as-tools">
-        <button
-          className="as-btn"
-          onClick={() => commit(harkonnenBeneGesserit(s, true), { headline: 'Bene Gesserit', text: 'SMF die → unused Harkonnen dice' })}
-        >
-          Yes — move 1 die
-        </button>
-        <button
-          className="as-btn"
-          onClick={() => commit(harkonnenBeneGesserit(s, false), { headline: 'Bene Gesserit', text: 'No die left — supremacy +1' })}
-        >
-          No — supremacy +1
-        </button>
-      </div>
     </>
   );
 }

@@ -580,7 +580,7 @@ export function App2() {
             {sheet === 'you' && <YouSheet game={game} initialStationPick={stationPrompt} />}
             {sheet === 'log' && (
               <>
-                <h2><Icon name="log" size={18} /> Chronicle</h2>
+                <h2><Icon name="log" size={18} /> Log</h2>
                 <button className="as-btn" disabled={!canUndo} onClick={undo}>
                   <Icon name="undo" size={15} /> Undo last
                 </button>
@@ -607,7 +607,7 @@ export function App2() {
                 <h2><Icon name="settings" size={18} /> More</h2>
                 <div className="more-rows">
                   <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-                    {theme === 'dark' ? '☀' : '🌙'} {theme === 'dark' ? 'Day theme' : 'Night on Arrakis'}
+                    <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} /> {theme === 'dark' ? 'Day theme' : 'Night on Arrakis'}
                   </button>
                   <button onClick={() => { setSoundEnabled(!sound); setSound(!sound); }}>
                     <Icon name="sound" size={16} /> Sound {sound ? 'on' : 'off'}
@@ -616,7 +616,7 @@ export function App2() {
                     <Icon name="wormsign" size={16} /> Atmosphere {atmosphere ? 'on' : 'off'}
                   </button>
                   <label className="more-brain">
-                    <Icon name="mentat" size={16} /> Harkonnen AI
+                    <span className="more-brain-lbl"><Icon name="mentat" size={16} /> Harkonnen AI</span>
                     <select
                       className="ts-select"
                       value={brain}
@@ -639,7 +639,7 @@ export function App2() {
                     <Icon name="prescience" size={16} /> Advisor (suggest my move) {advisorOn ? 'on' : 'off'}
                   </button>
                   <button onClick={() => { setSheet(null); setWizardOpen(true); }}>
-                    🧭 Guided setup
+                    <Icon name="compass" size={16} /> Guided setup
                   </button>
                   <button
                     onClick={async () => {
@@ -665,10 +665,10 @@ export function App2() {
                       URL.revokeObjectURL(url);
                     }}
                   >
-                    <Icon name="map" size={16} /> Export game
+                    <Icon name="download" size={16} /> Export game
                   </button>
                   <label className="more-import">
-                    <Icon name="deployment" size={16} /> Import game
+                    <Icon name="upload" size={16} /> Import game
                     <input
                       type="file"
                       accept="application/json,.json"
@@ -696,7 +696,7 @@ export function App2() {
                       setSheet(null);
                     }}
                   >
-                    + Save current game
+                    <Icon name="save" size={16} /> Save current game
                   </button>
                   {listSaves().map((sv) => (
                     <div key={sv.name} className="more-save">
@@ -771,7 +771,7 @@ export function App2() {
                   setWizardOpen(true);
                 }}
               >
-                🧭 Walk me through the setup
+                <Icon name="compass" size={16} /> Walk me through the setup
               </button>
               <button onClick={dismissWelcome}>I know the drill — explore the demo</button>
             </div>
