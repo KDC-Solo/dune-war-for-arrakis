@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.10.1] — 2026-12-04
+
+### Changed
+- **The More sheet is tidier.**
+  - Every row uses the app's line icons: sun or moon for the theme, compass for the guided
+    setup, and download, upload and save icons.
+  - "Import game" is a proper button.
+  - The Harkonnen AI label sits on one line.
+- **"Harkonnen gain a Bene Gesserit token" moved to the Harkonnen sheet** (as "Gain a Bene
+  Gesserit token"), so the Atreides sheet holds only your side.
+- **Bigger prescience labels and goal fields** in the Atreides sheet.
+- **Larger tap targets.** The map's Terrain/Sectors and zoom buttons are now 36px. Every ⓘ
+  keeps its small look but has a tap area of about 44px.
+- **The Log sheet is called "Log"**, matching its dock button (it was "Chronicle").
+
+### Fixed
+- **The demo game shows its testing stations:** 5 on the map, 1 already taken. Its sheet no
+  longer says "All stations taken".
+- **A save with an unknown phase no longer blanks the app.** Loading, importing or opening a
+  named save repairs it: it restarts the round's setup and fills in missing lists. The guide
+  also has a safe fallback.
+
 ## [1.10.0] — 2026-12-04
 
 ### Changed
