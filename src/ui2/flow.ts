@@ -71,7 +71,7 @@ export function guideFor(s: GameState): GuideStep {
         now: 'The spice must flow',
         detail: 'Collect the harvest and feed the imperium markers.',
         action: 'next-phase',
-        actionLabel: 'Harvest applied →',
+        actionLabel: 'Continue to round end →',
       };
     case 'end':
       return {

@@ -68,7 +68,7 @@ test('mobile: a full round plays through the guide bar without sideways scroll',
   await expectNoSidewaysScroll(page, 'hazards');
   await page.getByRole('button', { name: /Hazards done/ }).click();
   await page.getByRole('button', { name: /Apply harvest/ }).click();
-  await page.getByRole('button', { name: /Harvest applied/ }).click();
+  await page.getByRole('button', { name: /Continue to round end/ }).click();
   await page.getByRole('button', { name: /Start round 2/ }).click();
   await expect(page.locator('.rb-round')).toHaveText('R2');
   await expectNoSidewaysScroll(page, 'round 2');

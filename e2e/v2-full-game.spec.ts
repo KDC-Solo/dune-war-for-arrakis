@@ -94,7 +94,7 @@ test('v2: a full round plays through the guide bar', async ({ page }) => {
 
   // Spice, then the next round.
   await page.getByRole('button', { name: /Apply harvest/ }).click();
-  await page.getByRole('button', { name: /Harvest applied/ }).click();
+  await page.getByRole('button', { name: /Continue to round end/ }).click();
   await page.getByRole('button', { name: /Start round 2/ }).click();
   await expect(page.locator('.rb-round')).toHaveText('R2');
 });
@@ -442,7 +442,7 @@ test('v2: a campaign plays from round 1 until someone wins', async ({ page }) =>
 
     // The harvest itself can push supremacy to 10 (surplus) — both steps are scene-aware.
     if (await stepOrScene(/Apply harvest/)) break;
-    if (await stepOrScene(/Harvest applied/)) break;
+    if (await stepOrScene(/Continue to round end/)) break;
     if (await stepOrScene(new RegExp(`Start round ${round + 1}`))) break;
   }
 

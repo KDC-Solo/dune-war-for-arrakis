@@ -206,7 +206,7 @@ export function BattleScreen({
             <LegionCol l={session?.attacker ?? attacker} side={attackerFaction} />
             <div className="bs-vs">
               {session ? <span className="bs-round">R{session.rounds + (session.status === 'ongoing' ? 1 : 0)}</span> : 'VS'}
-              {sietch && <span className="bs-sietch"><Icon name="sietch" size={14} /> rank {sietch.rank ?? '?'}</span>}
+              {sietch && <span className="bs-sietch"><Icon name="sietch" size={14} /> rank {sietch.revealed ? sietch.rank ?? '?' : '?'}</span>}
               {settlement && defenderFaction === 'harkonnen' && (
                 <span className="bs-sietch"><Icon name="settlement" size={14} /> rank {settlement.rank}</span>
               )}

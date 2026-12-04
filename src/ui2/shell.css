@@ -68,8 +68,14 @@ html[data-ui='v2'] body {
   text-transform: uppercase;
   color: var(--ink-soft);
 }
-.rb-phase { opacity: 0.55; white-space: nowrap; }
-.rb-phase.done { opacity: 0.3; text-decoration: line-through; }
+.rb-phase { opacity: 0.8; white-space: nowrap; }
+.rb-phase.done { opacity: 0.6; text-decoration: line-through; }
+.rb-step { display: none; color: var(--ink-soft); white-space: nowrap; }
+/* Narrow screens can't fit all six phases — show the current one and its place in the round. */
+@media (max-width: 560px) {
+  .rb-phase:not(.on) { display: none; }
+  .rb-step { display: inline; }
+}
 .rb-phase.on {
   opacity: 1;
   color: var(--spice);
@@ -211,12 +217,12 @@ html[data-ui='v2'] body {
   padding: 0.45rem 0.1rem;
   border: 1px solid var(--harkonnen);
   border-radius: var(--r-card);
-  background: transparent;
+  background: color-mix(in srgb, var(--harkonnen) 7%, var(--sand-0));
   color: var(--harkonnen);
   font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 0.58rem;
-  letter-spacing: 0.01em;
+  font-weight: 700;
+  font-size: 0.74rem;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -227,6 +233,7 @@ html[data-ui='v2'] body {
   white-space: nowrap;
 }
 .g-die:disabled { opacity: 0.55; cursor: default; }
+@media (max-width: 440px) { .g-die { font-size: 0.64rem; letter-spacing: 0; } }
 .guide.won { border-color: var(--fremen); box-shadow: var(--shadow); }
 
 /* The guide's grip strip: drag handle + collapse. touch-action:none so a touch drag moves
@@ -917,4 +924,36 @@ html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
 .obj-input.red input { border-left: 4px solid #b23a3a; }
 .pp-storm-report { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
 .pp-storm-report .pp-list { padding-left: 1.2rem; }
-.dp-why { font-style: normal; font-weight: 400; opacity: 0.8; }
+/* Desert Power status — a readable card (ink on sand in both themes), accent bar when on. */
+.dp-card {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--line);
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--sand-1) 55%, var(--sand-0));
+  color: var(--ink);
+}
+.dp-card.on { border-left-color: var(--fremen); background: color-mix(in srgb, var(--fremen) 14%, var(--sand-0)); }
+.dp-main { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-weight: 700; }
+.dp-why { font-size: 0.85rem; color: var(--ink-soft); }
+
+/* Secondary guide action — shown while a phase panel's own step still leads. */
+.g-quiet {
+  align-self: flex-end;
+  min-height: var(--tap);
+  padding: 0.5rem 1.15rem;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.g-quiet:hover { border-color: var(--spice); }

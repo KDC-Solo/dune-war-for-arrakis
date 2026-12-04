@@ -111,13 +111,15 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
         {(() => {
           const dp = desertPowerStatus(s);
           return (
-            <span className={`ap-tag ${dp.available ? 'target' : 'muted'}`} data-testid="desert-power">
-              ◈ Desert Power {dp.available ? `available — ${dp.left} left this round` : 'not available'}
-              <em className="dp-why"> (unused dice: you {dp.atUnused}, Harkonnen {dp.hkUnused})</em>
-            </span>
+            <div className={`dp-card${dp.available ? ' on' : ''}`} data-testid="desert-power">
+              <span className="dp-main">
+                ◈ Desert Power {dp.available ? `available — ${dp.left} left this round` : 'not available'}
+                <RuleInfo id="desert-power" />
+              </span>
+              <span className="dp-why">Unused dice: you {dp.atUnused} · Harkonnen {dp.hkUnused}</span>
+            </div>
           );
         })()}
-        <RuleInfo id="desert-power" />
       </div>
       <p className="sheet-hint">
         You and the Harkonnen alternate actions (you act first). Desert Power needs fewer unused

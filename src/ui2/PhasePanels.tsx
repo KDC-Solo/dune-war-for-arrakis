@@ -87,7 +87,7 @@ export function VehiclesPanel({ game }: { game: Game }) {
   );
 }
 
-export function HazardsPanel({ game }: { game: Game }) {
+export function HazardsPanel({ game, onReady }: { game: Game; onReady?: (ready: boolean) => void }) {
   const { s, commit } = game;
   const place = useMemo(() => wormsignPlacementAreas(s), [s]);
   const discard = useMemo(() => wormsignsToDiscard(s), [s]);
@@ -101,6 +101,10 @@ export function HazardsPanel({ game }: { game: Game }) {
     setReport(null);
   }, [s.round, s.phase]);
   const get = (i: number) => dice[i] ?? { swords: 0, specials: 0 };
+  // The phase is finished once the storms are applied (or there is nothing for them to hit) —
+  // until then the guide's "Hazards done" stays a secondary button so the next step leads.
+  const hazardsDone = report != null || (step === 'storms' && targets.length === 0);
+  useEffect(() => onReady?.(hazardsDone), [hazardsDone, onReady]);
 
   if (step === 'signs') {
     const nothing = place.length === 0 && discard.length === 0;
@@ -244,7 +248,7 @@ export function HazardsPanel({ game }: { game: Game }) {
 
 const POWER_LABEL: Record<ImperiumPower, string> = { choam: 'CHOAM', spacing_guild: 'Guild', landsraad: 'Landsraad' };
 
-export function SpicePanel({ game }: { game: Game }) {
+export function SpicePanel({ game, onReady }: { game: Game; onReady?: (ready: boolean) => void }) {
   const { s, commit } = game;
   const harvesters = useMemo(
     () => s.vehicles.filter((v) => v.type === 'harvester').map((v) => ({ deep: !!AREAS[v.location]?.deep })),
@@ -256,6 +260,7 @@ export function SpicePanel({ game }: { game: Game }) {
   // harvest can't be spent twice. Cleared when the round or phase moves on.
   const [report, setReport] = useState<string[] | null>(null);
   useEffect(() => setReport(null), [s.round, s.phase]);
+  useEffect(() => onReady?.(report != null), [report, onReady]);
   useEffect(() => {
     if (!report) setCollected(auto);
   }, [auto, report]);

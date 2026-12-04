@@ -183,7 +183,7 @@ test('campaign: the Atreides play every phase and win by prescience', async ({ p
 
     await hazards(page);
     await page.getByRole('button', { name: /Apply harvest/ }).click();
-    await page.getByRole('button', { name: /Harvest applied/ }).click();
+    await page.getByRole('button', { name: /Continue to round end/ }).click();
     const next = page.getByRole('button', { name: new RegExp(`Start round ${round + 1}`) });
     await expect(next.or(scene).first()).toBeVisible();
     if (await scene.isVisible()) break;

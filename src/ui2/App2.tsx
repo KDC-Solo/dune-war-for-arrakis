@@ -152,6 +152,11 @@ export function App2() {
   }, [atmosphere]);
 
   const guide = useMemo(() => guideFor(s), [s]);
+  // Hazards / Spice panels have their own "apply" step; until it's done the phase-advance button
+  // is secondary so there's only ever one spice-orange call to action.
+  const [panelReady, setPanelReady] = useState(false);
+  useEffect(() => setPanelReady(false), [s.round, s.phase]);
+  const panelPhase = s.phase === 'desert_hazards' || s.phase === 'spice_harvesting';
   const winner = gameOutcome(s).winner;
   useEffect(() => {
     if (!winner) setSceneDismissed(false);
@@ -374,6 +379,7 @@ export function App2() {
               {PHASE_SHORT[p]}
             </span>
           ))}
+          <span className="rb-step" aria-hidden>{phaseIndex + 1}/{PHASE_ORDER.length}</span>
         </span>
         <span className="rb-tracks">
           <span title="Supremacy — the Harkonnen win at 10">
@@ -482,8 +488,8 @@ export function App2() {
               </div>
               {s.phase === 'start' && s.round === 1 && !s.atreidesObjective && <ObjectivePanel game={game} />}
               {s.phase === 'vehicle_placement' && <VehiclesPanel game={game} />}
-              {s.phase === 'desert_hazards' && <HazardsPanel game={game} />}
-              {s.phase === 'spice_harvesting' && <SpicePanel game={game} />}
+              {s.phase === 'desert_hazards' && <HazardsPanel game={game} onReady={setPanelReady} />}
+              {s.phase === 'spice_harvesting' && <SpicePanel game={game} onReady={setPanelReady} />}
               {guide.showDice && (
                 <div className="g-dice" role="group" aria-label="Harkonnen die result">
                   {DIE.map((d) => (
@@ -509,7 +515,7 @@ export function App2() {
                 </div>
               )}
               {guide.action && (
-                <button className="g-primary" onClick={onGuideAction}>
+                <button className={panelPhase && !panelReady ? 'g-quiet' : 'g-primary'} onClick={onGuideAction}>
                   {guide.actionLabel}
                 </button>
               )}
