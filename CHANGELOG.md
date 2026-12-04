@@ -3,6 +3,25 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.10.0] — 2026-12-04
+
+### Changed
+- **The battle screen matches the rest of the app.** It uses the sand palette by day and the
+  night palette at night, and sits in a centred column on iPad.
+- **The top bar is labelled:** "Supremacy 3/10 · Prescience 1·0·0" on wider screens, with
+  spoken labels for screen readers.
+- **The guide card has a clear drag handle** (a centred bar, like the sheets). The dice ⓘ now
+  sits in the guide text instead of a stray pill under the dice.
+- **On phones the map opens centred on the target sietch.**
+- **Sheets behave like proper dialogs.** Escape closes the top one, keyboard focus moves into
+  the sheet and back when it closes, and each sheet is announced by name.
+
+### Added
+- **In-app confirmations instead of browser pop-ups.** New game, Save as (name field), Delete
+  save and an invalid import now use the app's own sheets and toasts.
+- **Destroying a settlement asks first.** It shows how far the prescience markers will move,
+  so a mis-tap can't advance all three.
+
 ## [1.9.1] — 2026-12-04
 
 ### Fixed
