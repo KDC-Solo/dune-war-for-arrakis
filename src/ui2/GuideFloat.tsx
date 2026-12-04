@@ -130,9 +130,7 @@ export function GuideFloat({
         onPointerCancel={onPointerUp}
         title="Drag to move the guide"
       >
-        <span className="grip-dots" aria-hidden>
-          · · · ·
-        </span>
+        <span className="grip-bar" aria-hidden />
         <button className="ap-close" onClick={() => setMin(true)} aria-label="Collapse the guide to a pill">
           –
         </button>

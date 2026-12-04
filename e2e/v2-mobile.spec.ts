@@ -40,6 +40,7 @@ test('mobile: a full round plays through the guide bar without sideways scroll',
   if (await demo.isVisible().catch(() => false)) await demo.click();
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('button', { name: /New game/ }).click();
+  await page.getByRole('button', { name: 'Start new game' }).click();
   await expect(page.locator('.rb-round')).toHaveText('R1');
   await expectNoSidewaysScroll(page, 'fresh game');
 

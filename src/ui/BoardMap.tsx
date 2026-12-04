@@ -196,9 +196,11 @@ export interface BoardMapProps {
   glow?: readonly string[];
   /** When picking, which areas are valid targets (others are dimmed and not clickable). */
   selectable?: (id: string) => boolean;
+  /** v2 fill mode: area to centre horizontally when the board first opens cropped (phones). */
+  center?: string | null;
 }
 
-export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, selectable, fill, glow }: BoardMapProps) {
+export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, selectable, fill, glow, center }: BoardMapProps) {
   const [hover, setHover] = useState<string | null>(null);
   const [view, setView] = useState<View>({ k: 1, tx: 0, ty: 0 });
   // Area to emphasize STRONGLY (veil + label) right after a locate/find — cleared on first
@@ -213,6 +215,16 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
   // fill mode: container aspect decides meet (wide screens — whole board visible) vs slice
   // (tall screens — cover, with the horizontal crop pannable via the clamp overflow).
   const [fit, setFit] = useState<{ mode: 'meet' | 'slice'; ox: number; oy: number }>({ mode: 'slice', ox: 0, oy: 0 });
+  // On a cropped (portrait) stage, open centred on `center` once — after that the player's own
+  // panning wins.
+  const centered = useRef(false);
+  useEffect(() => {
+    if (!fill || centered.current || fit.mode !== 'slice' || fit.ox <= 0 || !center) return;
+    const p = AREA_POSITIONS[center];
+    if (!p) return;
+    centered.current = true;
+    setView((v) => clampView({ ...v, tx: W / 2 - v.k * p[0] * W }, fit.ox, fit.oy));
+  }, [fill, fit, center]);
   useEffect(() => {
     if (!fill) return;
     const el = svgRef.current;

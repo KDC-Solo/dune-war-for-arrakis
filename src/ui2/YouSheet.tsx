@@ -19,6 +19,7 @@ import { atreidesFigureTally } from '../engine/figureBudget';
 import { ATREIDES_ACTION_DICE } from '../engine/state';
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../engine/atreidesCards';
 import { areaLabel } from '../ui/describeAction';
+import { useConfirm } from './Confirm';
 import { Icon } from './icons';
 import { RuleInfo } from './RuleInfo';
 import { canTroopTransport } from '../engine/movement';
@@ -27,6 +28,7 @@ import type { Game } from './useGame';
 
 export function YouSheet({ game, initialStationPick }: { game: Game; initialStationPick?: string | null }) {
   const { s, commit } = game;
+  const { ask } = useConfirm();
   // A move/advance onto an untaken station can open this sheet with the marker pick pre-armed.
   const [stationPick, setStationPick] = useState<string | null>(() =>
     initialStationPick && game.s.testingStations.some((t) => t.area === initialStationPick && !t.revealed)
@@ -243,12 +245,19 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
           <button
             key={st.area}
             className="as-btn ys-danger"
-            onClick={() =>
-              commit(destroySettlement(s, st.area), {
-                headline: 'Settlement destroyed',
-                text: `${areaLabel(st.area)} — all prescience +${st.rank}`,
-              })
-            }
+            onClick={async () => {
+              const ok = await ask({
+                title: `Destroy ${areaLabel(st.area)}?`,
+                body: `All three prescience markers advance ${st.rank} step${st.rank === 1 ? '' : 's'} (its rank). Do this only once the settlement has actually fallen on the table.`,
+                ok: 'Destroy settlement',
+                danger: true,
+              });
+              if (ok)
+                commit(destroySettlement(s, st.area), {
+                  headline: 'Settlement destroyed',
+                  text: `${areaLabel(st.area)} — all prescience +${st.rank}`,
+                });
+            }}
           >
             💥 {areaLabel(st.area)} ({st.rank})
           </button>

@@ -32,6 +32,8 @@ import { BoardMap } from '../ui/BoardMap';
 import { Icon, type IconName } from './icons';
 import { guideFor } from './flow';
 import { useGame } from './useGame';
+import { Sheet } from './Sheet';
+import { useConfirm } from './Confirm';
 import { MentatPlay } from './MentatPlay';
 import { AreaSheet, type MovePick } from './AreaSheet';
 import { StageFocusContext, AreaRef } from './refs';
@@ -55,6 +57,7 @@ const DIE: { face: ActionResult; icon: IconName; label: string }[] = [
 ];
 
 type SheetId = 'turn' | 'you' | 'log' | 'more' | null;
+const SHEET_LABEL: Record<Exclude<SheetId, null>, string> = { turn: 'Harkonnen', you: 'Atreides', log: 'Log', more: 'More' };
 
 const PHASE_SHORT: Record<GameState['phase'], string> = {
   start: 'Setup',
@@ -69,6 +72,7 @@ export function App2() {
   const game = useGame();
   const { s, commit, undo, canUndo, toast, setToast, startNew } = game;
   const [sheet, setSheet] = useState<SheetId>(null);
+  const { ask, askText } = useConfirm();
   // Area of an untaken testing station an Atreides move just landed on — arms the You sheet's
   // marker pick when it opens; cleared once consumed so later opens start clean.
   const [stationPrompt, setStationPrompt] = useState<string | null>(null);
@@ -382,11 +386,17 @@ export function App2() {
           <span className="rb-step" aria-hidden>{phaseIndex + 1}/{PHASE_ORDER.length}</span>
         </span>
         <span className="rb-tracks">
-          <span title="Supremacy — the Harkonnen win at 10">
-            <Icon name="supremacy" size={15} /> {s.tracks.supremacy}/{SUPREMACY_WIN}
+          <span
+            title="Supremacy — the Harkonnen win at 10"
+            aria-label={`Supremacy ${s.tracks.supremacy} of ${SUPREMACY_WIN}`}
+          >
+            <Icon name="supremacy" size={15} /> <span className="rb-lbl">Supremacy</span> {s.tracks.supremacy}/{SUPREMACY_WIN}
           </span>
-          <span title={PRESCIENCE_MARKERS.map((m, i) => `${m.label}: ${s.tracks.prescience[i]}`).join(' · ')}>
-            <Icon name="prescience" size={15} /> {s.tracks.prescience.join('·')}
+          <span
+            title={PRESCIENCE_MARKERS.map((m, i) => `${m.label}: ${s.tracks.prescience[i]}`).join(' · ')}
+            aria-label={`Prescience — ${PRESCIENCE_MARKERS.map((m, i) => `${m.label} ${s.tracks.prescience[i]}`).join(', ')}`}
+          >
+            <Icon name="prescience" size={15} /> <span className="rb-lbl">Prescience</span> {s.tracks.prescience.join('·')}
           </span>
         </span>
       </header>
@@ -395,6 +405,7 @@ export function App2() {
         <BoardMap
           state={s}
           fill
+          center={s.targetSietchId}
           focus={stageFocus}
           highlight={areaOpen}
           glow={deployDests ? [...deployDests] : moveDests ? [...moveDests] : directiveGlow ?? undefined}
@@ -484,7 +495,12 @@ export function App2() {
             <>
               <div className="g-text">
                 <span className="g-now">{guide.now}</span>
-                {guide.detail && <span className="g-detail">{guide.detail}</span>}
+                {guide.detail && (
+                  <span className="g-detail">
+                    {guide.detail}
+                    {guide.showDice && <> <RuleInfo id="harkonnen-dice" /></>}
+                  </span>
+                )}
               </div>
               {s.phase === 'start' && s.round === 1 && !s.atreidesObjective && <ObjectivePanel game={game} />}
               {s.phase === 'vehicle_placement' && <VehiclesPanel game={game} />}
@@ -510,9 +526,12 @@ export function App2() {
                       <span>{d.label}</span>
                     </button>
                   ))}
-                  <RuleInfo id="harkonnen-dice" />
-                  {DIE.some((d) => mustReroll(s, d.face)) && <RuleInfo id="reroll" label="reroll" />}
                 </div>
+              )}
+              {guide.showDice && DIE.some((d) => mustReroll(s, d.face)) && (
+                <span className="g-detail">
+                  A face whose slots are full must be rolled again. <RuleInfo id="reroll" label="reroll" />
+                </span>
               )}
               {guide.action && (
                 <button className={panelPhase && !panelReady ? 'g-quiet' : 'g-primary'} onClick={onGuideAction}>
@@ -548,9 +567,7 @@ export function App2() {
       )}
 
       {sheet && (
-        <div className="sheet-veil" onClick={() => setSheet(null)}>
-          <section className="sheet" role="dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-grip" />
+        <Sheet label={SHEET_LABEL[sheet]} onClose={() => setSheet(null)}>
             {sheet === 'turn' && (
               <TurnSheet
                 game={game}
@@ -624,7 +641,17 @@ export function App2() {
                   <button onClick={() => { setSheet(null); setWizardOpen(true); }}>
                     🧭 Guided setup
                   </button>
-                  <button onClick={() => { if (confirm('Start a fresh Mahdi-solo game?')) { clearOverlays(); startNew(); } }}>
+                  <button
+                    onClick={async () => {
+                      const ok = await ask({
+                        title: 'Start a new game?',
+                        body: 'This replaces the current game. Save it first under Named saves if you want to come back to it.',
+                        ok: 'Start new game',
+                        danger: true,
+                      });
+                      if (ok) { setSheet(null); clearOverlays(); startNew(); }
+                    }}
+                  >
                     <Icon name="objective" size={16} /> New game
                   </button>
                   <button
@@ -653,7 +680,7 @@ export function App2() {
                         if (next) {
                           game.loadGame(next);
                           clearOverlays();
-                        } else alert('Not a valid saved game.');
+                        } else setToast('Not a valid saved game file');
                       }}
                     />
                   </label>
@@ -661,13 +688,9 @@ export function App2() {
                 <h3 className="ys-h"><Icon name="log" size={15} /> Named saves</h3>
                 <div className="more-rows">
                   <button
-                    onClick={() => {
-                      const name = prompt('Save as…', `Round ${s.round}`);
+                    onClick={async () => {
+                      const name = await askText({ title: 'Save this game', label: 'Name', initial: `Round ${s.round}` });
                       if (name === null) return; // cancelled
-                      if (!name.trim()) {
-                        setToast('Not saved — the name was blank');
-                        return;
-                      }
                       saveNamedGame(name.trim(), s);
                       setToast(`Saved "${name.trim()}"`);
                       setSheet(null);
@@ -692,8 +715,8 @@ export function App2() {
                       </button>
                       <button
                         className="as-btn ys-danger"
-                        onClick={() => {
-                          if (confirm(`Delete "${sv.name}"?`)) {
+                        onClick={async () => {
+                          if (await ask({ title: `Delete "${sv.name}"?`, body: 'This saved game is removed from this device.', ok: 'Delete', danger: true })) {
                             deleteNamedGame(sv.name);
                             setToast('Deleted');
                             setSheet(null);
@@ -711,8 +734,7 @@ export function App2() {
                 </p>
               </>
             )}
-          </section>
-        </div>
+        </Sheet>
       )}
 
       {battlePair && (
@@ -736,9 +758,7 @@ export function App2() {
       />
 
       {welcome && (
-        <div className="sheet-veil" onClick={dismissWelcome}>
-          <section className="sheet welcome" role="dialog" aria-label="Welcome" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-grip" />
+        <Sheet label="Welcome" className="welcome" onClose={dismissWelcome}>
             <h2><Icon name="prescience" size={18} /> First time on Arrakis?</h2>
             <p className="sheet-hint">
               You play the Atreides on your physical board; this app runs the Harkonnen AI and always
@@ -755,8 +775,7 @@ export function App2() {
               </button>
               <button onClick={dismissWelcome}>I know the drill — explore the demo</button>
             </div>
-          </section>
-        </div>
+        </Sheet>
       )}
 
       {outcome.winner && !sceneDismissed && (

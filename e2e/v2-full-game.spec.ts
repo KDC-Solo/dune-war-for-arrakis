@@ -60,6 +60,7 @@ test('v2: a full round plays through the guide bar', async ({ page }) => {
   // Fresh game via More sheet.
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('button', { name: /New game/ }).click();
+  await page.getByRole('button', { name: 'Start new game' }).click();
   await expect(page.locator('.rb-round')).toHaveText('R1');
 
   // Round driver in the guide bar.
@@ -182,6 +183,7 @@ test('v2: entering the objective and destroying Arrakeen wins the game', async (
   const goals = page.locator('.dial-goal input');
   for (let i = 0; i < 3; i++) await goals.nth(i).fill('2');
   await page.getByRole('button', { name: /Arrakeen/ }).click();
+  await page.getByRole('button', { name: 'Destroy settlement' }).click();
   const scene = page.locator('.victory');
   await expect(scene).toContainText('The Sleeper Awakens');
   await scene.getByRole('button', { name: /Begin a new campaign/ }).click();
@@ -391,6 +393,7 @@ test('v2: a campaign plays from round 1 until someone wins', async ({ page }) =>
   if (await demo.isVisible().catch(() => false)) await demo.click();
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('button', { name: /New game/ }).click();
+  await page.getByRole('button', { name: 'Start new game' }).click();
   await expect(page.locator('.rb-round')).toHaveText('R1');
 
   const scene = page.locator('.victory');

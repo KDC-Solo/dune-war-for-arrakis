@@ -153,6 +153,7 @@ test('campaign: the Atreides play every phase and win by prescience', async ({ p
   if (await demo.isVisible().catch(() => false)) await demo.click();
   await page.getByRole('button', { name: 'More' }).click();
   await page.getByRole('button', { name: /New game/ }).click();
+  await page.getByRole('button', { name: 'Start new game' }).click();
   await expect(page.locator('.rb-round')).toHaveText('R1');
 
   // Setup checks: the solo Reinforcements deck starts empty — each round's start adds 2 (p37).

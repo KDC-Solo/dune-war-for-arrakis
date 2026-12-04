@@ -89,6 +89,8 @@ html[data-ui='v2'] body {
   white-space: nowrap;
 }
 .rb-tracks > span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.rb-lbl { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+@media (max-width: 760px) { .rb-lbl { display: none; } }
 
 /* --- stage ----------------------------------------------------------------- */
 .stage {
@@ -250,13 +252,24 @@ html[data-ui='v2'] body {
   -webkit-user-select: none;
 }
 .guide-grip:active { cursor: grabbing; }
-.grip-dots {
-  padding-left: 0.25rem;
-  letter-spacing: 0.3em;
-  font-weight: 700;
-  line-height: 0.7;
-  opacity: 0.7;
+/* Drag handle: the same centred bar the sheets use, so it reads as "grab here". */
+.grip-bar {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 22px;
+  padding-left: 32px; /* balances the collapse button so the bar sits centred */
 }
+.grip-bar::before {
+  content: '';
+  width: 42px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+.guide-grip:hover .grip-bar::before { background: var(--sand-2); }
 
 /* Collapsed guide: a small pill in the same spot; tap to bring the guide back. */
 .guide-pill {
@@ -641,35 +654,38 @@ html[data-ui='v2'] body {
   .advisor-float { top: 3.3rem; }
 }
 
-/* --- battle screen (night takeover) --------------------------------------------- */
+/* --- battle screen (full-screen takeover in the app's own sand / night palette) ----- */
 .battle-screen {
   position: fixed;
   inset: 0;
   z-index: 70;
   overflow-y: auto;
   background:
-    radial-gradient(120% 70% at 50% -10%, #22344a 0%, transparent 55%),
-    linear-gradient(170deg, var(--night), #060a10);
-  color: var(--bone);
+    radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--harkonnen) 16%, transparent) 0%, transparent 60%),
+    linear-gradient(175deg, var(--sand-0), color-mix(in srgb, var(--sand-1) 70%, var(--sand-0)));
+  color: var(--ink);
   padding: 0.8rem 0.9rem calc(1.2rem + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 0.8rem;
   animation: sweep-in var(--t-sweep) both;
 }
+/* Keep the battle in a readable column on wide screens instead of stretching edge to edge. */
+.battle-screen > * { width: 100%; max-width: 820px; margin-inline: auto; }
 @keyframes sweep-in {
   from { clip-path: inset(0 0 100% 0); }
   to { clip-path: inset(0); }
 }
 .bs-head { display: flex; align-items: center; gap: 0.55rem; }
 .bs-head h2 { margin: 0; font-family: var(--font-display); font-size: var(--fs-title); letter-spacing: 0.04em; flex: 1; }
-.bs-close { color: var(--bone); }
+.bs-close { color: var(--ink); }
 .bs-cols { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.6rem; align-items: start; }
 .bs-col {
-  border: 1px solid rgba(251, 246, 236, 0.16);
+  border: 1px solid var(--line);
   border-top: 4px solid;
   border-radius: var(--r-card);
-  background: rgba(251, 246, 236, 0.05);
+  background: color-mix(in srgb, var(--sand-0) 70%, transparent);
+  box-shadow: var(--shadow);
   padding: 0.6rem 0.7rem;
 }
 .bs-col.harkonnen { border-top-color: var(--harkonnen); }
@@ -693,9 +709,9 @@ html[data-ui='v2'] body {
 .bs-round { font-size: 1.5rem; color: var(--fremen); }
 .bs-sietch { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.72rem; opacity: 0.8; }
 .bs-panel {
-  border: 1px solid rgba(251, 246, 236, 0.16);
+  border: 1px solid var(--line);
   border-radius: var(--r-card);
-  background: rgba(251, 246, 236, 0.05);
+  background: color-mix(in srgb, var(--sand-0) 70%, transparent);
   padding: 0.75rem 0.8rem;
   display: flex;
   flex-direction: column;
@@ -709,19 +725,18 @@ html[data-ui='v2'] body {
   gap: 0.7rem;
   padding: 0.5rem 0.6rem;
   border-radius: var(--r-card);
-  border-left: 4px solid rgba(251, 246, 236, 0.2);
-  background: rgba(0, 0, 0, 0.25);
+  border-left: 4px solid var(--line);
+  background: color-mix(in srgb, var(--sand-1) 45%, transparent);
 }
 .bs-rollrow.harkonnen { border-left-color: var(--harkonnen); }
 .bs-rollrow.atreides { border-left-color: var(--atreides); }
 .bs-rollrow strong { min-width: 6rem; font-family: var(--font-display); letter-spacing: 0.04em; }
 .bs-count { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.9; }
-.battle-screen .mini-stepper button { background: rgba(251, 246, 236, 0.08); color: var(--bone); border-color: rgba(251, 246, 236, 0.25); }
 .bs-surprise { display: flex; align-items: center; gap: 0.5rem; font-size: 0.92rem; }
 .bs-outcome { text-align: center; animation: tremor 300ms ease-in-out 1; }
 .bs-outcome h3 { margin: 0.2rem 0; font-family: var(--font-display); font-size: 1.3rem; }
 .bs-outcome h3.hk { color: var(--harkonnen); }
-.bs-outcome h3.at { color: #7fc9a8; }
+.bs-outcome h3.at { color: var(--atreides); }
 @keyframes tremor {
   0%, 100% { transform: none; }
   25% { transform: translateX(-3px); }
@@ -957,3 +972,25 @@ html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
   cursor: pointer;
 }
 .g-quiet:hover { border-color: var(--spice); }
+
+/* Sheets take focus when they open (for keyboard users) — no ring on the sheet itself. */
+.sheet:focus { outline: none; }
+
+/* In-app confirm / prompt (replaces the browser's native dialogs). */
+.confirm-sheet h2 { margin-bottom: 0.4rem; }
+.confirm-body { margin: 0 0 0.8rem; }
+.confirm-input { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.9rem; font-weight: 600; font-size: 0.9rem; }
+.confirm-input input {
+  min-height: var(--tap);
+  padding: 0.4rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--sand-0);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
+.confirm-actions { display: flex; justify-content: flex-end; gap: 0.6rem; flex-wrap: wrap; }
+.confirm-actions .g-primary { animation: none; }
+.g-primary.danger { background: var(--harkonnen); }
+.g-primary:disabled { opacity: 0.5; cursor: default; }

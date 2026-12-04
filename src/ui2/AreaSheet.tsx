@@ -30,6 +30,7 @@ import { harkonnenNeighbors } from '../engine/movement';
 import { NAMED_LEADERS } from '../engine/leaders';
 import { ATREIDES_LEADERS } from '../engine/atreidesLeaders';
 import { areaLabel } from '../ui/describeAction';
+import { Sheet } from './Sheet';
 import { Icon } from './icons';
 import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
@@ -269,9 +270,7 @@ export function AreaSheet({
   };
 
   return (
-    <div className="sheet-veil" onClick={onClose}>
-      <section className="sheet area-sheet" role="dialog" aria-label={areaLabel(area)} onClick={(e) => e.stopPropagation()}>
-        <div className="sheet-grip" />
+    <Sheet label={areaLabel(area)} className="area-sheet" onClose={onClose}>
         <h2>
           <Icon name={sietch ? 'sietch' : settlement ? 'settlement' : desert ? 'spice' : 'map'} size={18} />
           {areaLabel(area)}
@@ -695,7 +694,6 @@ export function AreaSheet({
             {namedChips(editing!)}
           </div>
         ) : null}
-      </section>
-    </div>
+    </Sheet>
   );
 }
