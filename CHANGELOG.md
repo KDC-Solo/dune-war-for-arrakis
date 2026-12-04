@@ -3,6 +3,22 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.9.1] — 2026-12-04
+
+### Fixed
+- **The battle screen no longer gives away a hidden sietch rank.** It shows "rank ?" until the
+  attack reveals it.
+- **The phase is always visible on phones.** Narrow screens show the current phase and its
+  place in the round (e.g. "Spice 5/6") instead of a cut-off list.
+- **One main button per step in Hazards and Spice.** "Hazards done" and the end-of-harvest
+  button stay as outline buttons until you've applied storms or the harvest. The harvest's
+  advance button is renamed "Continue to round end" so it no longer reads like "Apply
+  harvest".
+- **Desert Power is readable in both themes.** It's now a small card in plain text with the
+  unused-dice count underneath.
+- **Larger, bolder Harkonnen die-face labels.**
+- Done and upcoming phases in the top bar have more contrast.
+
 ## [1.9.0] — 2026-12-03
 
 ### Added
