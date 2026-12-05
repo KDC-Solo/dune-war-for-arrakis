@@ -3,6 +3,20 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.14.0] — 2026-12-05
+
+### Changed
+- **Game setup is now mandatory before round 1.** Starting a new game (from More or the
+  victory screen) opens a **Game setup** sheet asking for both things setup requires: your
+  Secret Objective's 3 target scores (setup step 14, p15) and the figures shown by each
+  settlement's flipped Harkonnen Starting Deployment tokens (step 6, p14). "Begin round 1" stays
+  locked until both are saved. Until then the guide reads "Finish the game setup", with a
+  "Game setup →" button. Before this, only the guided setup asked for the starting units; a quick
+  new game left all 6 garrisons as facedown tokens, so the bot planned with guesses instead of
+  its real units. The objective box in the guide could also be skipped. The guided setup still
+  asks for both, and anything skipped there is asked again in the Game setup sheet. ⓘ explains
+  the rule.
+
 ## [1.13.0] — 2026-12-05
 
 ### Changed
