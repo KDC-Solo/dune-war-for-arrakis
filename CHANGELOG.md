@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.12.0] — 2026-12-05
+
+### Added
+- **Full screen.** A full-screen button at the right end of the top bar (and a "Full screen"
+  row in More) puts the app into true full screen through the Fullscreen API, hiding the iPad
+  status bar. iPadOS ignores the manifest's `display: fullscreen`, so this is the only way to
+  get it in a home-screen app. Leave with the same button or the system ✕. It also ends when
+  you switch apps, so tap it again on return. The button only appears where the browser
+  supports full screen; iPhone Safari doesn't.
+
 ## [1.11.0] — 2026-12-05
 
 ### Added
