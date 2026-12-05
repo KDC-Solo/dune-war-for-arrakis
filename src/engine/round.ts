@@ -15,7 +15,7 @@ import type {
   Vehicle,
 } from "./state";
 import { ATREIDES_ACTION_DICE } from "./state";
-import { availability } from "./spiceMustFlow";
+import { availability, harkonnenDiceAvailable } from "./spiceMustFlow";
 import { placeVehicles } from "./vehiclePlacement";
 import { takeAlternating } from "./effectSteps";
 
@@ -217,6 +217,9 @@ export function setupRound(
     targetSietchId,
     harkonnenDiceUsed: 0,
     harkonnenSpentFaces: [],
+    // Spent leader cards are refreshed and any Bene Gesserit bonus die goes back (p19, p42).
+    harkonnenSpentLeaders: [],
+    harkonnenBonusDice: 0,
     atreidesDiceUsed: 0,
   };
 
@@ -287,7 +290,7 @@ export function desertPowerAvailable(s: GameState): boolean {
  * Power actions still possible this round.
  */
 export function desertPowerStatus(s: GameState): { atUnused: number; hkUnused: number; available: boolean; left: number } {
-  const hkUnused = Math.max(0, availability(s.spice.markers).diceAvailable - (s.harkonnenDiceUsed ?? 0));
+  const hkUnused = Math.max(0, harkonnenDiceAvailable(s) - (s.harkonnenDiceUsed ?? 0));
   const atUnused = Math.max(0, ATREIDES_ACTION_DICE - (s.atreidesDiceUsed ?? 0));
   const left = Math.max(0, hkUnused - atUnused);
   return { atUnused, hkUnused, available: left > 0, left };

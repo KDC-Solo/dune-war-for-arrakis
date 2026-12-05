@@ -319,7 +319,16 @@ export interface GameState {
    *  save-compatibility — absent means 0. The pool is ATREIDES_ACTION_DICE (physical dice;
    *  a Bene Gesserit token slotted as a die effectively adds one — adjust the counter). */
   atreidesDiceUsed?: number;
+  /** Named-leader cards whose special action was used this round — flipped facedown until the
+   *  round ends (p19). Reset by setupRound. Optional for save-compatibility. */
+  harkonnenSpentLeaders?: string[];
+  /** Extra Harkonnen action dice taken this round from The Spice Must Flow board when the
+   *  Harkonnen gain a Bene Gesserit token (solo p42). Reset by setupRound. */
+  harkonnenBonusDice?: number;
 }
+
+/** Total Harkonnen action dice (component list). */
+export const HARKONNEN_ACTION_DICE = 8;
 
 /** The Atreides action-dice pool (component list: 4 dice; the Harkonnen pool comes from SMF). */
 export const ATREIDES_ACTION_DICE = 4;

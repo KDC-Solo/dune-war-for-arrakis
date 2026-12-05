@@ -28,7 +28,9 @@ import {
   chooseDeployLeader,
   harkonnenLegions,
   atreidesLegions,
+  type HarkonnenAction,
 } from "./harkonnenActions";
+import { applyHarkonnenAction } from "./applyAction";
 import { harkonnenNeighbors, harkonnenAreAdjacent } from "./movement";
 import { combatPower } from "./combatPower";
 import { areaLabel } from "./describeArea";
@@ -49,7 +51,8 @@ import {
   actionText,
   actionAreas,
 } from "./cardChoices";
-import { enterPlay, removeFromGame, inPlay, FEYD, THUFIR, GAIUS } from "./leaderEntry";
+import { enterPlay, removeFromGame, inPlay, leaderStatus, FEYD, RABBAN, THUFIR, GAIUS } from "./leaderEntry";
+import { smfDieSetAside, harkonnenGainsBeneGesserit } from "./victory";
 
 const SHADDAM = "Emperor Shaddam IV";
 
@@ -79,33 +82,78 @@ export function legionAreaOf(s: GameState, name: string): string | null {
   return leg?.area ?? null;
 }
 
-/** Manual step carrying a move recommendation, or the fallback text when no move helps. */
+const WORM_HINT = " A Wormsign is there — tap the area and reveal it.";
+const SURPRISE = "Make it a Surprise Attack (tick Surprise in the battle screen).";
+
+/** An auto-applied Harkonnen move (same engine move as the regular Move directive). */
+export function autoMove(
+  s: GameState,
+  mv: Extract<HarkonnenAction, { kind: "move" }>,
+): EffectStep {
+  const dest = mv.path[mv.path.length - 1];
+  const worm = s.wormsigns.some((w) => w.area === dest);
+  return {
+    text: `${actionText(mv)}${PICK}.${worm ? WORM_HINT : ""}`,
+    auto: true,
+    groundLocations: actionAreas(mv),
+    apply: (st) => applyHarkonnenAction(st, mv).state,
+  };
+}
+
+/** Step carrying a move recommendation (auto-applied), or the fallback text when no move helps. */
 export function moveStep(
   s: GameState,
   fallback: string,
   pred?: (l: Legion) => boolean,
 ): EffectStep {
   const mv = recommendMove(s, pred);
-  const text = actionText(mv);
-  return text
-    ? manual(`${text}${PICK}.`, { ground: actionAreas(mv) })
-    : manual(fallback);
+  return mv ? autoMove(s, mv) : manual(fallback);
 }
 
-/** Manual step carrying a full move-or-attack recommendation. */
+/** A battle the player fights in the battle screen. */
+function attackStep(a: HarkonnenAction, suffix?: string, lead = ""): EffectStep {
+  const text = actionText(a) ?? "";
+  return manual(`${lead}${lead ? text.charAt(0).toLowerCase() + text.slice(1) : text}${PICK}.${suffix ? ` ${suffix}` : ""}`, {
+    ground: actionAreas(a),
+  });
+}
+
+/** Step carrying a move-or-attack recommendation: a move auto-applies, an attack is a battle. */
 export function moveOrAttackStep(
   s: GameState,
   fallback: string,
   pred?: (l: Legion) => boolean,
-  opts: { attackOnly?: boolean; suffix?: string } = {},
+  opts: { attackOnly?: boolean; surprise?: boolean; suffix?: string } = {},
 ): EffectStep {
   const a = recommendMoveOrAttack(s, pred, { attackOnly: opts.attackOnly });
-  const text = actionText(a);
-  return text
-    ? manual(`${text}${PICK}.${opts.suffix ? ` ${opts.suffix}` : ""}`, {
-        ground: actionAreas(a),
-      })
-    : manual(fallback);
+  if (!a || !actionText(a)) return manual(fallback);
+  if (a.kind === "move") return autoMove(s, a);
+  return attackStep(a, [opts.surprise ? SURPRISE : "", opts.suffix ?? ""].filter(Boolean).join(" "));
+}
+
+/**
+ * "Move and attack": attack at once when a battle is in reach; otherwise move toward the target
+ * (auto) and then attack from the destination if a favourable target is adjacent there.
+ */
+export function moveThenAttackSteps(
+  s: GameState,
+  fallback: string,
+  pred: (l: Legion) => boolean,
+  opts: { surprise?: boolean } = {},
+): EffectStep[] {
+  const suffix = opts.surprise ? SURPRISE : undefined;
+  const a = recommendMoveOrAttack(s, pred);
+  if (!a || !actionText(a)) return [manual(fallback)];
+  if (a.kind !== "move") return [attackStep(a, suffix)];
+  const dest = a.path[a.path.length - 1];
+  const after = applyHarkonnenAction(s, a).state;
+  const atk = recommendMoveOrAttack(after, (l) => l.area === dest, { attackOnly: true });
+  return [
+    autoMove(s, a),
+    atk
+      ? attackStep(atk, suffix, "Then ")
+      : manual(`Then attack from ${areaLabel(dest)} — no favourable target in reach, so no attack.`),
+  ];
 }
 
 /** The strongest Atreides legion adjacent to any Harkonnen legion (or to `extraArea`). */
@@ -128,6 +176,33 @@ function artilleryTarget(s: GameState, extraArea?: string | null): string | null
 export function deployLeaderStep(s: GameState, area: string, fallback: string): EffectStep {
   const leader = chooseDeployLeader(s);
   return leader ? placeLeader(leader, area) : manual(fallback);
+}
+
+/** "Then, play 1 Planning card" (solo p40): draw and play the next card at once, from the other deck. */
+const PLAY_ONE_MORE = manual("Then play 1 Planning card: draw it from the other deck and play it at once (the app asks for it next).");
+
+/** Cards whose resolution chains "play 1 Planning card" (the follow-up picker opens after). */
+export function playMoreCount(res: EffectResolution | null): number {
+  return res ? res.steps.filter((st) => st === PLAY_ONE_MORE).length : 0;
+}
+
+/** Leader is in play but not on the board (its figure waits in the pool). */
+const inPool = (s: GameState, name: string) => leaderStatus(s, name) === "pool";
+
+/** Move each listed legion in turn, each from the board as the previous move left it. */
+function sequentialMoves(s: GameState, areas: string[]): EffectStep[] {
+  const steps: EffectStep[] = [];
+  let cur = s;
+  for (const area of areas) {
+    const mv = recommendMove(cur, (l) => l.area === area);
+    if (!mv) {
+      steps.push(manual(`The Sardaukar legion in ${areaLabel(area)} has no useful move — it holds.`));
+      continue;
+    }
+    steps.push(autoMove(cur, mv));
+    cur = applyHarkonnenAction(cur, mv).state;
+  }
+  return steps;
 }
 
 type CardBuilder = (s: GameState) => EffectStep[];
@@ -158,7 +233,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         auto: true,
         apply: (st) => enterPlay(st, FEYD),
       },
-      manual("Then play 1 Planning card."),
+      PLAY_ONE_MORE,
     ];
   },
   harkonnen_patrols: (s) => {
@@ -277,11 +352,9 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   },
   explosive_artillery: (s) => {
     const mv = recommendMove(s);
-    const target = artilleryTarget(s, mv?.path[mv.path.length - 1]);
+    const target = artilleryTarget(mv ? applyHarkonnenAction(s, mv).state : s);
     return [
-      mv
-        ? manual(`${actionText(mv)}${PICK}.`, { ground: actionAreas(mv) })
-        : manual("Move any Legion — no useful move found; you may skip."),
+      mv ? autoMove(s, mv) : manual("Move any Legion — no useful move found; you may skip."),
       manual(
         `Then make a special attack against ${
           target
@@ -298,27 +371,36 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   ],
   mudir_nahya_the_demon_ruler: (s) => {
     const area = chooseLegionForLeader(s);
-    if (s.harkonnenReserve.namedLeaders.includes("Beast Rabban") && area) {
+    const rabban = leaderStatus(s, RABBAN);
+    if (rabban === "removed") {
+      // "If Rabban has been removed from play: Place 1 Leader and 2 Elite Units in any Legion."
+      if (!area) return [manual("Place 1 Leader and 2 Elite Units in any Legion — no Harkonnen Legion on the board; skip.")];
+      return [
+        placeUnits({ elite: 2 }, area, "(Rabban is out of the game — Mahdi's pick)"),
+        deployLeaderStep(s, area, "No Leader left in the reserve — skip the leader placement."),
+      ];
+    }
+    if (rabban === "pool" && area) {
       const steps: EffectStep[] = [
-        placeLeader("Beast Rabban", area),
+        placeLeader(RABBAN, area),
         placeUnits({ elite: 1 }, area, PICK.trim()),
       ];
       const after = applyEffectSteps(s, steps);
       steps.push(
         moveOrAttackStep(
           after,
-          `Make a Surprise Attack with the legion in ${areaLabel(area)}.`,
+          `Make a Surprise Attack with the legion in ${areaLabel(area)} — no favourable target in reach, so no attack.`,
           (l) => l.area === area,
-          { attackOnly: true },
+          { attackOnly: true, surprise: true },
         ),
       );
       return steps;
     }
     return [
       manual(
-        `Place Beast Rabban and 1 Elite Unit in any Legion, then make a Surprise Attack with it. (If Rabban is removed instead: place 1 Leader and 2 Elite Units in any Legion${
-          area ? ` — Mahdi's pick: the legion in ${areaLabel(area)}` : ""
-        }.)`,
+        `Move Beast Rabban${rabban === "board" ? " from his current legion" : ""} and 1 Elite Unit into ${
+          area ? `the legion in ${areaLabel(area)} (Mahdi's pick)` : "any Legion"
+        }, then make a Surprise Attack with it. ${SURPRISE}`,
         area ? { ground: [area] } : undefined,
       ),
     ];
@@ -341,11 +423,16 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   rage_overcame_shaddam_iv_a: (s) => {
     if (inPlay(s, SHADDAM)) {
       const area = chooseSettlementForUnits(s, 4) ?? ARRAKEEN;
+      if (inPool(s, SHADDAM))
+        return [
+          placeUnits({ regular: 4 }, area, "(the Emperor is already in play — Mahdi's pick)"),
+          placeLeader(SHADDAM, area),
+        ];
       return [
-        manual(
-          `Emperor Shaddam IV is already in play: place him and 4 Regular Units in ${areaLabel(area)}${PICK}.`,
-          { ground: [area] },
-        ),
+        placeUnits({ regular: 4 }, area, "(the Emperor is already in play — Mahdi's pick)"),
+        leaderStatus(s, SHADDAM) === "tank"
+          ? manual("Emperor Shaddam IV is in the Regeneration Tank — he can't be placed; only the units arrive.")
+          : manual(`Move Emperor Shaddam IV from his legion to ${areaLabel(area)}.`, { ground: [area] }),
       ];
     }
     return [
@@ -354,12 +441,17 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         auto: true,
         apply: (st) => enterPlay(st, SHADDAM),
       },
-      manual("Then play 1 Planning card."),
+      PLAY_ONE_MORE,
     ];
   },
   rage_overcame_shaddam_iv_b: (s) => {
     if (inPlay(s, SHADDAM)) {
       const area = chooseLegionForLeader(s);
+      if (inPool(s, SHADDAM) && area)
+        return [
+          placeLeader(SHADDAM, area),
+          placeUnits({ special_elite: 2 }, area, "(the Emperor is already in play — Mahdi's pick)"),
+        ];
       return [
         manual(
           `Emperor Shaddam IV is already in play: place him and 2 Sardaukar Units in the legion in ${
@@ -375,28 +467,26 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         auto: true,
         apply: (st) => enterPlay(st, SHADDAM),
       },
-      manual("Then play 1 Planning card."),
+      PLAY_ONE_MORE,
     ];
   },
   rage_overcame_shaddam_iv_c: (s) => {
     if (inPlay(s, SHADDAM)) {
       const area = chooseLegionForLeader(s, hasSardaukar);
-      const steps: EffectStep[] = [
-        manual(
-          `Emperor Shaddam IV is already in play: place him in the legion in ${
-            area ? areaLabel(area) : "a Legion containing a Sardaukar"
-          }${area ? PICK : ""}. ${TOKEN_HINT}`,
-          area ? { ground: [area] } : undefined,
+      if (!area)
+        return [manual(`Emperor Shaddam IV is already in play: place him in a Legion containing a Sardaukar — none visible. ${TOKEN_HINT}`)];
+      const steps: EffectStep[] = inPool(s, SHADDAM)
+        ? [placeLeader(SHADDAM, area)]
+        : [manual(`Move Emperor Shaddam IV from his legion into the legion in ${areaLabel(area)}${PICK}.`, { ground: [area] })];
+      const after = applyEffectSteps(s, steps);
+      steps.push(
+        ...moveThenAttackSteps(
+          after,
+          `Then move and make a Surprise Attack with the legion in ${areaLabel(area)} — no useful move; it holds.`,
+          (l) => l.area === area,
+          { surprise: true },
         ),
-      ];
-      if (area)
-        steps.push(
-          moveOrAttackStep(
-            s,
-            `Then move and make a Surprise Attack with the legion in ${areaLabel(area)}.`,
-            (l) => l.area === area,
-          ),
-        );
+      );
       return steps;
     }
     return [
@@ -405,25 +495,33 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         auto: true,
         apply: (st) => enterPlay(st, SHADDAM),
       },
-      manual("Then play 1 Planning card."),
+      PLAY_ONE_MORE,
     ];
   },
   manipulation_of_others: () => [
     manual("Force your opponent to discard 2 Planning cards of their choice."),
     draw("corrino_ally", 2),
   ],
-  breeding_program: () => [
-    manual("Take 1 Bene Gesserit token from the reserve."),
-    manual("Then play 1 Planning card."),
+  breeding_program: (s) => [
+    {
+      text: smfDieSetAside(s)
+        ? "Bene Gesserit token (solo p42): take 1 Action die from The Spice Must Flow board — the Harkonnen get 1 more die this round."
+        : "Bene Gesserit token (solo p42): no die is set aside on The Spice Must Flow board — advance the Supremacy marker 1 step instead.",
+      auto: true,
+      apply: harkonnenGainsBeneGesserit,
+    },
+    PLAY_ONE_MORE,
   ],
   troop_carriers: (s) => {
     const mv = chooseTroopCarrierMove(s);
     return [
       mv
-        ? manual(
-            `Move the legion in ${areaLabel(mv.from)} directly to ${areaLabel(mv.to)}${PICK} (a full move out of a live Settlement drops the 2 garrison tokens).`,
-            { ground: [mv.from, mv.to] },
-          )
+        ? {
+            text: `Move the legion in ${areaLabel(mv.from)} directly to ${areaLabel(mv.to)}${PICK} (leaving a live Settlement drops its 2 garrison tokens there).`,
+            auto: true,
+            groundLocations: [mv.from, mv.to],
+            apply: (st: GameState) => applyHarkonnenAction(st, { kind: "move", legion: mv.from, path: [mv.from, mv.to] }).state,
+          }
         : manual(
             "Move a Legion from a Settlement directly to an Area containing one of your Legions — no settlement legion is behind the front; skip.",
           ),
@@ -434,10 +532,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     if (pick) {
       return [
         pick.dest
-          ? manual(
-              `Move the Sardaukar legion in ${areaLabel(pick.legion)} to ${areaLabel(pick.dest)}${PICK}.`,
-              { ground: [pick.legion, pick.dest] },
-            )
+          ? autoMove(s, { kind: "move", legion: pick.legion, path: [pick.legion, pick.dest] })
           : manual(
               `The Sardaukar legion in ${areaLabel(pick.legion)} is already adjacent to ${pick.leader} — no move needed.`,
               { ground: [pick.legion] },
@@ -478,13 +573,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
           `Move 3 Legions each containing a Sardaukar — none visible on the board. ${TOKEN_HINT} Legions without a Sardaukar don't move.`,
         ),
       ];
-    const steps = areas.map((area) =>
-      moveStep(
-        s,
-        `The Sardaukar legion in ${areaLabel(area)} has no useful move — it may hold.`,
-        (l) => l.area === area,
-      ),
-    );
+    const steps = sequentialMoves(s, areas);
     steps.push(manual(`Up to 3 Sardaukar legions move. ${TOKEN_HINT}`));
     return steps;
   },
@@ -493,7 +582,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
       s,
       `Move or make a Surprise Attack with a Legion containing a Sardaukar — none visible with a useful action. ${TOKEN_HINT}`,
       hasSardaukar,
-      { suffix: "(You may make it a Surprise Attack.)" },
+      { surprise: true },
     ),
   ],
   spies_all_over_arrakis: (s) => {
@@ -556,15 +645,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
       replaceUnits(sw.area, "elite", "special_elite", sw.count),
     );
     const after = applyEffectSteps(s, steps);
-    const movers = sardaukarLegionAreas(after).slice(0, 2);
-    for (const area of movers)
-      steps.push(
-        moveStep(
-          after,
-          `The Sardaukar legion in ${areaLabel(area)} has no useful move — it may hold.`,
-          (l) => l.area === area,
-        ),
-      );
+    steps.push(...sequentialMoves(after, sardaukarLegionAreas(after).slice(0, 2)));
     return steps;
   },
   i_decide_what_best_serves_his_majesty: (s) => {
@@ -575,9 +656,9 @@ const CARD_STEPS: Record<string, CardBuilder> = {
       steps.push(
         moveOrAttackStep(
           after,
-          `Then move or make a Surprise Attack with the legion in ${areaLabel(area)}.`,
+          `Then move or make a Surprise Attack with the legion in ${areaLabel(area)} — no useful action; it holds.`,
           (l) => l.area === area,
-          { suffix: "(You may make it a Surprise Attack.)" },
+          { surprise: true },
         ),
       );
       return steps;

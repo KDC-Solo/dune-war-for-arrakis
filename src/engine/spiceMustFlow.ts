@@ -5,7 +5,7 @@
 // Ban). The "active row" is the row of the LOWEST imperium marker; the Harkonnen read their dice +
 // vehicle counts off that row. Markers move per spice spent: 3 spice = raise (up), 2 = keep, 0 = drop.
 
-import type { ImperiumPower, SpiceMustFlow } from './state';
+import { HARKONNEN_ACTION_DICE, type GameState, type ImperiumPower, type SpiceMustFlow } from './state';
 
 export interface SmfRow {
   /** 1 (top, markers high) .. 5 (bottom, ban). */
@@ -45,6 +45,12 @@ export function activeRow(markers: Record<ImperiumPower, number>): number {
 /** Dice + vehicle availability for the current marker positions (read off the active row). */
 export function availability(markers: Record<ImperiumPower, number>): SmfRow {
   return rowData(activeRow(markers));
+}
+
+/** Harkonnen action dice this round: the SMF active row plus any taken back from the board
+ *  by a Bene Gesserit gain (solo p42), never more than the 8 dice in the box. */
+export function harkonnenDiceAvailable(s: Pick<GameState, 'spice' | 'harkonnenBonusDice'>): number {
+  return Math.min(HARKONNEN_ACTION_DICE, availability(s.spice.markers).diceAvailable + (s.harkonnenBonusDice ?? 0));
 }
 
 /** Imperium powers whose marker sits on the bottom (ban) row. */

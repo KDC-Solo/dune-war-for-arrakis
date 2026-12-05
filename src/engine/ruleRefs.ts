@@ -78,6 +78,12 @@ export const RULES = {
       'A named leader that enters play joins the Harkonnen pool and is deployed by Deploy actions (Rabban / Feyd-Rautha first). Thufir Hawat enters at Supremacy 1 and Feyd-Rautha at Supremacy 6 or via Beloved Feyd-Rautha — the app does this automatically. When Feyd-Rautha enters, Beast Rabban is removed from the game for good (card and figure). Two Hawat\'s Scheming cards remove Thufir and bring in Gaius Helen Mohiam. Use “Enters play” only to catch up a card resolved by hand.',
     source: 'Rulebook p10 — Supremacy Track; p32 — Thufir Hawat and Gaius Helen Mohiam, Beast Rabban and Feyd-Rautha',
   },
+  'leader-special': {
+    title: 'Harkonnen leader special actions',
+    body:
+      'Each named leader card sits on the action box of its die face (Feyd-Rautha / Rabban: Leadership, Thufir / Gaius: Mentat, Baron: House, Aramsham: Deployment, Shaddam: Strategy). When that face is rolled the Harkonnen always use the leader\'s special instead of the regular action, if it can do something. The card is then spent until the next round. A leader in the Regeneration Tank has no special. Solo: Thufir draws 3 House Harkonnen cards and Gaius 3 Corrino Ally cards, played at once.',
+    source: 'Rulebook p18–19 — Named Leader Special Actions; p39 — Harkonnen Actions Criteria; p42 — Thufir Hawat, Gaius Helen Mohiam',
+  },
   'track-triggers': {
     title: 'Track milestones',
     body:

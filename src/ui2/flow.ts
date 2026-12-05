@@ -2,7 +2,7 @@
 // M0 ships the round skeleton; M2+ deepen the action_resolution branch (die → directive → apply).
 
 import type { GameState } from '../engine/state';
-import { availability } from '../engine/spiceMustFlow';
+import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { gameOutcome } from '../engine/victory';
 import { unrevealedGarrisons } from '../engine/revealTokens';
 
@@ -46,7 +46,7 @@ export function guideFor(s: GameState): GuideStep {
         actionLabel: 'Vehicles placed →',
       };
     case 'action_resolution': {
-      const avail = availability(s.spice.markers).diceAvailable;
+      const avail = harkonnenDiceAvailable(s);
       const used = s.harkonnenDiceUsed ?? 0;
       return {
         now: used >= avail ? 'All Harkonnen dice spent' : 'Roll the Harkonnen action die',

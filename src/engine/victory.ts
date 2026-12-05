@@ -14,9 +14,10 @@
 //  - a Harkonnen settlement is destroyed: ALL markers advance by the settlement's rank
 //    (Arrakeen 3 / Carthag 2 / Pyon village 1).
 
-import type { GameState } from "./state";
+import { HARKONNEN_ACTION_DICE, type GameState } from "./state";
 import { SUPREMACY_WIN } from "./round";
 import { scoutingBanned } from "./imperiumBans";
+import { harkonnenDiceAvailable } from "./spiceMustFlow";
 
 /** Marker order used by `tracks.prescience` and `atreidesObjective`. */
 export const PRESCIENCE_MARKERS = [
@@ -124,7 +125,12 @@ export function harkonnenBeneGesserit(
   dieAvailableOnBoard: boolean,
 ): GameState {
   if (dieAvailableOnBoard) {
-    return { ...s, harkonnenUnusedDice: s.harkonnenUnusedDice + 1 };
+    return {
+      ...s,
+      harkonnenUnusedDice: s.harkonnenUnusedDice + 1,
+      // The die joins this round's pool, so the dice counter and Desert Power see it too.
+      harkonnenBonusDice: (s.harkonnenBonusDice ?? 0) + 1,
+    };
   }
   return {
     ...s,
@@ -133,4 +139,14 @@ export function harkonnenBeneGesserit(
       supremacy: Math.min(SUPREMACY_WIN, s.tracks.supremacy + 1),
     },
   };
+}
+
+/** Whether a Harkonnen die is still set aside on The Spice Must Flow board this round. */
+export function smfDieSetAside(s: GameState): boolean {
+  return harkonnenDiceAvailable(s) < HARKONNEN_ACTION_DICE;
+}
+
+/** The Harkonnen gain a Bene Gesserit token, reading the SMF board from the state. */
+export function harkonnenGainsBeneGesserit(s: GameState): GameState {
+  return harkonnenBeneGesserit(s, smfDieSetAside(s));
 }

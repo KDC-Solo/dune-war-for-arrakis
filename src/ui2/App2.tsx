@@ -16,7 +16,7 @@ import { AdvisorFloat } from './AdvisorFloat';
 import { RuleInfo } from './RuleInfo';
 import { GuideFloat } from './GuideFloat';
 import { setupRound, startNextRound, nextPhase, SUPREMACY_WIN, PHASE_ORDER } from '../engine/round';
-import { availability } from '../engine/spiceMustFlow';
+import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { gameOutcome, PRESCIENCE_MARKERS } from '../engine/victory';
 import { legalMoveDestinations } from '../engine/moveTargets';
 import { transportNeeded } from '../engine/movement';
@@ -35,6 +35,8 @@ import { useGame } from './useGame';
 import { Sheet } from './Sheet';
 import { useConfirm } from './Confirm';
 import { MentatPlay } from './MentatPlay';
+import { LeaderSpecialPlay } from './LeaderSpecialPlay';
+import { leaderSpecialFor, leaderSpecialBlocked, resolveLeaderSpecial } from '../engine/leaderEffects';
 import { AreaSheet, type MovePick } from './AreaSheet';
 import { StageFocusContext, AreaRef } from './refs';
 import { BattleScreen } from './BattleScreen';
@@ -85,6 +87,10 @@ export function App2() {
   const [deployPick, setDeployPick] = useState<ReserveDeployPick | null>(null);
   // The Harkonnen directive being reviewed (die tapped → AI order → confirm/battle/done).
   const [directive, setDirective] = useState<HarkonnenAction | null>(null);
+  // A named leader's special replaces the regular action when it can act (solo p39).
+  const [leaderTurn, setLeaderTurn] = useState<{ leader: string; face: ActionResult } | null>(null);
+  // Why the leader on the rolled face sat this one out (shown under the regular directive).
+  const [directiveNote, setDirectiveNote] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
       return localStorage.getItem('dwfa.theme') === 'dark' ? 'dark' : 'light';
@@ -178,6 +184,10 @@ export function App2() {
 
   // Areas a pending directive touches — glowed on the stage behind the card.
   const directiveGlow = useMemo(() => {
+    if (leaderTurn) {
+      const res = resolveLeaderSpecial(leaderTurn.leader, s);
+      return res ? [...new Set(res.steps.flatMap((st) => st.groundLocations ?? []))] : [];
+    }
     if (!directive) return null;
     switch (directive.kind) {
       case 'attack_sietch':
@@ -193,11 +203,11 @@ export function App2() {
       default:
         return [];
     }
-  }, [directive]);
+  }, [directive, leaderTurn, s]);
 
   // Tapping a face = one physical die spent: count it (quiet commit → chronicle line + undo).
   const diceUsed = s.harkonnenDiceUsed ?? 0;
-  const diceAvail = availability(s.spice.markers).diceAvailable;
+  const diceAvail = harkonnenDiceAvailable(s);
   const rollDie = (face: ActionResult) => {
     // Refresh the brain's multi-round plan alongside the die spend so it rides the same
     // quiet commit (and therefore save/undo) as the dice accounting.
@@ -206,7 +216,23 @@ export function App2() {
       brain,
     );
     commit(next, { headline: `Harkonnen die ${diceUsed + 1}/${diceAvail}: ${face}`, quiet: true });
-    setDirective(decideHarkonnenAction(next, face, brain));
+    const leader = leaderSpecialFor(next, face);
+    if (leader) {
+      setDirective(null);
+      setDirectiveNote(null);
+      setLeaderTurn({ leader, face });
+    } else {
+      setLeaderTurn(null);
+      setDirectiveNote(leaderSpecialBlocked(next, face));
+      setDirective(decideHarkonnenAction(next, face, brain));
+    }
+  };
+  // The player found the special impossible on the real board: take the face's regular action.
+  const leaderToRegular = () => {
+    if (!leaderTurn) return;
+    setDirectiveNote(`${leaderTurn.leader}'s special couldn't be carried out — regular action instead.`);
+    setDirective(decideHarkonnenAction(s, leaderTurn.face, brain));
+    setLeaderTurn(null);
   };
 
   const confirmDirective = () => {
@@ -265,6 +291,7 @@ export function App2() {
     setMovePick(null);
     setDeployPick(null);
     setDirective(null);
+    setLeaderTurn(null);
     setBattlePair(null);
   };
   // First visit (no saved game yet): offer the guided setup once.
@@ -421,8 +448,8 @@ export function App2() {
             its grip, collapsible to a pill. Narrates a pick when one is live, else the step. */}
         <GuideFloat
           won={!!outcome.winner}
-          pill={directive ? 'Directive' : deployPick ? 'Deploying' : movePick ? 'Moving' : guide.now}
-          wakeKey={directive ? 'directive' : deployPick ? 'deploy' : movePick ? 'move' : s.phase}
+          pill={directive || leaderTurn ? 'Directive' : deployPick ? 'Deploying' : movePick ? 'Moving' : guide.now}
+          wakeKey={directive ? 'directive' : leaderTurn ? 'leader' : deployPick ? 'deploy' : movePick ? 'move' : s.phase}
         >
           {directive ? (
             <div className="directive-card">
@@ -450,6 +477,11 @@ export function App2() {
                 {directive.kind === 'move' && <RuleInfo id="target-sietch" label="why here" />}
                 {directive.kind === 'none' && <RuleInfo id="target-sietch" />}
               </p>
+              {directiveNote && (
+                <p className="sheet-hint dc-note" data-testid="leader-note">
+                  {directiveNote} <RuleInfo id="leader-special" />
+                </p>
+              )}
               {directive.kind === 'mentat' && <MentatPlay game={game} onDone={() => setDirective(null)} />}
               <div className="dc-actions">
                 {directive.kind === 'attack_sietch' || directive.kind === 'attack_legion' ? (
@@ -460,6 +492,23 @@ export function App2() {
                   <span className="dc-manual">Resolve this on the board, then record any changes.</span>
                 )}
                 <button className="as-btn" onClick={() => setDirective(null)}>Dismiss</button>
+              </div>
+            </div>
+          ) : leaderTurn ? (
+            <div className="directive-card">
+              <div className="dc-head">
+                <Icon name="leader" size={16} /> {leaderTurn.leader}: special action
+                <RuleInfo id="leader-special" />
+              </div>
+              <LeaderSpecialPlay
+                key={leaderTurn.leader}
+                game={game}
+                leader={leaderTurn.leader}
+                onDone={() => setLeaderTurn(null)}
+                onRegular={leaderToRegular}
+              />
+              <div className="dc-actions">
+                <button className="as-btn" onClick={() => setLeaderTurn(null)}>Dismiss</button>
               </div>
             </div>
           ) : deployPick ? (

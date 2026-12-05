@@ -1,5 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { resolveLeaderSpecial, hasLeaderEncoding, NAMED_LEADER_NAMES } from './leaderEffects';
+import {
+  resolveLeaderSpecial,
+  hasLeaderEncoding,
+  NAMED_LEADER_NAMES,
+  leaderSpecialFor,
+  leaderSpecialBlocked,
+  leaderSpecialPossible,
+  leaderCardReady,
+  spendLeaderCard,
+} from './leaderEffects';
+import { legionAreaOf } from './cardEffects';
+import { setupRound } from './round';
+import type { GameState } from './state';
 import { applyEffectSteps } from './effectSteps';
 import { sampleState } from '../ui/sampleState';
 import { NAMED_LEADERS } from './leaders';
@@ -51,18 +63,67 @@ describe('resolveLeaderSpecial', () => {
     expect(next.harkonnenReserve.units.regular).toBe(s.harkonnenReserve.units.regular - 2);
   });
 
-  it('leaves move/attack specials player-resolved (no state change)', () => {
+  it("Rabban's special moves his legion, then one more adjacent step, both applied", () => {
     const s = sampleState();
     // Move Rabban's legion back so the march has somewhere to go (adjacent-to-target legions hold).
     s.legions = s.legions.map((l) => (l.area === 's1_11' ? { ...l, area: 'imperial_basin' } : l));
     const r = resolveLeaderSpecial('Beast Rabban', s)!;
     expect(r.steps[0].text).toMatch(/Mahdi's pick/); // a concrete AI-chosen move
-    expect(r.steps.every((st) => !st.auto)).toBe(true);
-    expect(applyEffectSteps(s, r.steps)).toEqual(s);
+    expect(r.steps[0].auto).toBe(true);
+    const next = applyEffectSteps(s, r.steps);
+    expect(legionAreaOf(next, 'Beast Rabban')).not.toBe('imperial_basin');
+    if (r.steps[1].auto) {
+      // The second move starts where the first one ended and goes 1 area.
+      const [from2] = r.steps[1].groundLocations!;
+      expect(from2).toBe(r.steps[0].groundLocations![1]);
+    }
   });
 
   it('exposes all named-leader names', () => {
     expect(NAMED_LEADER_NAMES).toContain('Beast Rabban');
     expect(NAMED_LEADER_NAMES.length).toBe(NAMED_LEADERS.length);
+  });
+});
+
+describe('when the bot uses a leader special (solo p39)', () => {
+  const withLeader = (s: GameState, name: string): GameState => ({
+    ...s,
+    harkonnenReserve: { ...s.harkonnenReserve, namedLeaders: [...s.harkonnenReserve.namedLeaders, name] },
+  });
+
+  it('uses the special on the matching face whenever it can do something', () => {
+    const s = withLeader(sampleState(), 'Baron Harkonnen');
+    expect(leaderSpecialFor(s, 'house')).toBe('Baron Harkonnen'); // regulars on the board, elites in reserve
+    expect(leaderSpecialFor(s, 'mentat')).toBe('Thufir Hawat'); // a card draw is always possible
+    expect(leaderSpecialFor(s, 'deployment')).toBeNull(); // Captain Aramsham not in play here
+  });
+
+  it('a spent card waits for the next round', () => {
+    const s = spendLeaderCard(sampleState(), 'Thufir Hawat');
+    expect(leaderCardReady(s, 'Thufir Hawat')).toBe(false);
+    expect(leaderSpecialFor(s, 'mentat')).toBeNull();
+    expect(leaderSpecialBlocked(s, 'mentat')).toMatch(/spent/);
+    const fresh = setupRound({ ...s, phase: 'start' });
+    expect(fresh.harkonnenSpentLeaders).toEqual([]);
+    expect(leaderSpecialFor(fresh, 'mentat')).toBe('Thufir Hawat');
+  });
+
+  it('a leader in the Regeneration Tank cannot use the special', () => {
+    const s = sampleState();
+    s.harkonnenReserve = { ...s.harkonnenReserve, namedLeaders: [], regenerationTank: ['Thufir Hawat'] };
+    expect(leaderSpecialFor(s, 'mentat')).toBeNull();
+    expect(leaderSpecialBlocked(s, 'mentat')).toMatch(/Regeneration Tank/);
+  });
+
+  it('falls back to the regular action when the special would do nothing', () => {
+    const s = withLeader(sampleState(), 'Baron Harkonnen');
+    s.harkonnenReserve = { ...s.harkonnenReserve, units: { ...s.harkonnenReserve.units, elite: 0 } };
+    expect(leaderSpecialFor(s, 'house')).toBeNull();
+    expect(leaderSpecialBlocked(s, 'house')).toMatch(/do nothing/);
+  });
+
+  it('Feyd-Rautha in the pool (not on the board) has nothing to move', () => {
+    const s = withLeader(sampleState(), 'Feyd-Rautha');
+    expect(leaderSpecialPossible(s, 'Feyd-Rautha')).toBe(false);
   });
 });

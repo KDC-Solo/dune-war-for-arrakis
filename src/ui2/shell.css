@@ -1009,3 +1009,9 @@ html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
 .g-primary:disabled { opacity: 0.5; cursor: default; }
 .stage .map-colorby button:first-child { border-radius: 5px 0 0 5px; }
 .stage .map-colorby button:last-child { border-radius: 0 5px 5px 0; }
+
+/* Named-leader special action (directive + Harkonnen sheet) */
+.leader-special { display: flex; flex-direction: column; gap: 0.45rem; }
+.leader-special .ls-printed { margin: 0; font-size: 0.95rem; line-height: 1.35; }
+.leader-special .ls-regular { align-self: flex-start; font-size: 0.85rem; }
+.dc-note { margin: 0.1rem 0 0; font-size: 0.85rem; }

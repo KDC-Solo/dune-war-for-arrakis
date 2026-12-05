@@ -47,7 +47,23 @@ async function harkonnenDice(page: Page, cardsPlayed: { n: number }) {
     await expect(card).toBeVisible();
     const confirm = card.getByRole('button', { name: /Confirm/ });
     const battle = card.getByRole('button', { name: /To battle/ });
-    if (await battle.isVisible().catch(() => false)) {
+    const special = card.locator('.leader-special');
+    if (await special.isVisible().catch(() => false)) {
+      // A named leader's special replaces the regular action (solo p39).
+      const picker = special.locator('select#mentat-card');
+      if (await picker.isVisible().catch(() => false)) {
+        // Thufir / Gaius: draw 3 and play them (plus any "play 1 more" follow-ups).
+        for (let i = 0; i < 8 && (await picker.isVisible().catch(() => false)); i++) {
+          const group = (await picker.locator('optgroup').first().getAttribute('label')) ?? '';
+          const deck = group.startsWith('Corrino') ? CORRINO_ALLY_CARDS : HOUSE_HARKONNEN_CARDS;
+          await picker.selectOption(deck[(cardsPlayed.n + i) % deck.length].id);
+          await special.getByRole('button', { name: /No effect → Reinforcements/ }).click();
+        }
+        cardsPlayed.n += 1;
+      } else {
+        await special.getByRole('button', { name: /Apply \d+ auto steps?|Done — special resolved/ }).click();
+      }
+    } else if (await battle.isVisible().catch(() => false)) {
       await battle.click();
       const bs = page.locator('.battle-screen');
       const rank = bs.getByRole('button', { name: /^Rank \d$/ }).first();
@@ -71,9 +87,12 @@ async function harkonnenDice(page: Page, cardsPlayed: { n: number }) {
       await confirm.click();
     } else if (face === 'Mentat') {
       // Draw 2 and play them right in the directive: card 1 from one deck, card 2 from the other.
+      // A card saying "Then, play 1 Planning card" adds one more draw to the queue.
       const picker = card.locator('select#mentat-card');
-      for (const c of [HOUSE_HARKONNEN_CARDS[cardsPlayed.n % HOUSE_HARKONNEN_CARDS.length], CORRINO_ALLY_CARDS[cardsPlayed.n % CORRINO_ALLY_CARDS.length]]) {
-        await picker.selectOption(c.id);
+      for (let i = 0; i < 8 && (await picker.isVisible().catch(() => false)); i++) {
+        const group = (await picker.locator('optgroup').first().getAttribute('label')) ?? '';
+        const deck = group.startsWith('Corrino') ? CORRINO_ALLY_CARDS : HOUSE_HARKONNEN_CARDS;
+        await picker.selectOption(deck[cardsPlayed.n % deck.length].id);
         await card.getByRole('button', { name: /Apply \d+ auto steps?|Done — card resolved/ }).click();
         await expect(page.locator('.toast2')).toContainText('Mentat card');
       }
@@ -296,13 +315,18 @@ test('Mentat: the directive picks card 1 then card 2 from alternating decks and 
   await expect(card.locator('.ts-steps li').first()).toBeVisible();
   await page.screenshot({ path: 'test-results/mentat-card1.png' });
   await card.getByRole('button', { name: /→ card 2/ }).click();
-  await expect(card).toContainText('Card 2 of 2 — draw from House Harkonnen');
+  // Rage Overcame Shaddam IV brings the Emperor in and says "Then, play 1 Planning card": one
+  // more draw joins the queue, from the other deck (p40).
+  await expect(card).toContainText('Card 2 of 3 — draw from House Harkonnen');
   await picker.selectOption(HOUSE_HARKONNEN_CARDS[0].id);
   await card.getByRole('button', { name: /No effect → Reinforcements/ }).click();
+  await expect(card).toContainText('Card 3 of 3 — draw from Corrino Ally');
+  await picker.selectOption(CORRINO_ALLY_CARDS[3].id);
+  await card.getByRole('button', { name: /Done — card resolved|Apply \d+ auto steps?/ }).click();
   await expect(card).toBeHidden();
   const end = await saved(page);
-  expect(end.decks.planningDiscard.corrino_ally).toBe(1);
-  expect(end.decks.reinforcements).toBe((s.decks.reinforcements ?? 0) + 1);
+  expect(end.decks.planningDiscard.corrino_ally).toBe(2);
+  expect(end.harkonnenReserve.namedLeaders).toContain('Emperor Shaddam IV');
 });
 
 test('guided setup flips the Harkonnen starting tokens into figures (p14)', async ({ page }) => {
@@ -380,4 +404,49 @@ test('a Harkonnen legion moving onto a wormsign reveals it; a sandworm forces a 
   expect(end.wormsigns).toEqual([]);
   expect(end.sandworms).toEqual([{ area: deep }]);
   expect(end.legions.some((l) => l.faction === 'harkonnen' && l.area === deep)).toBe(false);
+});
+
+test('leader specials: the Baron takes the first House roll, then his card is spent for the round', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.targetSietchId = 'gara_kulon';
+  s.harvestingSector = 's3';
+  s.legions = [...s.legions, { faction: 'harkonnen', area: 's1_11', units: { regular: 3, elite: 0, special_elite: 0 }, deploymentTokens: 0, leaders: [] }];
+  await page.addInitScript(([k, j]) => localStorage.setItem(k, j), [STORAGE_KEY, JSON.stringify(s)] as const);
+  await page.goto('/');
+  const house = page.locator('.g-dice').getByRole('button', { name: 'House' });
+  await house.click();
+  const card = page.locator('.directive-card');
+  await expect(card).toContainText('Baron Harkonnen: special action');
+  await expect(card.locator('.ts-steps li').first()).toContainText('Elite');
+  await page.screenshot({ path: 'test-results/leader-special.png' });
+  await card.getByRole('button', { name: /Apply \d+ auto steps?/ }).click();
+  await expect(card).toBeHidden();
+  const mid = await saved(page);
+  expect(mid.harkonnenSpentLeaders).toContain('Baron Harkonnen');
+  expect(mid.legions.find((l) => l.area === 's1_11')!.units.elite).toBe(3);
+  // Second House roll: the card is face down, so the regular House action runs.
+  await house.click();
+  await expect(card.getByTestId('leader-note')).toContainText('already spent');
+  await card.getByRole('button', { name: 'Dismiss' }).click();
+  // The ⓘ explains when the bot uses specials.
+  await page.getByRole('button', { name: 'Harkonnen', exact: true }).click();
+  await expect(page.getByTestId('hk-leaders')).toContainText('card spent this round');
+});
+
+test('leader specials: Captain Aramsham takes a Deployment roll and drops Sardaukar', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.targetSietchId = 'gara_kulon';
+  s.harvestingSector = 's3';
+  await page.addInitScript(([k, j]) => localStorage.setItem(k, j), [STORAGE_KEY, JSON.stringify(s)] as const);
+  await page.goto('/');
+  await page.locator('.g-dice').getByRole('button', { name: 'Deployment' }).click();
+  const card = page.locator('.directive-card');
+  await expect(card).toContainText('Captain Aramsham: special action');
+  await card.getByRole('button', { name: /Apply \d+ auto steps?/ }).click();
+  await expect(card).toBeHidden();
+  const end = await saved(page);
+  expect(end.harkonnenReserve.units.special_elite).toBe(s.harkonnenReserve.units.special_elite - 1);
+  expect(end.harkonnenSpentLeaders).toEqual(['Captain Aramsham']);
 });

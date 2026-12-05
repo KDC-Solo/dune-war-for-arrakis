@@ -3,14 +3,12 @@
 
 import { useMemo, useState } from 'react';
 import type { ImperiumPower, UnitType } from '../engine/state';
-import { availability, activeBans } from '../engine/spiceMustFlow';
+import { availability, activeBans, harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { harkonnenFigureTally } from '../engine/figureBudget';
-import { resolveCardPlay, commitCardPlay } from '../engine/cardEffects';
-import { resolveLeaderSpecial } from '../engine/leaderEffects';
-import { applyEffectSteps } from '../engine/effectSteps';
-import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../engine/planningCards';
+import { resolveCardPlay, commitCardPlay, playMoreCount, type HarkonnenDeck } from '../engine/cardEffects';
+import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS, cardById } from '../engine/planningCards';
 import { NAMED_LEADERS } from '../engine/leaders';
-import { harkonnenBeneGesserit } from '../engine/victory';
+import { harkonnenGainsBeneGesserit, smfDieSetAside } from '../engine/victory';
 import { DASHBOARD_SLOTS } from '../engine/state';
 import { leaderStatus, enterPlay, type LeaderStatus } from '../engine/leaderEntry';
 
@@ -26,6 +24,9 @@ import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 import { AreaRef } from './refs';
 import { CardSteps, RAGE } from './CardSteps';
+import { CardQueue } from './MentatPlay';
+import { leaderCardReady } from '../engine/leaderEffects';
+import { LeaderSpecialPlay } from './LeaderSpecialPlay';
 
 const IMPERIUM: { key: ImperiumPower; label: string }[] = [
   { key: 'choam', label: 'CHOAM' },
@@ -51,11 +52,9 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
   const [dep, setDep] = useState<Record<UnitType, number>>({ regular: 0, elite: 0, special_elite: 0 });
   const [depLeader, setDepLeader] = useState('');
   const depTotal = dep.regular + dep.elite + dep.special_elite;
-  const resolution = useMemo(() => {
-    if (sel.startsWith('card:')) return resolveCardPlay(sel.slice(5), s);
-    if (sel.startsWith('leader:')) return resolveLeaderSpecial(sel.slice(7), s);
-    return null;
-  }, [sel, s]);
+  const resolution = useMemo(() => (sel.startsWith('card:') ? resolveCardPlay(sel.slice(5), s) : null), [sel, s]);
+  // "Then, play 1 Planning card" on the card just played: draw the next one from the other deck.
+  const [followUp, setFollowUp] = useState<{ deck: HarkonnenDeck; from: string } | null>(null);
   const autoCount = resolution?.steps.filter((st) => st.auto).length ?? 0;
   const r = s.harkonnenReserve;
 
@@ -72,7 +71,7 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
       <div className="kv2">
         <span><Icon name="mentat" size={16} /> Dice</span>
         <b>
-          {s.harkonnenDiceUsed ?? 0}/{avail.diceAvailable} used
+          {s.harkonnenDiceUsed ?? 0}/{harkonnenDiceAvailable(s)} used
           <span className="mini-stepper ts-dicefix">
             <button
               type="button"
@@ -151,19 +150,23 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
         </label>
       </div>
       <h3 className="ys-h"><Icon name="mentat" size={15} /> Gain a Bene Gesserit token <RuleInfo id="bene-gesserit" /></h3>
-      <p className="sheet-hint">Unused Harkonnen dice: <b>{s.harkonnenUnusedDice}</b>. Is a die still set aside on the SMF board?</p>
+      <p className="sheet-hint">
+        {smfDieSetAside(s)
+          ? `A die is set aside on The Spice Must Flow board: it joins this round's Harkonnen dice (${harkonnenDiceAvailable(s)} → ${harkonnenDiceAvailable(s) + 1}).`
+          : 'No die is set aside on The Spice Must Flow board: Supremacy advances 1 step instead.'}
+      </p>
       <div className="as-tools">
         <button
           className="as-btn"
-          onClick={() => commit(harkonnenBeneGesserit(s, true), { headline: 'Bene Gesserit', text: 'SMF die → unused Harkonnen dice' })}
+          data-testid="hk-bene-gesserit"
+          onClick={() =>
+            commit(harkonnenGainsBeneGesserit(s), {
+              headline: 'Bene Gesserit',
+              text: smfDieSetAside(s) ? 'SMF die → Harkonnen dice this round' : 'No die set aside — supremacy +1',
+            })
+          }
         >
-          Yes — move 1 die
-        </button>
-        <button
-          className="as-btn"
-          onClick={() => commit(harkonnenBeneGesserit(s, false), { headline: 'Bene Gesserit', text: 'No die left — supremacy +1' })}
-        >
-          No — supremacy +1
+          {smfDieSetAside(s) ? 'Take the die' : 'Supremacy +1'}
         </button>
       </div>
 
@@ -171,10 +174,14 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
       <ul className="ts-leaders" data-testid="hk-leaders">
         {NAMED_LEADERS.map((l) => {
           const st = leaderStatus(s, l.name);
+          const spent = (st === 'pool' || st === 'board') && (s.harkonnenSpentLeaders ?? []).includes(l.name);
           return (
             <li key={l.name}>
-              <span>{l.name}</span>
-              <span className="sheet-hint">{LEADER_STATUS[st]}</span>
+              <span>{l.name} <span className="sheet-hint">· {l.slot}</span></span>
+              <span className="sheet-hint">
+                {LEADER_STATUS[st]}
+                {spent ? ' · card spent this round' : ''}
+              </span>
               {st === 'out' && (
                 <button
                   type="button"
@@ -247,24 +254,43 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
         </optgroup>
         <optgroup label="Named-leader specials">
           {NAMED_LEADERS.slice().sort((a, b) => a.name.localeCompare(b.name)).map((l) => (
-            <option key={l.name} value={`leader:${l.name}`}>{l.name}</option>
+            <option key={l.name} value={`leader:${l.name}`}>
+              {l.name} ({l.slot}){leaderCardReady(s, l.name) ? '' : ' — card not available'}
+            </option>
           ))}
         </optgroup>
       </select>
-      {resolution && (
+      {sel.startsWith('leader:') && (
+        <LeaderSpecialPlay key={sel} game={game} leader={sel.slice(7)} onDone={() => setSel('')} />
+      )}
+      {followUp && (
+        <>
+          <p className="sheet-hint">{followUp.from} says “Then, play 1 Planning card”:</p>
+          <CardQueue
+            game={game}
+            draws={['alt']}
+            lastDeck={followUp.deck}
+            title="Follow-up card"
+            onDone={() => setFollowUp(null)}
+          />
+        </>
+      )}
+      {resolution && sel.startsWith('card:') && (
         <>
           <CardSteps steps={resolution.steps} />
           <div className="as-tools">
             <button
               className="g-primary"
               onClick={() => {
-                const isCard = sel.startsWith('card:');
-                const next = isCard ? commitCardPlay(s, sel.slice(5)) : applyEffectSteps(s, resolution.steps);
-                commit(next, {
-                  headline: isCard ? 'Card played' : 'Leader special',
+                const id = sel.slice(5);
+                commit(commitCardPlay(s, id), {
+                  headline: 'Card played',
                   text: resolution.name,
                   note: autoCount > 0 ? `${autoCount} auto step${autoCount === 1 ? '' : 's'} applied` : undefined,
                 });
+                const deck = cardById(id)?.deck;
+                if (playMoreCount(resolution) > 0 && (deck === 'house_harkonnen' || deck === 'corrino_ally'))
+                  setFollowUp({ deck, from: resolution.name });
                 setSel('');
               }}
             >

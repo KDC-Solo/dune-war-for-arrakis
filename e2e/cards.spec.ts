@@ -16,7 +16,7 @@ import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../src/engine/plannin
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../src/engine/atreidesCards';
 import { NAMED_LEADERS } from '../src/engine/leaders';
 import { resolveCardPlay, commitCardPlay } from '../src/engine/cardEffects';
-import { resolveLeaderSpecial } from '../src/engine/leaderEffects';
+import { resolveLeaderSpecial, CARD_DRAW_LEADERS } from '../src/engine/leaderEffects';
 import { applyEffectSteps } from '../src/engine/effectSteps';
 import { syncTokenPool } from '../src/engine/revealTokens';
 import { syncLeaderEntries } from '../src/engine/leaderEntry';
@@ -145,11 +145,24 @@ test.describe('Harkonnen named-leader specials', () => {
       await seed(page, s);
       const picker = await openHarkonnenSheet(page);
       await picker.selectOption(`leader:${leader.name}`);
+      const deck = CARD_DRAW_LEADERS[leader.name];
+      if (deck) {
+        // Thufir / Gaius (solo p42): draw 3 from their deck and play each — the card queue opens.
+        const label = deck === 'house_harkonnen' ? 'House Harkonnen' : 'Corrino Ally';
+        await expect(page.getByTestId('leader-special')).toContainText(`Card 1 of 3 — draw from ${label}`);
+        await page.locator('select#mentat-card').selectOption(deck === 'house_harkonnen' ? 'hunter_seeker' : 'hope_clouds_observation');
+        await page.getByRole('button', { name: /No effect → Reinforcements/ }).click();
+        await expect(page.getByTestId('leader-special')).toContainText(`Card 2 of 3 — draw from ${label}`);
+        await expect.poll(async () => (await saved(page)).harkonnenSpentLeaders).toEqual([leader.name]);
+        return;
+      }
       const res = resolveLeaderSpecial(leader.name, s)!;
       await expect(page.locator('.ts-steps li')).toHaveCount(res.steps.length);
-      await commitSelection(page);
-      await expect(page.locator('.toast2')).toContainText('Leader special');
+      await page.locator('.sheet').getByRole('button', { name: /Apply \d+ auto steps?|Done — special resolved/ }).click();
+      await expect(page.locator('.toast2')).toContainText(`${leader.name}: special action`);
       await expect.poll(async () => slice(await saved(page))).toEqual(slice(applyEffectSteps(s, res.steps)));
+      // The leader card is spent until the next round (p19).
+      expect((await saved(page)).harkonnenSpentLeaders).toEqual([leader.name]);
     });
   }
 });

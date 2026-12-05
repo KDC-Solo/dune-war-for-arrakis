@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { resolveCardPlay, applyCardSteps, hasCardEncoding } from './cardEffects';
+import { resolveCardPlay, applyCardSteps, hasCardEncoding, playMoreCount } from './cardEffects';
+import { harkonnenDiceAvailable } from './spiceMustFlow';
 import { sampleState } from '../ui/sampleState';
 import { HARKONNEN_PLANNING_CARDS } from './planningCards';
 import type { GameState, Legion } from './state';
@@ -92,9 +93,41 @@ describe('applyCardSteps', () => {
 
   it('leaves manual steps unapplied (no state change from them)', () => {
     const s = sampleState();
-    const r = resolveCardPlay('breeding_program', s)!; // both steps manual
+    const r = resolveCardPlay('reports_of_traitors', s)!; // the Atreides discard a die — manual
     expect(r.steps.every((st) => !st.auto)).toBe(true);
     expect(applyCardSteps(s, r.steps)).toEqual(s);
+  });
+
+  it('Breeding Program: the Harkonnen take an SMF die instead of a token, then play 1 more card', () => {
+    const s = sampleState();
+    s.spice.markers = { choam: 2, spacing_guild: 1, landsraad: 1 }; // row 2: 7 dice, 1 set aside
+    const r = resolveCardPlay('breeding_program', s)!;
+    expect(r.steps[0].auto).toBe(true);
+    const next = applyCardSteps(s, r.steps);
+    expect(next.harkonnenBonusDice).toBe(1);
+    expect(harkonnenDiceAvailable(next)).toBe(8);
+    expect(next.beneGesserit).toEqual(s.beneGesserit); // no token leaves the reserve
+    expect(playMoreCount(r)).toBe(1);
+  });
+
+  it('Breeding Program with no die set aside advances supremacy instead', () => {
+    const s = sampleState();
+    s.spice.markers = { choam: 1, spacing_guild: 1, landsraad: 1 }; // top row: all 8 dice in play
+    const next = applyCardSteps(s, resolveCardPlay('breeding_program', s)!.steps);
+    expect(next.tracks.supremacy).toBe(s.tracks.supremacy + 1);
+    expect(next.harkonnenBonusDice ?? 0).toBe(0);
+  });
+
+  it('chains "play 1 Planning card" only when the entering leader is new', () => {
+    const s = sampleState();
+    expect(playMoreCount(resolveCardPlay('rage_overcame_shaddam_iv_a', s))).toBe(1);
+    const inPlay = { ...s, harkonnenReserve: { ...s.harkonnenReserve, namedLeaders: [...s.harkonnenReserve.namedLeaders, 'Emperor Shaddam IV'] } };
+    const r = resolveCardPlay('rage_overcame_shaddam_iv_a', inPlay)!;
+    expect(playMoreCount(r)).toBe(0);
+    // Emperor waiting in the pool: he and 4 Regulars are placed for real.
+    expect(r.steps.every((st) => st.auto)).toBe(true);
+    const next = applyCardSteps(inPlay, r.steps);
+    expect(next.harkonnenReserve.namedLeaders).not.toContain('Emperor Shaddam IV');
   });
 
   it('AI picks empty desert areas for Harkonnen Patrols and places the units', () => {
@@ -162,10 +195,13 @@ describe('applyCardSteps', () => {
   it('names a concrete legion and destination for "move a Legion of your choice"', () => {
     const s = sampleState();
     const r = resolveCardPlay('seek_out_the_mahdi', s)!;
-    expect(r.steps[0].auto).toBe(false);
+    expect(r.steps[0].auto).toBe(true); // card moves apply like the regular Move directive
     expect(r.steps[0].text).toContain('Move the legion in');
     expect(r.steps[0].text).toContain("Mahdi's pick");
-    expect(r.steps[0].groundLocations!.length).toBe(2);
+    const [from, to] = r.steps[0].groundLocations!;
+    const next = applyCardSteps(s, r.steps);
+    expect(harkAt(next, to)).toBeTruthy();
+    expect(harkAt(next, from)?.units).not.toEqual(harkAt(s, from)!.units);
   });
 
   it('never overdraws units beyond the reserve', () => {
