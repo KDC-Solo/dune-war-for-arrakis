@@ -17,6 +17,22 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+/** Round-1 Game setup sheet (mandatory, p14–15): enter the objective and 2 Regulars per garrison. */
+async function completeSetup(page: Page, goal = '2') {
+  const setup = page.getByTestId('game-setup');
+  await expect(setup).toBeVisible();
+  const goals = setup.locator('.obj-inputs input');
+  for (let i = 0; i < (await goals.count()); i++) await goals.nth(i).fill(goal);
+  const rows = setup.locator('.garrison-entry tbody tr');
+  for (let i = 0; i < (await rows.count()); i++) {
+    const plus = rows.nth(i).getByRole('button', { name: /Regular \+1/ });
+    await plus.click();
+    await plus.click();
+  }
+  await setup.getByRole('button', { name: 'Save setup' }).click();
+  await expect(setup).toBeHidden();
+}
+
 async function seed(page: Page, state: GameState) {
   await page.addInitScript(
     ([key, json]) => {
@@ -42,6 +58,7 @@ test('mobile: a full round plays through the guide bar without sideways scroll',
   await page.getByRole('button', { name: /New game/ }).click();
   await page.getByRole('button', { name: 'Start new game' }).click();
   await expect(page.locator('.rb-round')).toHaveText('R1');
+  await completeSetup(page);
   await expectNoSidewaysScroll(page, 'fresh game');
 
   await page.getByRole('button', { name: /Begin round 1/ }).click();

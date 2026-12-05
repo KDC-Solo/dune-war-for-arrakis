@@ -11,11 +11,21 @@ export interface GuideStep {
   now: string;
   /** Optional supporting line. */
   detail?: string;
-  /** Primary action: 'begin-round' | 'next-phase' | 'next-round' | null (die faces render instead). */
-  action: 'begin-round' | 'next-phase' | 'next-round' | null;
+  /** Primary action: 'begin-round' | 'game-setup' | 'next-phase' | 'next-round' | null (die faces render instead). */
+  action: 'begin-round' | 'game-setup' | 'next-phase' | 'next-round' | null;
   actionLabel?: string;
   /** Render the 5 die faces (action phase). */
   showDice?: boolean;
+}
+
+/** Setup still owed before round 1 can begin (p14–15): the Secret Objective and the flipped
+ *  Harkonnen starting tokens. Both are mandatory — the bot plans with the real garrisons and the
+ *  app needs the targets to announce an Atreides win. */
+export function setupPending(s: GameState): { objective: boolean; garrisons: string[] } | null {
+  if (s.round !== 1 || s.phase !== 'start') return null;
+  const objective = !s.atreidesObjective;
+  const garrisons = unrevealedGarrisons(s);
+  return objective || garrisons.length > 0 ? { objective, garrisons } : null;
 }
 
 export function guideFor(s: GameState): GuideStep {
@@ -28,16 +38,28 @@ export function guideFor(s: GameState): GuideStep {
     };
   }
   switch (s.phase) {
-    case 'start':
+    case 'start': {
+      const pending = setupPending(s);
+      if (pending) {
+        const owed = [
+          pending.objective && 'your Secret Objective',
+          pending.garrisons.length > 0 && `the Harkonnen starting units (${pending.garrisons.length} settlement${pending.garrisons.length === 1 ? '' : 's'})`,
+        ].filter(Boolean);
+        return {
+          now: 'Finish the game setup',
+          detail: `Before round 1, enter ${owed.join(' and ')}.`,
+          action: 'game-setup',
+          actionLabel: 'Game setup →',
+        };
+      }
       return {
         now: `Begin round ${s.round}`,
         detail:
-          s.round === 1 && unrevealedGarrisons(s).length > 0
-            ? 'First flip the Harkonnen starting tokens faceup (p14): tap each settlement → Reveal tokens and enter the figures they show.'
-            : 'Draws the harvesting sector, target sietch and 2 Harkonnen reinforcement cards, and places the vehicles. You draw your 2 planning cards and reveal 2 prescience cards.',
+          'Draws the harvesting sector, target sietch and 2 Harkonnen reinforcement cards, and places the vehicles. You draw your 2 planning cards and reveal 2 prescience cards.',
         action: 'begin-round',
         actionLabel: `Begin round ${s.round}`,
       };
+    }
     case 'vehicle_placement':
       return {
         now: 'Place the Harkonnen vehicles',

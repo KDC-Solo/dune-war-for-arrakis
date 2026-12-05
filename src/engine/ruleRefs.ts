@@ -216,6 +216,12 @@ export const RULES = {
       'When the Harkonnen would gain a Bene Gesserit token, they take 1 action die from The Spice Must Flow board into their unused dice instead; if none is left there, Supremacy advances 1 step.',
     source: 'Rulebook p42 — Harkonnen Bene Gesserit Tokens',
   },
+  'game-setup': {
+    title: 'Game setup before round 1',
+    body:
+      'Two things must be known before the first round. Setup step 6: the Harkonnen Starting Deployment tokens in each of the 6 settlements are flipped faceup and replaced with the figures they show, so the bot plans with its real units. Setup step 14: you draw 1 of the 6 Secret Objective cards; its 3 prescience scores are your win condition.',
+    source: 'Rulebook p14 — Setup step 6 (solo: flip the tokens faceup); p15 — Setup step 14',
+  },
   victory: {
     title: 'How the game ends',
     body:

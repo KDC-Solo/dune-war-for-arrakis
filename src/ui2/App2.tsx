@@ -30,7 +30,7 @@ import { areaLabel } from '../ui/describeAction';
 import { syncTokenPool } from '../engine/revealTokens';
 import { BoardMap } from '../ui/BoardMap';
 import { Icon, type IconName } from './icons';
-import { guideFor } from './flow';
+import { guideFor, setupPending } from './flow';
 import { useGame } from './useGame';
 import { useFullscreen, toggleFullscreen } from './fullscreen';
 import { Sheet } from './Sheet';
@@ -46,7 +46,8 @@ import { VictoryScene } from './VictoryScene';
 import { TurnSheet, type ReserveDeployPick } from './TurnSheet';
 import { SetupWizard } from '../ui/SetupWizard';
 import { play } from '../ui/sound';
-import { VehiclesPanel, HazardsPanel, SpicePanel, ObjectivePanel } from './PhasePanels';
+import { VehiclesPanel, HazardsPanel, SpicePanel } from './PhasePanels';
+import { GameSetup } from './GameSetup';
 import { exportState, importState, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
 import { setSoundEnabled, soundEnabled } from '../ui/sound';
 
@@ -59,8 +60,8 @@ const DIE: { face: ActionResult; icon: IconName; label: string }[] = [
   { face: 'house', icon: 'house', label: 'House' },
 ];
 
-type SheetId = 'turn' | 'you' | 'log' | 'more' | null;
-const SHEET_LABEL: Record<Exclude<SheetId, null>, string> = { turn: 'Harkonnen', you: 'Atreides', log: 'Log', more: 'More' };
+type SheetId = 'turn' | 'you' | 'log' | 'more' | 'setup' | null;
+const SHEET_LABEL: Record<Exclude<SheetId, null>, string> = { turn: 'Harkonnen', you: 'Atreides', log: 'Log', more: 'More', setup: 'Game setup' };
 
 const PHASE_SHORT: Record<GameState['phase'], string> = {
   start: 'Setup',
@@ -390,7 +391,8 @@ export function App2() {
   };
 
   const onGuideAction = () => {
-    if (guide.action === 'begin-round') commit(setupRound(s), { headline: `Round ${s.round} begun` });
+    if (guide.action === 'game-setup') setSheet('setup');
+    else if (guide.action === 'begin-round') commit(setupRound(s), { headline: `Round ${s.round} begun` });
     else if (guide.action === 'next-phase') {
       const n = nextPhase(s.phase);
       // A quiet commit (not a silent edit): the step lands in the chronicle and undoes cleanly.
@@ -568,7 +570,6 @@ export function App2() {
                   </span>
                 )}
               </div>
-              {s.phase === 'start' && s.round === 1 && !s.atreidesObjective && <ObjectivePanel game={game} />}
               {s.phase === 'vehicle_placement' && <VehiclesPanel game={game} />}
               {s.phase === 'desert_hazards' && <HazardsPanel game={game} onReady={setPanelReady} />}
               {s.phase === 'spice_harvesting' && <SpicePanel game={game} onReady={setPanelReady} />}
@@ -668,6 +669,7 @@ export function App2() {
                 )}
               </>
             )}
+            {sheet === 'setup' && <GameSetup game={game} onDone={() => setSheet(null)} />}
             {sheet === 'more' && (
               <>
                 <h2><Icon name="settings" size={18} /> More</h2>
@@ -720,7 +722,7 @@ export function App2() {
                         ok: 'Start new game',
                         danger: true,
                       });
-                      if (ok) { setSheet(null); clearOverlays(); startNew(); }
+                      if (ok) { clearOverlays(); startNew(); setSheet('setup'); }
                     }}
                   >
                     <Icon name="objective" size={16} /> New game
@@ -824,7 +826,8 @@ export function App2() {
         onFinish={(next) => {
           game.loadGame(next);
           clearOverlays();
-          setToast('The board is set — begin round 1');
+          if (setupPending(next)) setSheet('setup');
+          else setToast('The board is set — begin round 1');
         }}
       />
 
@@ -856,6 +859,7 @@ export function App2() {
             setSceneDismissed(false);
             clearOverlays();
             startNew();
+            setSheet('setup');
           }}
           onDismiss={() => setSceneDismissed(true)}
         />

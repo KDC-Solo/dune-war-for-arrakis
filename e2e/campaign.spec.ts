@@ -31,6 +31,22 @@ test.beforeEach(async ({ page }) => {
 const saved = (page: Page): Promise<GameState> =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), STORAGE_KEY);
 
+/** Round-1 Game setup sheet (mandatory, p14–15): enter the objective and 2 Regulars per garrison. */
+async function completeSetup(page: Page, goal = '2') {
+  const setup = page.getByTestId('game-setup');
+  await expect(setup).toBeVisible();
+  const goals = setup.locator('.obj-inputs input');
+  for (let i = 0; i < (await goals.count()); i++) await goals.nth(i).fill(goal);
+  const rows = setup.locator('.garrison-entry tbody tr');
+  for (let i = 0; i < (await rows.count()); i++) {
+    const plus = rows.nth(i).getByRole('button', { name: /Regular \+1/ });
+    await plus.click();
+    await plus.click();
+  }
+  await setup.getByRole('button', { name: 'Save setup' }).click();
+  await expect(setup).toBeHidden();
+}
+
 async function closeSheets(page: Page) {
   const veil = page.locator('.sheet-veil');
   if (await veil.isVisible().catch(() => false)) await veil.click({ position: { x: 5, y: 5 } });
@@ -178,11 +194,9 @@ test('campaign: the Atreides play every phase and win by prescience', async ({ p
   // Setup checks: the solo Reinforcements deck starts empty — each round's start adds 2 (p37).
   expect((await saved(page)).decks.reinforcements).toBe(0);
 
-  // Secret objective: 2 / 2 / 2.
-  await page.getByRole('button', { name: 'Atreides', exact: true }).click();
-  const goals = page.locator('.dial-goal input');
-  for (let i = 0; i < 3; i++) await goals.nth(i).fill('2');
-  await closeSheets(page);
+  // Mandatory setup: Begin round 1 is locked until the objective (2 / 2 / 2) and garrisons are in.
+  await expect(page.getByRole('button', { name: /Begin round 1$/ })).toHaveCount(0);
+  await completeSetup(page, '2');
 
   const scene = page.locator('.victory');
   const cardsPlayed = { n: 0 };
@@ -347,8 +361,18 @@ test('guided setup flips the Harkonnen starting tokens into figures (p14)', asyn
   expect(ark.deploymentTokens).toBe(0);
   expect(ark.units).toEqual({ regular: 1, elite: 0, special_elite: 1 });
   expect(s.harkonnenReserve.units.special_elite).toBe(7);
-  // The other five still hold tokens, so round 1 reminds the player to flip them.
-  await expect(page.locator('.guide')).toContainText('flip the Harkonnen starting tokens');
+  // The other five still hold tokens (and no objective was entered), so the Game setup sheet
+  // opens for just those, and round 1 stays locked until they're saved.
+  const setup = page.getByTestId('game-setup');
+  await expect(setup).toBeVisible();
+  await expect(setup.locator('.garrison-entry tbody tr')).toHaveCount(5);
+  await expect(setup.getByRole('button', { name: 'Save setup' })).toBeDisabled();
+  await page.screenshot({ path: 'test-results/game-setup-sheet.png' });
+  await completeSetup(page, '3');
+  const done = await saved(page);
+  expect(done.atreidesObjective).toEqual([3, 3, 3]);
+  expect(done.legions.filter((l) => l.faction === 'harkonnen' && l.deploymentTokens > 0)).toHaveLength(0);
+  await expect(page.getByRole('button', { name: /Begin round 1$/ })).toBeVisible();
 });
 
 test('an Atreides legion ending its move on a lone harvester destroys it (p33)', async ({ page }) => {

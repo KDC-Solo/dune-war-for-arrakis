@@ -8,12 +8,8 @@ import { useEffect, useState } from 'react';
 import { AREA_IDS, AREAS } from '../engine/board';
 import { NAMED_LEADERS } from '../engine/leaders';
 import { newGameState } from '../engine/newGame';
-import {
-  emptyGarrisonReveal,
-  garrisonRevealed,
-  revealStartingGarrisons,
-  type GarrisonReveal,
-} from '../engine/revealTokens';
+import { revealStartingGarrisons, type GarrisonReveal } from '../engine/revealTokens';
+import { GarrisonEntry } from '../ui2/GarrisonEntry';
 import type { GameState } from '../engine/state';
 import { AreaChips } from './locate';
 
@@ -32,60 +28,6 @@ interface RevealCtx {
   setReveal: (area: string, r: GarrisonReveal) => void;
   objective: (number | null)[];
   setObjective: (v: (number | null)[]) => void;
-}
-
-const FIGURES: { key: keyof GarrisonReveal; label: string; short: string }[] = [
-  { key: 'regular', label: 'Regular', short: 'Reg' },
-  { key: 'elite', label: 'Elite', short: 'Elite' },
-  { key: 'special_elite', label: 'Sardaukar', short: 'Sard' },
-  { key: 'bashars', label: 'Bashar', short: 'Bash' },
-];
-
-/** Per-settlement steppers for the figures its two flipped Starting Deployment tokens show. */
-function GarrisonEntry({ reveals, setReveal }: RevealCtx) {
-  return (
-    <div className="garrison-wrap">
-    <table className="garrison-entry">
-      <thead>
-        <tr>
-          <th>Settlement</th>
-          {FIGURES.map((f) => (
-            <th key={f.key}><span className="gl-long">{f.label}</span><span className="gl-short">{f.short}</span></th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {SETTLEMENTS.map((area) => {
-          const r = reveals[area] ?? emptyGarrisonReveal();
-          return (
-            <tr key={area} className={garrisonRevealed(r) ? 'done' : ''}>
-              <td><AreaChips ids={[area]} /></td>
-              {FIGURES.map((f) => (
-                <td key={f.key}>
-                  <span className="mini-stepper">
-                    <button
-                      type="button"
-                      aria-label={`${AREAS[area].name} ${f.label} −1`}
-                      disabled={r[f.key] <= 0}
-                      onClick={() => setReveal(area, { ...r, [f.key]: r[f.key] - 1 })}
-                    >−</button>
-                    <b>{r[f.key]}</b>
-                    <button
-                      type="button"
-                      aria-label={`${AREAS[area].name} ${f.label} +1`}
-                      disabled={r[f.key] >= 6}
-                      onClick={() => setReveal(area, { ...r, [f.key]: r[f.key] + 1 })}
-                    >+</button>
-                  </span>
-                </td>
-              ))}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-    </div>
-  );
 }
 
 const STEPS: Step[] = [
@@ -149,11 +91,11 @@ const STEPS: Step[] = [
           and replace them with the figures they show</strong> (rulebook p14), and enter those
           figures here:
         </p>
-        <GarrisonEntry {...ctx} />
+        <GarrisonEntry areas={SETTLEMENTS} reveals={ctx.reveals} setReveal={ctx.setReveal} renderArea={(id) => <AreaChips ids={[id]} />} />
         <p className="hint">
-          Bashar counts generic leaders. A settlement left at 0 keeps 2 facedown tokens in the app
-          (combat power 2 each) — you can flip them later from its area sheet → Reveal tokens. The
-          rest of the Harkonnen units wait in the reserve for the AI's Deployment action.
+          Bashar counts generic leaders. The rest of the Harkonnen units wait in the reserve for the
+          AI's Deployment action. Required before round 1: anything you skip here is asked again in
+          the Game setup sheet.
         </p>
       </>
     ),
@@ -194,8 +136,8 @@ const STEPS: Step[] = [
         </p>
         <ObjectiveInputs value={ctx.objective} onChange={ctx.setObjective} />
         <p className="hint">
-          The app uses these to announce your victory. You can change them later in the Atreides
-          sheet (the "goal" boxes).
+          Required before round 1 — the app uses these to announce your victory. You can change
+          them later in the Atreides sheet (the "goal" boxes).
         </p>
       </>
     ),

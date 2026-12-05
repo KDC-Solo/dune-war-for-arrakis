@@ -14,39 +14,6 @@ import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 import { AreaRef, AreaRefs, AzRef } from './refs';
 import { areaLabel } from '../engine/describeArea';
-import { ObjectiveInputs, completeObjective, useObjectiveDraft } from './ObjectiveInputs';
-
-/** Round-1 start: ask for the Secret Objective's 3 target scores before play begins. */
-export function ObjectivePanel({ game }: { game: Game }) {
-  const { s } = game;
-  const [draft, setDraft] = useObjectiveDraft(s.atreidesObjective);
-  const done = completeObjective(draft);
-  return (
-    <div className="pp" data-testid="objective-panel">
-      <div className="pp-row">
-        <Icon name="prescience" size={16} />
-        <span>
-          <b>Your Secret Objective:</b> draw 1 of the 6 Secret Objective cards (keep it hidden) and
-          enter its 3 target scores — you win at the end of a round when every marker has reached
-          its target.
-        </span>
-        <RuleInfo id="victory" />
-      </div>
-      <ObjectiveInputs value={draft} onChange={setDraft} />
-      <button
-        type="button"
-        className="g-primary"
-        disabled={!done}
-        onClick={() =>
-          done &&
-          game.commit({ ...s, atreidesObjective: done }, { headline: 'Secret Objective', text: done.join(' / ') })
-        }
-      >
-        Save objective
-      </button>
-    </div>
-  );
-}
 
 export function VehiclesPanel({ game }: { game: Game }) {
   const { s } = game;

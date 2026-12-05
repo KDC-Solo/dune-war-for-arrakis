@@ -1029,3 +1029,11 @@ html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
 .leader-special .ls-printed { margin: 0; font-size: 0.95rem; line-height: 1.35; }
 .leader-special .ls-regular { align-self: flex-start; font-size: 0.85rem; }
 .dc-note { margin: 0.1rem 0 0; font-size: 0.85rem; }
+
+/* --- round-1 game setup sheet ---------------------------------------------- */
+.game-setup h2 { display: flex; align-items: center; gap: 0.45rem; }
+.gs-section { display: flex; flex-direction: column; gap: 0.45rem; margin: 0.9rem 0; padding-top: 0.7rem; border-top: 1px solid var(--line); }
+.gs-section h3 { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-family: var(--font-display); font-size: 1.05rem; }
+.gs-section .sheet-hint { margin: 0; }
+.game-setup .dc-actions { align-items: center; }
+.gs-missing { flex: 1; }
