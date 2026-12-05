@@ -3,6 +3,47 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.11.0] — 2026-12-05
+
+### Added
+- **The bot now uses its named leaders' special actions** (solo p39: "always activate a Named
+  Leader's Special Action instead of the regular ones, if possible"). When you tap a die face
+  whose leader card is ready, the directive is that leader's special instead of the regular
+  action:
+  - **Leadership:** Feyd-Rautha moves and attacks, or Beast Rabban moves twice.
+  - **Mentat:** Thufir Hawat or Gaius Helen Mohiam draws 3 cards and plays them.
+  - **House:** Baron Harkonnen upgrades 3 Regulars to Elites.
+  - **Deployment:** Captain Aramsham drops 2 Regulars, 1 Sardaukar and a leader.
+  - **Strategy:** Emperor Shaddam IV upgrades 3 Elites to Sardaukar.
+
+  The leader card is then spent until the next round. A leader in the Regeneration Tank, a
+  spent card, or a special that would do nothing falls back to the regular action, and the
+  directive says why. The Harkonnen sheet shows each leader's die face and whether their card is
+  spent. New ⓘ "Harkonnen leader special actions" (p18–19, p39, p42).
+- **"Then, play 1 Planning card" is now a real follow-up.** Beloved Feyd-Rautha, the three Rage
+  Overcame Shaddam IV cards and Breeding Program open one more card pick, from the other deck
+  (p40). This works inside Mentat, Thufir and Gaius draws and in the Harkonnen sheet.
+
+### Changed
+- **Moves on cards and leader specials apply automatically**, like the regular Move directive:
+  Explosive Artillery, Baron's Personal Guard, Arsunt Legion, Troop Carriers, Shigawire, Sardaukar
+  Pogrom, Sardaukar Disguised, Full Control of the Air, Seek Out the 'Mahdi', and the Sardaukar
+  and Surprise-attack cards. Multi-legion moves are planned one after another on the updated
+  board. Attacks still go through the battle screen.
+- **Surprise attacks are always taken by the bot.** Cards that allow one now say "Make it a
+  Surprise Attack" instead of "you may".
+- **Placements on more cards now apply automatically:**
+  - Rage Overcame Shaddam IV, when the Emperor is already in play and waiting in the pool.
+  - Mudir-Nahya, once Rabban is out of the game (1 Leader and 2 Elites).
+
+### Fixed
+- **Breeding Program followed the 2-player rule.** In solo the Harkonnen take an Action die
+  from The Spice Must Flow board instead of a Bene Gesserit token, or advance Supremacy if no die
+  is set aside (p42). It now applies this automatically.
+- **A Bene Gesserit die now counts.** The die taken from The Spice Must Flow board is added to
+  this round's Harkonnen dice (the guide counter and Desert Power both see it). "Gain a Bene
+  Gesserit token" in the Harkonnen sheet reads the board itself instead of asking.
+
 ## [1.10.1] — 2026-12-04
 
 ### Changed
