@@ -21,7 +21,7 @@ export default defineConfig({
       // The /v2/ preview is its own app (own SW, scoped there) — the root SW must not serve
       // the v1 shell for its navigations.
       workbox: { navigateFallbackDenylist: [/^\/v2\//] },
-      includeAssets: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png'],
+      includeAssets: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon.ico', 'favicon-32.png'],
       manifest: {
         name: 'Dune: War for Arrakis — Solo Companion',
         short_name: 'DWFA Solo',
