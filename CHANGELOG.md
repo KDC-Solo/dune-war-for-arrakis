@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.15.1] — 2026-12-05
+
+### Fixed
+- **Worms, harvesters and other pieces stay inside their areas on the map.** Pieces used to sit
+  at fixed offsets from each area's centre, so in narrow areas (passes, mountain strips, thin
+  desert wedges) a worm or harvester landed on or past the border and looked like it belonged
+  to the next area. Each piece now starts at its usual spot and, if that would cross the
+  outline, overlap the area's name or another piece, moves to the nearest spot that fits.
+  Only the pieces an area actually holds take up room.
+
 ## [1.15.0] — 2026-12-05
 
 ### Added

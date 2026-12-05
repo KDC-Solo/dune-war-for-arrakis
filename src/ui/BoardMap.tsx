@@ -13,6 +13,7 @@ import { AREA_POSITIONS } from '../engine/boardPositions';
 import { AREA_SHAPES, AIR_ZONE_DOTS } from '../engine/boardShapes';
 import { areaLabel, airZoneLabel } from '../engine/describeArea';
 import { terrainTextures, TEX_SIZE, type TexKey } from './mapTextures';
+import { pieceSlots, type Slot } from './pieceLayout';
 import type { GameState } from '../engine/state';
 
 const W = 1000;
@@ -385,6 +386,21 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
   // Piece/label scale: larger than board units at the overview, growing more slowly than the
   // map as you zoom in (so pieces stay legible without swallowing their areas).
   const ps = 1.45 / Math.sqrt(view.k);
+  // Where each piece sits in its area: preferred offsets, nudged inside narrow outlines
+  // (pieceLayout.ts). Only the slots an area actually uses take up room.
+  const slotsOf = (id: string): Record<Slot, [number, number]> => {
+    const used = new Set<Slot>();
+    if (sietchByArea.has(id) || settlementByArea.has(id) || stationAreas.includes(id) || id === target) used.add('top');
+    if (legionByArea.has(id)) used.add('legion');
+    if (wormAreas.has(id)) used.add('worm');
+    if (harvesterByArea.has(id)) used.add('harvester');
+    return pieceSlots(id, used, W, H);
+  };
+  const at = (id: string, slot: Slot): [number, number] => {
+    const [cx, cy] = xy(id);
+    const [dx, dy] = slotsOf(id)[slot];
+    return [cx + dx * ps, cy + dy * ps];
+  };
   // Area to name in the maximized header (no separate detail card is visible there).
   const active = hover ?? highlight ?? emphasis;
 
@@ -595,9 +611,9 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
 
           {/* Target sietch halo (around its sietch marker) */}
           {target && AREA_POSITIONS[target] && (() => {
-            const [cx, cy] = xy(target);
+            const [cx, cy] = at(target, 'top');
             return (
-              <circle cx={cx} cy={cy - 12 * ps} r={11 * ps} fill="none" stroke="#d4a017" strokeWidth={2.4} vectorEffect="non-scaling-stroke" strokeDasharray="4 3" pointerEvents="none" />
+              <circle cx={cx} cy={cy} r={11 * ps} fill="none" stroke="#d4a017" strokeWidth={2.4} vectorEffect="non-scaling-stroke" strokeDasharray="4 3" pointerEvents="none" />
             );
           })()}
 
@@ -637,9 +653,9 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
               printed symbol. Taken stations leave the board (rulebook p31), so only the ones
               still standing are drawn; without a game state, every station spot shows. */}
           {stationAreas.map((id) => {
-            const [cx, cy] = xy(id);
+            const [cx, cy] = at(id, 'top');
             return (
-              <g key={`ts-${id}`} className="map-station" data-station={id} transform={`translate(${cx} ${cy - 12 * ps}) scale(${ps})`} pointerEvents="none">
+              <g key={`ts-${id}`} className="map-station" data-station={id} transform={`translate(${cx} ${cy}) scale(${ps})`} pointerEvents="none">
                 <title>Ecological testing station</title>
                 <path d="M0,-7.2 L6.2,-3.6 V3.6 L0,7.2 L-6.2,3.6 V-3.6 Z" fill="#e9eef0" stroke="#2c4a57" strokeWidth={1.1} strokeLinejoin="round" />
                 <g fill="none" stroke="#2c4a57" strokeWidth={0.75}>
@@ -654,21 +670,21 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
 
           {/* Sietch (rock arch) & settlement (crenellated keep) — own-drawn silhouettes. */}
           {ids.map((id) => {
-            const [cx, cy] = xy(id);
             const si = sietchByArea.get(id);
             const st = settlementByArea.get(id);
             if (!si && !st) return null;
+            const [cx, cy] = at(id, 'top');
             return (
               <g key={`m-${id}`} pointerEvents="none">
                 {si && (
-                  <g transform={`translate(${cx} ${cy - 12 * ps}) scale(${ps})`} opacity={si.destroyed ? 0.4 : 1}>
+                  <g transform={`translate(${cx} ${cy}) scale(${ps})`} opacity={si.destroyed ? 0.4 : 1}>
                     <path d="M-7,4 V0 Q-7,-5.5 0,-6.5 Q7,-5.5 7,0 V4 Z" fill={si.destroyed ? '#888' : '#2f5d50'} stroke="#1a2e29" strokeWidth={0.8} />
                     <path d="M-1.8,4 v-2.6 a1.8,2 0 0 1 3.6,0 V4 Z" fill="#12211d" />
                     {si.destroyed && <line x1={-8} y1={-6} x2={8} y2={4} stroke="#7a1d12" strokeWidth={1.8} />}
                   </g>
                 )}
                 {st && (
-                  <g transform={`translate(${cx} ${cy - 12 * ps}) scale(${ps})`} opacity={st.destroyed ? 0.4 : 1}>
+                  <g transform={`translate(${cx} ${cy}) scale(${ps})`} opacity={st.destroyed ? 0.4 : 1}>
                     <path d="M-6,5 V-3 h2.2 v-2 h2.2 v2 h3.2 v-2 h2.2 v2 h2.2 V5 Z" fill={st.destroyed ? '#888' : '#8b1f30'} stroke="#3a120c" strokeWidth={0.8} />
                     <text x={0} y={3.6} fontSize={7} fill="#fff" textAnchor="middle" fontWeight={700}>{st.rank}</text>
                     {st.destroyed && <line x1={-7} y1={-5} x2={7} y2={5} stroke="#2b2117" strokeWidth={1.8} />}
@@ -681,9 +697,9 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
           {/* Legions — own-drawn trooper silhouettes (maroon = Harkonnen, green = Atreides),
               with the stack's figure count beside the helmet. */}
           {[...legionByArea.entries()].map(([id, e]) => {
-            const [cx, cy] = xy(id);
+            const [cx, cy] = at(id, 'legion');
             const trooper = (dx: number, fill: string, n: number, key: string) => (
-              <g key={key} transform={`translate(${cx + dx * ps} ${cy + 13 * ps}) scale(${ps})`}>
+              <g key={key} transform={`translate(${cx + dx * ps} ${cy}) scale(${ps})`}>
                 <circle cy={-4.4} r={2.3} fill={fill} stroke="#fff" strokeWidth={1} />
                 <path d="M-3.4,4.6 V0.8 Q-3.4,-1.8 -1.4,-2.4 h2.8 Q3.4,-1.8 3.4,0.8 V4.6 Z" fill={fill} stroke="#fff" strokeWidth={1} />
                 {n > 1 && (
@@ -701,9 +717,9 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
 
           {/* Harvesters — own-drawn tracked-crawler silhouette with its spice chute. */}
           {[...harvesterByArea.entries()].map(([id, n]) => {
-            const [cx, cy] = xy(id);
+            const [cx, cy] = at(id, 'harvester');
             return (
-              <g key={`hv-${id}`} transform={`translate(${cx - 19 * ps} ${cy + 12 * ps}) scale(${ps})`} pointerEvents="none">
+              <g key={`hv-${id}`} transform={`translate(${cx} ${cy}) scale(${ps})`} pointerEvents="none">
                 <rect x={-5} y={-3.4} width={10} height={5} rx={1} fill="#a67c2e" stroke="#5c4415" strokeWidth={0.9} />
                 <path d="M5,-2.2 l3.2,-1.8 v3 L5,0 Z" fill="#5c4415" />
                 <line x1={-5} y1={2.6} x2={5} y2={2.6} stroke="#3c2c0e" strokeWidth={2.2} strokeLinecap="round" />
@@ -716,17 +732,17 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
 
           {/* Wormsigns (sand ripple) & sandworms (open-maw coil) — own-drawn. */}
           {[...wormAreas].map((id) => {
-            const [cx, cy] = xy(id);
+            const [cx, cy] = at(id, 'worm');
             if (sandwormAreas.has(id)) {
               return (
-                <g key={`w-${id}`} transform={`translate(${cx + 19 * ps} ${cy + 12 * ps}) scale(${ps})`} pointerEvents="none">
+                <g key={`w-${id}`} transform={`translate(${cx} ${cy}) scale(${ps})`} pointerEvents="none">
                   <path d="M4.5,-2.6 A5,5 0 1 0 4.5,2.6 L0.8,0 Z" fill="#6b4a23" stroke="#3c2a12" strokeWidth={1} strokeLinejoin="round" />
                   <circle cx={-1.4} cy={-1.8} r={0.8} fill="#f4e3c2" />
                 </g>
               );
             }
             return (
-              <g key={`w-${id}`} transform={`translate(${cx + 19 * ps} ${cy + 12 * ps}) scale(${ps})`} pointerEvents="none">
+              <g key={`w-${id}`} transform={`translate(${cx} ${cy}) scale(${ps})`} pointerEvents="none">
                 <path d="M-4.5,1.6 Q-2.2,-2.6 0,0 T4.5,-1.6" fill="none" stroke="#6b4a23" strokeWidth={2} strokeLinecap="round" />
               </g>
             );
