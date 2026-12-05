@@ -3,6 +3,33 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.15.0] — 2026-12-05
+
+### Added
+- **"Your action": Atreides turns are now tap-first.** During the action phase the guide has a
+  **Your action** button (with your dice left). Pick what your die does and the board glows only
+  the legal taps. The die is counted automatically when you record something: Cancel before
+  then and nothing is spent.
+  - **Move** (Strategy, 2 different legions) and **Move with leaders** (Leadership): tap a
+    glowing legion, then its destination. The second move can't reuse the first legion.
+  - **Attack** / **Surprise attack** (Leadership): tap your legion, then the glowing target.
+    The battle screen opens, with Surprise already ticked for a surprise attack.
+  - **Deploy**: pick Naib or a named leader, then tap a glowing sietch. 1 Deployment token and
+    the leader are placed.
+  - **Draw 2 cards** (Mentat) and **Other — just spend a die**, for anything you resolve by hand.
+  - **Desert Power** (no die, offered when you have fewer unused dice): place 2 wormsigns on
+    glowing desert areas, move 2 sandworms (up to 2 desert areas into an empty one, p31), or
+    tap a sandworm to attack.
+  - **Play a card**: pick the card and play it (1 die), and its shortcuts appear. For example
+    War Plan offers Move a legion / Attack, Battle Language offers Move a legion with a Leader /
+    Surprise attack, Usul offers Desert Power / Then play 1 Planning card (free, no die), Hieregs
+    and Smugglers offer Place pieces (tap a glowing empty desert area and its Atreides editor
+    opens), and Cielago's Piping Message places a Deployment token on a tapped sietch. Used
+    shortcuts tick off. Cards with nothing to tap say so.
+- **Move part of a legion.** While choosing a destination, steppers set how many Regulars,
+  Elites, Fedaykin/Sardaukar, tokens and leaders go. The rest stay behind. Leaders can't go
+  alone. This works for Harkonnen moves you make by hand too.
+
 ## [1.14.0] — 2026-12-05
 
 ### Changed
