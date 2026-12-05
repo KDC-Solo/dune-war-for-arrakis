@@ -32,6 +32,7 @@ import { BoardMap } from '../ui/BoardMap';
 import { Icon, type IconName } from './icons';
 import { guideFor } from './flow';
 import { useGame } from './useGame';
+import { useFullscreen, toggleFullscreen } from './fullscreen';
 import { Sheet } from './Sheet';
 import { useConfirm } from './Confirm';
 import { MentatPlay } from './MentatPlay';
@@ -106,6 +107,10 @@ export function App2() {
     }
   });
   const [sound, setSound] = useState(soundEnabled());
+  const fullscreen = useFullscreen();
+  const flipFullscreen = async () => {
+    if (!(await toggleFullscreen())) setToast('Full screen is not available here');
+  };
   // Which Harkonnen brain resolves the dice — Mahdi (official bot) or a human-like difficulty.
   const [brain, setBrain] = useState<BrainId>(() => {
     try {
@@ -426,6 +431,18 @@ export function App2() {
             <Icon name="prescience" size={15} /> <span className="rb-lbl">Prescience</span> {s.tracks.prescience.join('·')}
           </span>
         </span>
+        {fullscreen.available && (
+          <button
+            type="button"
+            className="rb-fs"
+            data-testid="fullscreen-toggle"
+            onClick={(e) => { e.stopPropagation(); void flipFullscreen(); }}
+            aria-label={fullscreen.on ? 'Exit full screen' : 'Full screen'}
+            title={fullscreen.on ? 'Exit full screen' : 'Full screen (hides the status bar)'}
+          >
+            <Icon name={fullscreen.on ? 'fullscreenExit' : 'fullscreen'} size={16} />
+          </button>
+        )}
       </header>
 
       <main className="stage">
@@ -661,6 +678,11 @@ export function App2() {
                   <button onClick={() => { setSoundEnabled(!sound); setSound(!sound); }}>
                     <Icon name="sound" size={16} /> Sound {sound ? 'on' : 'off'}
                   </button>
+                  {fullscreen.available && (
+                    <button onClick={() => void flipFullscreen()}>
+                      <Icon name={fullscreen.on ? 'fullscreenExit' : 'fullscreen'} size={16} /> Full screen {fullscreen.on ? 'on' : 'off'}
+                    </button>
+                  )}
                   <button onClick={() => setAtmosphere(!atmosphere)}>
                     <Icon name="wormsign" size={16} /> Atmosphere {atmosphere ? 'on' : 'off'}
                   </button>

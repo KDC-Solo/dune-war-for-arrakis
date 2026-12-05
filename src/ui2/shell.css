@@ -89,6 +89,20 @@ html[data-ui='v2'] body {
   white-space: nowrap;
 }
 .rb-tracks > span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.rb-fs {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  margin: -0.35rem -0.3rem -0.35rem 0;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.rb-fs:hover { background: color-mix(in srgb, var(--sand-1) 70%, transparent); }
 .rb-lbl { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
 @media (max-width: 760px) { .rb-lbl { display: none; } }
 
