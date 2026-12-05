@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.13.0] — 2026-12-05
+
+### Changed
+- **New app icon and favicon.** A sandworm rises against the sun at dusk over the dunes, in
+  the app's crimson, spice and sand colours. The home-screen icon is full bleed, the Android
+  maskable icon keeps the worm inside the safe zone, and the favicon is a simplified close-up
+  (including an SVG favicon) that stays readable at 16px. An opaque 180px
+  `apple-touch-icon.png` is new; iOS used to scale the 192px icon. The artwork's source is
+  `assets/icon/generate.py`.
+
 ## [1.12.0] — 2026-12-05
 
 ### Added
