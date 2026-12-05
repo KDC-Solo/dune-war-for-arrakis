@@ -67,6 +67,7 @@ export function BattleScreen({
   attackerArea,
   area,
   attackerFaction = 'harkonnen',
+  initialSurprise = false,
   onClose,
 }: {
   game: Game;
@@ -76,6 +77,8 @@ export function BattleScreen({
   area: string;
   /** Which side is attacking — the Harkonnen AI or the Atreides player. */
   attackerFaction?: Legion['faction'];
+  /** Pre-tick Surprise (a Leadership surprise attack or a card that grants one). */
+  initialSurprise?: boolean;
   onClose: () => void;
 }) {
   const { s, commit } = game;
@@ -104,7 +107,7 @@ export function BattleScreen({
       : null,
   );
   const [session, setSession] = useState<BattleSession | null>(null);
-  const [surprise, setSurprise] = useState(false);
+  const [surprise, setSurprise] = useState(initialSurprise);
   const [att, setAtt] = useState<RawRoll>(emptyRaw);
   const [def, setDef] = useState<RawRoll>(emptyRaw);
   // Planning cards the Atreides player discards from hand this round (+1 die each, rulebook

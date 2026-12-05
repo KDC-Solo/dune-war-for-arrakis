@@ -1,0 +1,471 @@
+// "Your action" — the Atreides turn made tap-first (rulebook p17–19). Pick what you're doing
+// with the die you spend; the board then glows only the legal taps (your legions that can move or
+// attack, sietches for a Deployment token, wormsign spots, sandworm moves), and the app spends
+// the die on the first thing you record. Planning cards get one-tap shortcuts into the same modes.
+// The guide panel content and the map wiring (glow / selectable / tap) come from one hook so
+// App2 only routes taps here first.
+
+import { useMemo, useState } from 'react';
+import type { GameState } from '../engine/state';
+import { ATREIDES_ACTION_DICE } from '../engine/state';
+import {
+  ATREIDES_CARD_TOOLS,
+  atreidesAttackers,
+  atreidesDeploySietches,
+  atreidesDiceLeft,
+  atreidesMovers,
+  deployAtreides,
+  desertPowerWormsignAreas,
+  moveSandworm,
+  placeAreas,
+  sandwormDestinations,
+  spendAtreidesDie,
+  toolLabel,
+  type CardTool,
+  type LegionFilter,
+  type PlaceWhere,
+} from '../engine/atreidesTurn';
+import { desertPowerStatus } from '../engine/round';
+import { ATREIDES_LEADER_NAMES } from '../engine/atreidesLeaders';
+import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../engine/atreidesCards';
+import { areaLabel } from '../ui/describeAction';
+import { RuleInfo } from './RuleInfo';
+import type { MovePick } from './AreaSheet';
+import type { Game } from './useGame';
+
+type Mode =
+  | { kind: 'menu' }
+  | { kind: 'move'; n: number; done: string[]; filter: LegionFilter; label: string }
+  | { kind: 'attack'; surprise: boolean; filter: LegionFilter; from: string | null }
+  | { kind: 'deploy'; leader: string; tokenOnly?: boolean }
+  | { kind: 'dp' }
+  | { kind: 'wormsigns'; left: number }
+  | { kind: 'worm-move'; left: number; from: string | null; moved: string[] }
+  | { kind: 'worm-attack' }
+  | { kind: 'place'; where: PlaceWhere; what: string }
+  | { kind: 'card' };
+
+interface CardState {
+  id: string;
+  played: boolean;
+  /** Played through "Then, play 1 Planning card" — no die. */
+  free: boolean;
+  used: number[];
+}
+
+interface Turn {
+  mode: Mode;
+  /** The die for this action is spent with the first thing recorded. */
+  dieOwed: boolean;
+  card: CardState | null;
+}
+
+const ALL_CARDS = [...HOUSE_ATREIDES_CARDS, ...FREMEN_ALLY_CARDS];
+const cardName = (id: string) => ALL_CARDS.find((c) => c.id === id)?.name ?? id;
+const VARIANT: Record<string, string> = { _a: ' (A)', _b: ' (B)', _c: ' (C)' };
+const optionLabel = (c: (typeof ALL_CARDS)[number]) => `${c.name}${VARIANT[c.id.slice(-2)] ?? ''}`;
+
+export interface AtreidesTurnHost {
+  startMove: (pick: MovePick) => void;
+  startBattle: (attacker: string, defender: string, surprise: boolean) => void;
+  openArea: (area: string, edit?: 'atreides') => void;
+  openPrescience: () => void;
+  toast: (msg: string) => void;
+}
+
+export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
+  const { s, commit } = game;
+  const [turn, setTurn] = useState<Turn | null>(null);
+  const mode = turn?.mode ?? null;
+
+  const charge = (next: GameState): GameState => {
+    if (!turn?.dieOwed) return next;
+    setTurn((t) => (t ? { ...t, dieOwed: false } : t));
+    return spendAtreidesDie(next);
+  };
+  const setMode = (m: Mode) => setTurn((t) => (t ? { ...t, mode: m } : t));
+  /** A step finished: back to the card's shortcuts, or the turn is over. */
+  const finish = (msg?: string) => {
+    if (msg) host.toast(msg);
+    setTurn((t) => (t && t.card ? { ...t, mode: { kind: 'card' } } : null));
+  };
+  const start = (m: Mode, dieOwed = true) => setTurn({ mode: m, dieOwed, card: null });
+
+  // --- board wiring --------------------------------------------------------------------------
+  const movers = useMemo(
+    () => (mode?.kind === 'move' ? atreidesMovers(s, mode.filter, mode.done) : null),
+    [mode, s],
+  );
+  const attackers = useMemo(() => (mode?.kind === 'attack' ? atreidesAttackers(s, mode.filter) : null), [mode, s]);
+  const targets: string[] | null = useMemo(() => {
+    if (!mode) return null;
+    switch (mode.kind) {
+      case 'move':
+        return movers ? [...movers.keys()] : [];
+      case 'attack':
+        return mode.from ? attackers?.get(mode.from) ?? [] : [...(attackers?.keys() ?? [])];
+      case 'deploy':
+        return atreidesDeploySietches(s);
+      case 'wormsigns':
+        return desertPowerWormsignAreas(s);
+      case 'worm-move':
+        return mode.from
+          ? [...sandwormDestinations(s, mode.from)]
+          : s.sandworms.map((w) => w.area).filter((a) => !mode.moved.includes(a) && sandwormDestinations(s, a).size > 0);
+      case 'worm-attack':
+        return s.sandworms.map((w) => w.area);
+      case 'place':
+        return placeAreas(s, mode.where);
+      default:
+        return null;
+    }
+  }, [mode, movers, attackers, s]);
+
+  /** Route a board tap; true when the turn consumed it. */
+  const onSelect = (id: string): boolean => {
+    if (!mode || !targets) return false;
+    if (!targets.includes(id)) return true; // dimmed area: ignore while picking
+    switch (mode.kind) {
+      case 'move': {
+        const l = s.legions.find((x) => x.faction === 'atreides' && x.area === id)!;
+        host.startMove({
+          from: id,
+          faction: 'atreides',
+          move: { units: { ...l.units }, deploymentTokens: l.deploymentTokens, leaderIndices: l.leaders.map((_, i) => i) },
+        });
+        return true;
+      }
+      case 'attack': {
+        if (!mode.from) {
+          setMode({ ...mode, from: id });
+          return true;
+        }
+        commit(charge(s), { headline: mode.surprise ? 'Atreides surprise attack' : 'Atreides attack', text: `${areaLabel(mode.from)} → ${areaLabel(id)}`, quiet: true });
+        host.startBattle(mode.from, id, mode.surprise);
+        finish();
+        return true;
+      }
+      case 'deploy': {
+        const who = mode.tokenOnly ? '' : ` + ${mode.leader === 'naib' ? 'Naib' : mode.leader}`;
+        commit(charge(deployAtreides(s, id, mode.tokenOnly ? null : mode.leader)), {
+          headline: 'Atreides deployment',
+          text: `1 Deployment token${who} → ${areaLabel(id)}`,
+          note: 'Draw a random Deployment token, look at it and place it facedown there.',
+        });
+        finish();
+        return true;
+      }
+      case 'wormsigns': {
+        commit(charge({ ...s, wormsigns: [...s.wormsigns, { area: id }] }), { headline: 'Wormsign placed', text: `${areaLabel(id)} (Desert Power)` });
+        if (mode.left <= 1) finish('Desert Power: wormsigns placed');
+        else setMode({ ...mode, left: mode.left - 1 });
+        return true;
+      }
+      case 'worm-move': {
+        if (!mode.from) {
+          setMode({ ...mode, from: id });
+          return true;
+        }
+        commit(charge(moveSandworm(s, mode.from, id)), { headline: 'Sandworm moved', text: `${areaLabel(mode.from)} → ${areaLabel(id)} (Desert Power)` });
+        if (mode.left <= 1) finish('Desert Power: sandworms moved');
+        else setMode({ ...mode, left: mode.left - 1, from: null, moved: [...mode.moved, id] });
+        return true;
+      }
+      case 'worm-attack': {
+        if (turn?.dieOwed) commit(charge(s), { headline: 'Sandworm attack', text: areaLabel(id), quiet: true });
+        host.openArea(id);
+        finish();
+        return true;
+      }
+      case 'place': {
+        host.openArea(id, 'atreides');
+        finish();
+        return true;
+      }
+      default:
+        return false;
+    }
+  };
+
+  /** Folded into App2's move commit while a move step is live. */
+  const chargeMove = (next: GameState) => (mode?.kind === 'move' ? charge(next) : next);
+  const afterMove = (to: string) => {
+    if (mode?.kind !== 'move') return;
+    const done = [...mode.done, to];
+    if (done.length >= mode.n || atreidesMovers(s, mode.filter, done).size === 0) finish();
+    else setMode({ ...mode, done });
+  };
+
+  // --- tool launcher (menu + card shortcuts) -------------------------------------------------
+  const runTool = (t: CardTool, idx: number) => {
+    setTurn((cur) => (cur?.card ? { ...cur, card: { ...cur.card, used: [...cur.card.used, idx] } } : cur));
+    switch (t.kind) {
+      case 'move':
+        return setMode({ kind: 'move', n: t.n, done: [], filter: t.filter ?? {}, label: toolLabel(t) });
+      case 'attack':
+        return setMode({ kind: 'attack', surprise: !!t.surprise, filter: t.filter ?? {}, from: null });
+      case 'place':
+        return setMode({ kind: 'place', where: t.where, what: t.what });
+      case 'deploy-token':
+        return setMode({ kind: 'deploy', leader: '', tokenOnly: true });
+      case 'desert-power':
+        return setMode({ kind: 'dp' });
+      case 'wormsigns':
+        return setMode({ kind: 'wormsigns', left: t.n });
+      case 'play-card':
+        return setTurn((cur) => (cur ? { ...cur, mode: { kind: 'card' }, card: { id: '', played: false, free: true, used: [] } } : cur));
+      case 'prescience':
+        host.openPrescience();
+        return;
+    }
+  };
+
+  const diceLeft = atreidesDiceLeft(s);
+  const dp = desertPowerStatus(s);
+  const anyMovers = (f: LegionFilter) => atreidesMovers(s, f).size > 0;
+  const anyAttack = (f: LegionFilter) => atreidesAttackers(s, f).size > 0;
+
+  // --- panel ---------------------------------------------------------------------------------
+  const cancel = (
+    <button type="button" className="as-btn" onClick={() => setTurn(null)}>
+      {turn?.dieOwed === false || turn?.card?.played ? 'Done' : 'Cancel'}
+    </button>
+  );
+
+  const menuBtn = (label: string, sub: string, onClick: () => void, disabled: string | false, testid?: string) => (
+    <button type="button" className="at-opt" onClick={onClick} disabled={!!disabled} title={disabled || undefined} data-testid={testid}>
+      <b>{label}</b>
+      <span>{disabled || sub}</span>
+    </button>
+  );
+
+  let panel: React.ReactNode = null;
+  if (mode) {
+    const head = (title: string, detail?: React.ReactNode) => (
+      <div className="g-text">
+        <span className="g-now">{title}</span>
+        {detail && <span className="g-detail">{detail}</span>}
+      </div>
+    );
+    switch (mode.kind) {
+      case 'menu': {
+        const noDie = diceLeft <= 0 ? 'No action dice left' : false;
+        panel = (
+          <>
+            {head('Your action', <>Pick what your die does — {diceLeft} of {ATREIDES_ACTION_DICE} left. A House result counts as any of these.</>)}
+            <div className="at-menu" data-testid="at-menu">
+              {menuBtn('Move', 'Strategy · 2 different legions', () => start({ kind: 'move', n: 2, done: [], filter: {}, label: 'Strategy: move 2 legions' }), noDie || (!anyMovers({}) && 'No legion can move'), 'at-move')}
+              {menuBtn('Move with leaders', 'Leadership · 2 legions with a Leader', () => start({ kind: 'move', n: 2, done: [], filter: { leader: true }, label: 'Leadership: move 2 legions with a Leader' }), noDie || (!anyMovers({ leader: true }) && 'No legion with a Leader can move'))}
+              {menuBtn('Attack', 'Strategy · 1 legion', () => start({ kind: 'attack', surprise: false, filter: {}, from: null }), noDie || (!anyAttack({}) && 'Nothing in reach'), 'at-attack')}
+              {menuBtn('Surprise attack', 'Leadership · legion with a Leader', () => start({ kind: 'attack', surprise: true, filter: { leader: true }, from: null }), noDie || (!anyAttack({ leader: true }) && 'No legion with a Leader in reach'))}
+              {menuBtn('Deploy', 'Deployment · token + Naib on a sietch', () => start({ kind: 'deploy', leader: 'naib' }), noDie || (atreidesDeploySietches(s).length === 0 && 'No sietch has room'), 'at-deploy')}
+              {menuBtn('Draw 2 cards', 'Mentat', () => {
+                commit(spendAtreidesDie(s), { headline: 'Atreides: Mentat', text: 'Draw 2 Planning cards (same deck or 1 from each — choose before drawing)' });
+                setTurn(null);
+              }, noDie)}
+              {menuBtn('Play a card', 'Any die · Planning card', () => setTurn({ mode: { kind: 'card' }, dieOwed: true, card: { id: '', played: false, free: false, used: [] } }), noDie, 'at-card')}
+              {menuBtn('Desert Power', `No die · ${dp.available ? `${dp.left} available` : 'needs fewer unused dice than the Harkonnen'}`, () => start({ kind: 'dp' }, false), !dp.available && 'Not available — you need fewer unused dice than the Harkonnen', 'at-dp')}
+            </div>
+            <div className="dc-actions">
+              <button
+                type="button"
+                className="as-btn"
+                disabled={!!noDie}
+                title="Spend a die on something you resolve by hand (e.g. a leader's special action)"
+                onClick={() => {
+                  commit(spendAtreidesDie(s), { headline: 'Atreides action', text: 'Die spent (resolved by hand)' });
+                  setTurn(null);
+                }}
+              >
+                Other — just spend a die
+              </button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
+      }
+      case 'move': {
+        const n = mode.n - mode.done.length;
+        panel = (
+          <>
+            {head(mode.label, <>Tap a glowing legion, then its destination{mode.n > 1 ? ` — ${n} move${n === 1 ? '' : 's'} left` : ''}. You can move only part of it. <RuleInfo id="move-rules" /></>)}
+            <div className="dc-actions">
+              {mode.done.length > 0 && <button type="button" className="g-primary" onClick={() => finish()}>Done moving</button>}
+              {cancel}
+            </div>
+          </>
+        );
+        break;
+      }
+      case 'attack':
+        panel = (
+          <>
+            {head(
+              mode.surprise ? 'Surprise attack' : 'Attack',
+              mode.from ? <>Tap the target next to {areaLabel(mode.from)}.</> : <>Tap the attacking legion{mode.filter.leader ? ' (with a Leader)' : ''}.{mode.surprise && <> <RuleInfo id="surprise" /></>}</>,
+            )}
+            <div className="dc-actions">
+              {mode.from && <button type="button" className="as-btn" onClick={() => setMode({ ...mode, from: null })}>← Other legion</button>}
+              {cancel}
+            </div>
+          </>
+        );
+        break;
+      case 'deploy':
+        panel = (
+          <>
+            {head(mode.tokenOnly ? 'Place a Deployment token' : 'Deploy', mode.tokenOnly ? 'Draw a random Deployment token, then tap the sietch.' : 'Draw a random Deployment token and look at it. Choose the leader, then tap the sietch.')}
+            {!mode.tokenOnly && <label className="at-leader">
+              Leader
+              <select className="ts-select" value={mode.leader} onChange={(e) => setMode({ ...mode, leader: e.target.value })}>
+                <option value="naib">Naib (generic)</option>
+                {ATREIDES_LEADER_NAMES.filter((n) => !s.legions.some((l) => l.leaders.some((x) => x.name === n))).map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </label>}
+            <div className="dc-actions">{cancel}</div>
+          </>
+        );
+        break;
+      case 'dp': {
+        const worms = s.sandworms.length;
+        panel = (
+          <>
+            {head('Desert Power', <>Choose one. <RuleInfo id="desert-power" /></>)}
+            <div className="at-menu">
+              {menuBtn('Place 2 wormsigns', 'Desert areas without wormsign, sandworm or sietch', () => setMode({ kind: 'wormsigns', left: 2 }), desertPowerWormsignAreas(s).length === 0 && 'No legal area', 'at-dp-worms')}
+              {menuBtn('Move 2 sandworms', 'Up to 2 desert areas each', () => setMode({ kind: 'worm-move', left: Math.min(2, worms), from: null, moved: [] }), worms === 0 && 'No sandworm on the board')}
+              {menuBtn('Sandworm attack', 'Target up to 2 areas away', () => setMode({ kind: 'worm-attack' }), worms === 0 && 'No sandworm on the board')}
+            </div>
+            <div className="dc-actions">{cancel}</div>
+          </>
+        );
+        break;
+      }
+      case 'wormsigns':
+        panel = (
+          <>
+            {head('Place wormsigns', `Tap a glowing desert area — ${mode.left} left.`)}
+            <div className="dc-actions">
+              <button type="button" className="as-btn" onClick={() => finish()}>Done</button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
+      case 'worm-move':
+        panel = (
+          <>
+            {head('Move sandworms', mode.from ? `Tap where the sandworm in ${areaLabel(mode.from)} goes (up to 2 desert areas, empty).` : `Tap a sandworm to move — ${mode.left} left.`)}
+            <div className="dc-actions">
+              <button type="button" className="as-btn" onClick={() => finish()}>Done</button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
+      case 'worm-attack':
+        panel = (
+          <>
+            {head('Sandworm attack', 'Tap the sandworm that attacks — its area opens with the targets.')}
+            <div className="dc-actions">{cancel}</div>
+          </>
+        );
+        break;
+      case 'place':
+        panel = (
+          <>
+            {head(`Place ${mode.what}`, 'Tap a glowing area — its Atreides editor opens so you can add the pieces.')}
+            <div className="dc-actions">
+              <button type="button" className="as-btn" onClick={() => finish()}>Skip</button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
+      case 'card': {
+        const card = turn!.card!;
+        const tools = card.id ? ATREIDES_CARD_TOOLS[card.id] ?? [] : [];
+        const def = ALL_CARDS.find((c) => c.id === card.id);
+        panel = (
+          <>
+            {head(card.free ? 'Play 1 more Planning card' : 'Play a Planning card', card.free ? 'Free — no die for this one.' : 'Spends 1 die of any result.')}
+            {!card.played && (
+              <select
+                className="ts-select"
+                data-testid="at-card-pick"
+                value={card.id}
+                onChange={(e) => setTurn((t) => (t ? { ...t, card: { ...card, id: e.target.value } } : t))}
+              >
+                <option value="">— which card? —</option>
+                <optgroup label="House Atreides">
+                  {HOUSE_ATREIDES_CARDS.slice().sort((a, b) => optionLabel(a).localeCompare(optionLabel(b))).map((c) => (
+                    <option key={c.id} value={c.id}>{optionLabel(c)}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="Fremen Ally">
+                  {FREMEN_ALLY_CARDS.slice().sort((a, b) => a.name.localeCompare(b.name)).map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </optgroup>
+              </select>
+            )}
+            {def && <p className="ys-cardtext">{card.played && <b>{def.name}: </b>}{def.text}</p>}
+            {def && !card.played && (
+              <div className="dc-actions">
+                <button
+                  type="button"
+                  className="g-primary"
+                  data-testid="at-card-play"
+                  onClick={() => {
+                    commit(card.free ? s : charge(s), { headline: 'Atreides card', text: def.name, quiet: card.free });
+                    setTurn((t) => (t ? { ...t, dieOwed: false, card: { ...card, played: true } } : t));
+                  }}
+                >
+                  Play {def.name}
+                </button>
+                {cancel}
+              </div>
+            )}
+            {card.played && (
+              <>
+                {tools.length > 0 ? (
+                  <div className="at-tools" data-testid="at-card-tools">
+                    {tools.map((t, i) => (
+                      <button key={i} type="button" className={`as-btn${card.used.includes(i) ? ' used' : ''}`} onClick={() => runTool(t, i)}>
+                        {card.used.includes(i) ? '✓ ' : ''}{toolLabel(t)}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="sheet-hint">Resolve this one on the table — nothing to tap on the board.</p>
+                )}
+                <div className="dc-actions">
+                  <button type="button" className="g-primary" onClick={() => setTurn(null)}>Card resolved</button>
+                </div>
+              </>
+            )}
+          </>
+        );
+        break;
+      }
+    }
+  }
+
+  const pill = !mode ? null : mode.kind === 'card' && turn?.card?.id ? cardName(turn.card.id) : 'Your action';
+  return {
+    active: !!turn,
+    open: () => setTurn({ mode: { kind: 'menu' }, dieOwed: true, card: null }),
+    close: () => setTurn(null),
+    panel,
+    pill,
+    glow: targets,
+    picking: !!targets,
+    onSelect,
+    chargeMove,
+    afterMove,
+    diceLeft,
+  };
+}

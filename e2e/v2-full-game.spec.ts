@@ -561,3 +561,111 @@ test('v2: the battle shows the reinforcements deck and hand-card discards raise 
   await bs.getByRole('button', { name: 'Discards +1' }).click();
   await expect(bs).toContainText(/Roll 5 Atreides and 4 Harkonnen dice/);
 });
+
+// --- Atreides "Your action" turn ---------------------------------------------------------------
+
+const readState = async (page: Page): Promise<GameState> =>
+  JSON.parse((await page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY))!) as GameState;
+
+function atreidesTurnState(): GameState {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.atreidesObjective = [9, 9, 9];
+  // One Atreides legion in the open desert (2 Regulars + 1 Elite + a Naib), a Harkonnen legion next door.
+  s.legions = [
+    ...s.legions.filter((l) => l.area !== 's1_11' && l.area !== 's1_12'),
+    { faction: 'atreides', area: 's1_11', units: { regular: 2, elite: 1, special_elite: 0 }, deploymentTokens: 0, leaders: [{ kind: 'generic', faction: 'atreides' }] },
+    { faction: 'harkonnen', area: 's1_12', units: { regular: 1, elite: 0, special_elite: 0 }, deploymentTokens: 0, leaders: [] },
+  ];
+  return s;
+}
+
+test('v2: Your action → Move glows my legions, moves part of one and spends the die', async ({ page }) => {
+  await seed(page, atreidesTurnState());
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-move').click();
+  await expect(page.getByTestId('at-turn')).toContainText('Strategy: move 2 legions');
+  await page.locator('path[data-area="s1_11"]').dispatchEvent('click');
+  await expect(page.locator('.guide')).toContainText('Choose a destination');
+  // Leave the Elite behind.
+  await page.getByRole('button', { name: 'Move Elite −1' }).click();
+  await expect(page.getByTestId('move-split')).toContainText('Part of it');
+  await page.screenshot({ path: 'test-results/at-move-split.png' });
+  await page.locator('path[data-area="shield_wall_1"]').dispatchEvent('click');
+  const s = await readState(page);
+  const moved = s.legions.find((l) => l.faction === 'atreides' && l.area === 'shield_wall_1')!;
+  const stayed = s.legions.find((l) => l.faction === 'atreides' && l.area === 's1_11')!;
+  expect(moved.units).toEqual({ regular: 2, elite: 0, special_elite: 0 });
+  expect(stayed.units.elite).toBe(1);
+  expect(s.atreidesDiceUsed).toBe(1);
+  // Second move of the Strategy action: a different legion, no second die.
+  await expect(page.getByTestId('at-turn')).toContainText('1 move left');
+  await page.locator('path[data-area="s1_11"]').dispatchEvent('click');
+  await page.locator('path[data-area="s1_7"]').dispatchEvent('click');
+  await expect(page.getByTestId('at-turn')).toBeHidden();
+  expect((await readState(page)).atreidesDiceUsed).toBe(1);
+});
+
+test('v2: Your action → Surprise attack opens the battle with Surprise ticked', async ({ page }) => {
+  await seed(page, atreidesTurnState());
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await page.getByRole('button', { name: /Surprise attack/ }).click();
+  await page.locator('path[data-area="s1_11"]').dispatchEvent('click');
+  await page.locator('path[data-area="s1_12"]').dispatchEvent('click');
+  const bs = page.locator('.battle-screen');
+  await expect(bs).toBeVisible();
+  await expect(bs.locator('.bs-surprise input')).toBeChecked();
+  expect((await readState(page)).atreidesDiceUsed).toBe(1);
+});
+
+test('v2: Your action → Deploy puts a token + Naib on a tapped sietch', async ({ page }) => {
+  await seed(page, atreidesTurnState());
+  await page.goto('/');
+  const before = (await readState(page)).legions.find((l) => l.faction === 'atreides' && l.area === 'habbanya_ridge');
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-deploy').click();
+  await page.locator('path[data-area="habbanya_ridge"]').dispatchEvent('click');
+  const after = (await readState(page)).legions.find((l) => l.faction === 'atreides' && l.area === 'habbanya_ridge')!;
+  expect(after.deploymentTokens).toBe((before?.deploymentTokens ?? 0) + 1);
+  expect(after.leaders.length).toBe((before?.leaders.length ?? 0) + 1);
+  expect((await readState(page)).atreidesDiceUsed).toBe(1);
+});
+
+test('v2: Your action → Play a card offers its board shortcuts (Battle Language)', async ({ page }) => {
+  await seed(page, atreidesTurnState());
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-card').click();
+  await page.getByTestId('at-card-pick').selectOption('battle_language');
+  await page.getByTestId('at-card-play').click();
+  expect((await readState(page)).atreidesDiceUsed).toBe(1);
+  const tools = page.getByTestId('at-card-tools');
+  await expect(tools).toContainText('Move a legion with a Leader');
+  await expect(tools).toContainText('Surprise attack (legion with a Leader)');
+  await page.screenshot({ path: 'test-results/at-card.png' });
+  await tools.getByRole('button', { name: /Move a legion with a Leader/ }).click();
+  await page.locator('path[data-area="s1_11"]').dispatchEvent('click');
+  await page.locator('path[data-area="shield_wall_1"]').dispatchEvent('click');
+  // Back on the card, the move ticked off; the card's die was the only one spent.
+  await expect(page.getByTestId('at-card-tools')).toContainText('✓ Move a legion with a Leader');
+  expect((await readState(page)).atreidesDiceUsed).toBe(1);
+  await page.getByRole('button', { name: 'Card resolved' }).click();
+  await expect(page.getByTestId('at-turn')).toBeHidden();
+});
+
+test('v2: Desert Power from Your action places 2 wormsigns without spending a die', async ({ page }) => {
+  const s = atreidesTurnState();
+  s.atreidesDiceUsed = 4; // 0 unused vs the Harkonnen's dice → Desert Power available
+  await seed(page, s);
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-dp').click();
+  await page.getByTestId('at-dp-worms').click();
+  await page.locator('path[data-area="s1_14"]').dispatchEvent('click');
+  await page.locator('path[data-area="s1_13"]').dispatchEvent('click');
+  const after = await readState(page);
+  expect(after.wormsigns.map((w) => w.area).sort()).toEqual(['s1_13', 's1_14']);
+  expect(after.atreidesDiceUsed).toBe(4);
+});

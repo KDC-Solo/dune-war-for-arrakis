@@ -48,6 +48,8 @@ import { SetupWizard } from '../ui/SetupWizard';
 import { play } from '../ui/sound';
 import { VehiclesPanel, HazardsPanel, SpicePanel } from './PhasePanels';
 import { GameSetup } from './GameSetup';
+import { useAtreidesTurn } from './AtreidesTurn';
+import { MoveSplit } from './MoveSplit';
 import { exportState, importState, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
 import { setSoundEnabled, soundEnabled } from '../ui/sound';
 
@@ -279,7 +281,19 @@ export function App2() {
     setBattlePair({ atk: directive.attacker, def: defArea, faction: 'harkonnen' });
     setDirective(null);
   };
-  const [battlePair, setBattlePair] = useState<{ atk: string; def: string; faction: 'harkonnen' | 'atreides' } | null>(null);
+  const [battlePair, setBattlePair] = useState<{ atk: string; def: string; faction: 'harkonnen' | 'atreides'; surprise?: boolean } | null>(null);
+  // An area sheet opened by a card's "place" shortcut starts with the Atreides editor open.
+  const [areaEdit, setAreaEdit] = useState<'atreides' | null>(null);
+  const atTurn = useAtreidesTurn(game, {
+    startMove: (pick) => setMovePick(pick),
+    startBattle: (atk, def, surprise) => setBattlePair({ atk, def, faction: 'atreides', surprise }),
+    openArea: (id, edit) => {
+      setAreaEdit(edit ?? null);
+      setAreaOpen(id);
+    },
+    openPrescience: () => setSheet('you'),
+    toast: (msg) => setToast(msg),
+  });
   const [sceneDismissed, setSceneDismissed] = useState(false);
   // One-shot stage focus (pan + pulse) driven by location chips anywhere in the UI.
   const [stageFocus, setStageFocus] = useState<{ id: string; nonce: number } | null>(null);
@@ -299,6 +313,7 @@ export function App2() {
     setDirective(null);
     setLeaderTurn(null);
     setBattlePair(null);
+    atTurn.close();
   };
   // First visit (no saved game yet): offer the guided setup once.
   const [welcome, setWelcome] = useState(() => {
@@ -369,6 +384,7 @@ export function App2() {
         notes.push(`The harvester in ${areaLabel(id)} is destroyed — remove it from the board.`);
       // Entering a wormsign reveals it at once (p30): open the area so it can be resolved.
       const enteredWormsign = movePick.faction === 'harkonnen' && s.wormsigns.some((w) => w.area === id);
+      if (movePick.faction === 'atreides') next = atTurn.chargeMove(next);
       commit(next, {
         headline:
           movePick.faction === 'atreides' && harvesterAt(s, id)
@@ -385,8 +401,11 @@ export function App2() {
         setStationPrompt(id);
         setSheet('you');
       }
+      if (movePick.faction === 'atreides') atTurn.afterMove(id);
       return;
     }
+    if (atTurn.onSelect(id)) return;
+    setAreaEdit(null);
     setAreaOpen(id);
   };
 
@@ -454,9 +473,9 @@ export function App2() {
           center={s.targetSietchId}
           focus={stageFocus}
           highlight={areaOpen}
-          glow={deployDests ? [...deployDests] : moveDests ? [...moveDests] : directiveGlow ?? undefined}
-          picking={!!movePick || !!deployPick}
-          selectable={deployDests ? (id) => deployDests.has(id) : moveDests ? (id) => moveDests.has(id) : undefined}
+          glow={deployDests ? [...deployDests] : moveDests ? [...moveDests] : atTurn.glow ?? directiveGlow ?? undefined}
+          picking={!!movePick || !!deployPick || atTurn.picking}
+          selectable={deployDests ? (id) => deployDests.has(id) : moveDests ? (id) => moveDests.has(id) : atTurn.glow ? (id) => atTurn.glow!.includes(id) : undefined}
           onSelect={onStageSelect}
         />
 
@@ -467,8 +486,8 @@ export function App2() {
             its grip, collapsible to a pill. Narrates a pick when one is live, else the step. */}
         <GuideFloat
           won={!!outcome.winner}
-          pill={directive || leaderTurn ? 'Directive' : deployPick ? 'Deploying' : movePick ? 'Moving' : guide.now}
-          wakeKey={directive ? 'directive' : leaderTurn ? 'leader' : deployPick ? 'deploy' : movePick ? 'move' : s.phase}
+          pill={directive || leaderTurn ? 'Directive' : deployPick ? 'Deploying' : movePick ? 'Moving' : atTurn.pill ?? guide.now}
+          wakeKey={directive ? 'directive' : leaderTurn ? 'leader' : deployPick ? 'deploy' : movePick ? 'move' : atTurn.active ? 'at-turn' : s.phase}
         >
           {directive ? (
             <div className="directive-card">
@@ -555,10 +574,16 @@ export function App2() {
                   {movePick.faction === 'harkonnen' && <RuleInfo id="troop-transport" label="transport" />}
                 </span>
               </div>
+              {(() => {
+                const l = s.legions.find((x) => x.faction === movePick.faction && x.area === movePick.from);
+                return l ? <MoveSplit legion={l} pick={movePick} onChange={setMovePick} /> : null;
+              })()}
               <button className="g-primary" onClick={() => setMovePick(null)}>
                 Cancel
               </button>
             </>
+          ) : atTurn.panel ? (
+            <div className="at-turn" data-testid="at-turn">{atTurn.panel}</div>
           ) : (
             <>
               <div className="g-text">
@@ -573,6 +598,12 @@ export function App2() {
               {s.phase === 'vehicle_placement' && <VehiclesPanel game={game} />}
               {s.phase === 'desert_hazards' && <HazardsPanel game={game} onReady={setPanelReady} />}
               {s.phase === 'spice_harvesting' && <SpicePanel game={game} onReady={setPanelReady} />}
+              {guide.showDice && !outcome.winner && (
+                <button type="button" className="g-primary at-open" data-testid="at-open" onClick={atTurn.open}>
+                  <Icon name="prescience" size={16} /> Your action
+                  <span className="at-open-sub">{atTurn.diceLeft > 0 ? `${atTurn.diceLeft} di${atTurn.diceLeft === 1 ? 'e' : 'ce'} left` : 'no dice — Desert Power?'}</span>
+                </button>
+              )}
               {guide.showDice && (
                 <div className="g-dice" role="group" aria-label="Harkonnen die result">
                   {DIE.map((d) => (
@@ -619,8 +650,10 @@ export function App2() {
 
       {areaOpen && (
         <AreaSheet
+          key={`${areaOpen}-${areaEdit ?? ''}`}
           game={game}
           area={areaOpen}
+          initialEdit={areaEdit}
           onClose={() => setAreaOpen(null)}
           onStartMove={(pick) => {
             setAreaOpen(null);
@@ -816,6 +849,7 @@ export function App2() {
           attackerArea={battlePair.atk}
           area={battlePair.def}
           attackerFaction={battlePair.faction}
+          initialSurprise={battlePair.surprise}
           onClose={() => setBattlePair(null)}
         />
       )}

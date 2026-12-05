@@ -85,9 +85,9 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
     <>
       <h2><Icon name="prescience" size={18} /> Your side (Atreides)</h2>
       <p className="sheet-hint">
-        <b>Moves &amp; worm tokens live on the board:</b> tap an area → <em>Move</em> glows your
-        legal destinations (sandriding included); desert areas offer <em>Wormsign</em> /
-        <em>Sandworm</em> buttons. This sheet tracks everything else.
+        <b>Your turns start from <em>Your action</em></b> in the guide during the action phase:
+        pick move, attack, deploy, a card or Desert Power and tap the board — the die is counted for
+        you. Tapping an area still opens its sheet for edits. This sheet tracks everything else.
       </p>
 
       <h3 className="ys-h"><Icon name="mentat" size={15} /> Your action dice <span className="sheet-hint">(tap as you spend them)</span></h3>

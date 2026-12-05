@@ -1037,3 +1037,27 @@ html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
 .gs-section .sheet-hint { margin: 0; }
 .game-setup .dc-actions { align-items: center; }
 .gs-missing { flex: 1; }
+
+/* --- Atreides "Your action" turn -------------------------------------------- */
+.at-open { display: inline-flex; align-items: center; gap: 0.45rem; align-self: flex-start; background: var(--atreides); }
+.at-open-sub { font-size: 0.75rem; font-weight: 500; opacity: 0.85; }
+.at-turn { display: flex; flex-direction: column; gap: 0.55rem; max-height: 46vh; overflow-y: auto; }
+.at-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.4rem; }
+.at-opt {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; text-align: left;
+  min-height: var(--tap); padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-left: 3px solid var(--atreides);
+  border-radius: var(--r-card); background: color-mix(in srgb, var(--sand-0) 70%, transparent); color: var(--ink); cursor: pointer;
+  font: inherit;
+}
+.at-opt b { font-family: var(--font-display); font-size: 0.98rem; }
+.at-opt span { font-size: 0.74rem; color: var(--ink-soft); }
+.at-opt:disabled { opacity: 0.5; cursor: not-allowed; border-left-color: var(--line); }
+.at-opt:not(:disabled):hover { background: color-mix(in srgb, var(--atreides) 10%, var(--sand-0)); }
+.at-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.at-tools .as-btn.used { opacity: 0.6; }
+.at-leader { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 600; }
+.at-leader .ts-select { flex: 1; }
+.move-split { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.7rem; font-size: 0.82rem; }
+.ms-lbl { font-weight: 600; }
+.ms-row { display: inline-flex; align-items: center; gap: 0.3rem; }
+.ms-warn { flex-basis: 100%; color: var(--harkonnen); font-size: 0.78rem; }

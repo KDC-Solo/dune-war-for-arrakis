@@ -87,11 +87,14 @@ export function AreaSheet({
   onClose,
   onStartMove,
   onBattleHere,
+  initialEdit,
 }: {
   game: Game;
   area: string;
   onClose: () => void;
   onStartMove: (pick: MovePick) => void;
+  /** Open with this side's legion editor showing (a card's "place" shortcut). */
+  initialEdit?: Legion['faction'] | null;
   /** Start a battle: attacker's area (adjacent, or here for legacy states) vs this area. */
   onBattleHere: (attackerArea: string, defenderArea: string, attackerFaction: Legion['faction']) => void;
 }) {
@@ -104,7 +107,7 @@ export function AreaSheet({
     setWormResult(null);
     setWormAttack(null);
   }, [area]);
-  const [editing, setEditing] = useState<Legion['faction'] | null>(null);
+  const [editing, setEditing] = useState<Legion['faction'] | null>(initialEdit ?? null);
   // Revealing Harkonnen tokens outside battle (a Planning-card effect makes it necessary, p42).
   const [revealing, setRevealing] = useState<{ regular: number; elite: number; special_elite: number; bashars: number } | null>(null);
   const a = AREAS[area];
