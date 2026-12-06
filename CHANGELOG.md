@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.15.2] — 2026-12-06
+
+### Fixed
+- **No more sideways scrollbar in the guide's phase panels.** The ⓘ rule button's enlarged
+  tap area poked a few pixels past the panel's right edge (e.g. on the Vehicles panel's
+  start-of-round cards row), so the panel could scroll sideways. The guide panels now clip
+  sideways overflow; the ⓘ is just as easy to tap.
+
 ## [1.15.1] — 2026-12-05
 
 ### Fixed

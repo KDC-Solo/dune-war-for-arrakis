@@ -801,7 +801,7 @@ html[data-ui='v2'] body {
 .vc-review { background: transparent; color: var(--bone); border-color: rgba(251,246,236,0.4); justify-content: center; }
 
 /* --- phase panels in the guide slot ---------------------------------------------- */
-.pp { display: flex; flex-direction: column; gap: 0.55rem; max-height: 34vh; overflow-y: auto; }
+.pp { display: flex; flex-direction: column; gap: 0.55rem; max-height: 34vh; overflow-y: auto; overflow-x: hidden; }
 .pp-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; flex-wrap: wrap; }
 .pp-row > svg { flex: none; color: var(--fremen); }
 .pp .g-primary { align-self: flex-end; }
@@ -1041,7 +1041,7 @@ html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
 /* --- Atreides "Your action" turn -------------------------------------------- */
 .at-open { display: inline-flex; align-items: center; gap: 0.45rem; align-self: flex-start; background: var(--atreides); }
 .at-open-sub { font-size: 0.75rem; font-weight: 500; opacity: 0.85; }
-.at-turn { display: flex; flex-direction: column; gap: 0.55rem; max-height: 46vh; overflow-y: auto; }
+.at-turn { display: flex; flex-direction: column; gap: 0.55rem; max-height: 46vh; overflow-y: auto; overflow-x: hidden; }
 .at-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.4rem; }
 .at-opt {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.1rem; text-align: left;
