@@ -802,6 +802,12 @@ html[data-ui='v2'] body {
 
 /* --- phase panels in the guide slot ---------------------------------------------- */
 .pp { display: flex; flex-direction: column; gap: 0.55rem; max-height: 34vh; overflow-y: auto; overflow-x: hidden; }
+/* Scrolling guide panels: room for the ⓘ's enlarged tap area (::after, 11px/8px beyond the
+   button) inside the scroll box, so an ⓘ at the edge doesn't make the panel scroll a few px.
+   The negative margin cancels the padding, so the layout doesn't move. */
+.pp, .at-turn { padding: 0 9px 12px; margin: 0 -9px -12px; }
+/* A lone ⓘ in a column panel stays a small badge, not a stretched full-width bar. */
+.pp > .rule-info, .at-turn > .rule-info { align-self: flex-start; margin-left: 0; }
 .pp-row { display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; flex-wrap: wrap; }
 .pp-row > svg { flex: none; color: var(--fremen); }
 .pp .g-primary { align-self: flex-end; }

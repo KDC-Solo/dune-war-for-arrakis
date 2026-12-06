@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.15.3] — 2026-12-06
+
+### Fixed
+- **No stray vertical scrollbar in the guide's panels either.** The ⓘ's enlarged tap area
+  also reaches 11px below the button, so an ⓘ at the bottom of a panel (e.g. the Coriolis
+  storms step) made the panel scroll a few pixels. Scrolling guide panels now keep hidden room
+  for the tap area at their edges, without moving the layout.
+- The storms step's ⓘ no longer stretches into an empty full-width bar under "Apply storms".
+
 ## [1.15.2] — 2026-12-06
 
 ### Fixed
