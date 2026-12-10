@@ -722,3 +722,17 @@ test('v2: the docked task panel tucks away to a rail and comes back (remembered)
   await expect(page.getByTestId('at-open')).toBeVisible();
   await expect(page.getByTestId('panel-hide')).toBeVisible();
 });
+
+test('v2: the docked panel shows the round at a glance below the step', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dwfa.v2.welcomed', 'yes'));
+  await page.goto('/');
+  const glance = page.getByTestId('round-glance');
+  await expect(glance).toContainText('Gara Kulon');
+  await expect(page.getByTestId('glance-at-dice')).toHaveText('4 of 4 left');
+  // Your action (done on the table) spends a die and lands in "Just happened".
+  await page.getByTestId('at-pass').click();
+  await expect(page.getByTestId('glance-at-dice')).toHaveText('3 of 4 left');
+  await expect(glance).toContainText('Just happened');
+  await glance.getByRole('button', { name: /Full log/ }).click();
+  await expect(page.locator('.sheet')).toBeVisible();
+});

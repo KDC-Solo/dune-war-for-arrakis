@@ -7,7 +7,8 @@ import { AREAS } from '../engine/board';
 import { wormsignPlacementAreas, wormsignsToDiscard, placeWormsigns } from '../engine/wormsigns';
 import { stormTargets, stormHits, resolveCoriolisStorms, type StormDice, type StormOutcome } from '../engine/storms';
 import { resolveSpiceHarvesting, totalHarvesterSpice, TOP_ROW, BOTTOM_ROW } from '../engine/spiceMustFlow';
-import { SUPREMACY_WIN, TACTICAL_CARDS } from '../engine/round';
+import { SUPREMACY_WIN } from '../engine/round';
+import { HarvestingSectorRef } from './RoundGlance';
 import type { ImperiumPower } from '../engine/state';
 import { Icon } from './icons';
 import { RuleInfo } from './RuleInfo';
@@ -29,11 +30,7 @@ export function VehiclesPanel({ game }: { game: Game }) {
             {s.harvestingSector && (
               <>
                 {' '}· harvesting in{' '}
-                {s.harvestingSector === 'central' ? (
-                  <b>the 4 central sectors</b>
-                ) : (
-                  <>the sector of <AreaRefs ids={TACTICAL_CARDS.filter((c) => c.sector === s.harvestingSector).map((c) => c.sietchId)} /></>
-                )}
+                <HarvestingSectorRef sector={s.harvestingSector} />
               </>
             )}
             . The Harkonnen march on the target all round.

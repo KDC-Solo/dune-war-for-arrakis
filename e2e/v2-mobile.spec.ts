@@ -47,6 +47,8 @@ test('mobile: a full round plays through the guide bar without sideways scroll',
 
   // Your turn opens the phase, folded to the turn strip on a phone.
   await expect(page.getByTestId('turn-strip')).toContainText('Your turn · Atreides');
+  // The round-at-a-glance block is for the docked panel only; the phone keeps the room for the map.
+  await expect(page.getByTestId('round-glance')).toHaveCount(0);
   for (const face of ['Deployment', 'Mentat', 'House']) {
     await harkonnenTurn(page);
     const dieBtn = page.locator('.g-dice').getByRole('button', { name: face });

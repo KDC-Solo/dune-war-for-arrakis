@@ -15,6 +15,7 @@ import { adviseAtreides } from '../engine/atreidesAdvisor';
 import { AdvisorFloat } from './AdvisorFloat';
 import { RuleInfo } from './RuleInfo';
 import { TaskPanel, type PanelTone } from './TaskPanel';
+import { RoundGlance } from './RoundGlance';
 import { setupRound, startNextRound, nextPhase, SUPREMACY_WIN, PHASE_ORDER } from '../engine/round';
 import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { gameOutcome, PRESCIENCE_MARKERS } from '../engine/victory';
@@ -823,7 +824,14 @@ export function App2() {
             strip). Whatever owns the moment — a directive, a pick, your turn, the Harkonnen roll,
             a phase step or the new-game setup — fills it, with exactly one primary action. */}
       </main>
-      <TaskPanel tone={task.tone} title={task.title} strip={task.strip} compact={task.compact} wakeKey={task.key}>
+      <TaskPanel
+        tone={task.tone}
+        title={task.title}
+        strip={task.strip}
+        compact={task.compact}
+        wakeKey={task.key}
+        glance={s.targetSietchId && s.phase !== 'start' && !outcome.winner ? <RoundGlance s={s} log={game.log} onOpenLog={() => setSheet('log')} /> : undefined}
+      >
         {task.body}
       </TaskPanel>
       </div>

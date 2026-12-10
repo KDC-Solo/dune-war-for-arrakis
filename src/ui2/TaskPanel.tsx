@@ -39,6 +39,7 @@ export function TaskPanel({
   strip,
   compact,
   wakeKey,
+  glance,
   children,
 }: {
   tone: PanelTone;
@@ -50,6 +51,8 @@ export function TaskPanel({
   compact?: boolean;
   /** A new step: re-apply the step's default fold. */
   wakeKey: string;
+  /** Standing context for the room below the step — docked (wide) panel only. */
+  glance?: ReactNode;
   children: ReactNode;
 }) {
   const narrow = useNarrow();
@@ -112,6 +115,7 @@ export function TaskPanel({
         </button>
       )}
       {!showFolded && <div className="guide">{children}</div>}
+      {!narrow && glance}
     </aside>
   );
 }

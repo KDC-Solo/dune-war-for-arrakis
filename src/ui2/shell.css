@@ -270,6 +270,55 @@ html[data-ui='v2'] body {
 }
 .task-panel .g-now { color: var(--tone); }
 .task-panel.tone-neutral .g-now { color: var(--ink); }
+/* Docked panel: the step sits at the top (scrolling if long) and "this round at a glance" sits at
+   the foot, in the room a short step leaves. */
+.task-panel:has(> .glance) > .guide { flex: 0 1 auto; }
+.glance {
+  margin-top: auto;
+  flex: none;
+  max-height: 46%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.6rem 0.85rem 0.75rem;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--sand-1) 55%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.86rem;
+}
+.glance-h {
+  margin: 0.15rem 0 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--ink-soft);
+}
+.glance-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.28rem 0.7rem;
+  align-items: baseline;
+}
+.glance-facts dt { display: flex; align-items: center; gap: 0.35rem; color: var(--ink-soft); white-space: nowrap; }
+.glance-facts dd { margin: 0; min-width: 0; }
+.glance-facts .rule-info { vertical-align: middle; }
+.glance-more {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--spice);
+  cursor: pointer;
+}
+.glance-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.glance-log li { line-height: 1.3; overflow-wrap: anywhere; }
+.glance-log li span { color: var(--ink-soft); }
+
 /* Wide: tuck the docked panel away (a corner button) to a slim rail on the right edge. */
 .tp-hide {
   position: absolute;

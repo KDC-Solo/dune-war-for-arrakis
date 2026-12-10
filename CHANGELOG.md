@@ -3,6 +3,19 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.18.0] — 2026-12-10
+
+### Added
+- **The docked task panel uses its spare room.** On wide screens a short step used to leave the
+  panel mostly empty. A **Round N at a glance** block now sits at the foot of the panel. It shows:
+  - the target sietch (ⓘ) and the harvesting sector, both as map links
+  - your action dice left and the Harkonnen dice left
+  - the reinforcements deck size
+  - the last 3 things that happened, with a **Full log →** link
+
+  A long step scrolls above the block. Narrow screens leave it out so the map keeps the room.
+  It's hidden during setup and once the game is won.
+
 ## [1.17.1] — 2026-12-10
 
 ### Fixed
