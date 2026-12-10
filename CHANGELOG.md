@@ -3,6 +3,21 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.17.1] — 2026-12-10
+
+### Fixed
+- **Place names wrap like the sentence around them.** A long area name in an instruction (e.g.
+  "Desert by Gara Kulon & Shield Wall") no longer breaks inside its own box and pushes the full
+  stop onto a line of its own. Tapping a name still pans the map to it, and it can be reached
+  with the keyboard.
+
+### Security
+- **All 17 dependency advisories cleared** (`npm audit`: 0 vulnerabilities). They were all in
+  build-time tools (Vite, Vitest, the PWA plugin and their dependencies), not in the app itself.
+  Vite is now 6.4.6 and Vitest 4.1.12. workbox-build's latest release still pins a vulnerable
+  `glob`, so an npm override gives it the patched `glob` 15, whose `globSync` call is unchanged.
+  The service worker's precache list is identical.
+
 ## [1.17.0] — 2026-12-10
 
 ### Added

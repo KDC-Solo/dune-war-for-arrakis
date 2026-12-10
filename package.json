@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.17.0",
   "type": "module",
-  "description": "Solo companion for Dune: War for Arrakis — headless Mahdi Harkonnen AI engine (Phase 1: board data).",
+  "description": "Solo companion for Dune: War for Arrakis \u2014 headless Mahdi Harkonnen AI engine (Phase 1: board data).",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -35,5 +35,10 @@
     "d3-delaunay": "^6.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "^15.0.3"
+    }
   }
 }

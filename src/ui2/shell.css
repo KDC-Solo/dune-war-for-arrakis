@@ -963,6 +963,7 @@ html[data-ui='v2'] body {
   text-underline-offset: 2px;
 }
 .loc-chip:hover { color: var(--spice); }
+.loc-chip:focus-visible { outline: 2px solid var(--spice); outline-offset: 1px; border-radius: 3px; }
 .loc-chip.az { text-decoration-color: #3f6db0; }
 
 .bs-rankrow { display: flex; gap: 0.6rem; }
