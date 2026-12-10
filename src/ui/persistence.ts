@@ -32,6 +32,7 @@ export function repairState(s: GameState): GameState {
   if (!PHASE_ORDER.includes(out.phase)) out.phase = 'start';
   if (!Array.isArray(out.testingStations)) out.testingStations = [];
   if (out.trackAlerts !== undefined && !Array.isArray(out.trackAlerts)) out.trackAlerts = [];
+  if (out.actionTurn !== undefined && out.actionTurn !== 'atreides' && out.actionTurn !== 'harkonnen') out.actionTurn = 'atreides';
   return out;
 }
 

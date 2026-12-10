@@ -13,6 +13,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newGameState } from '../src/engine/newGame';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
+import { openNewGame, completeSetupFlow, harkonnenTurn } from './helpers';
 import { legalMoveDestinations } from '../src/engine/moveTargets';
 import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../src/engine/planningCards';
 import { AREAS } from '../src/engine/board';
@@ -31,22 +32,6 @@ test.beforeEach(async ({ page }) => {
 const saved = (page: Page): Promise<GameState> =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), STORAGE_KEY);
 
-/** Round-1 Game setup sheet (mandatory, p14–15): enter the objective and 2 Regulars per garrison. */
-async function completeSetup(page: Page, goal = '2') {
-  const setup = page.getByTestId('game-setup');
-  await expect(setup).toBeVisible();
-  const goals = setup.locator('.obj-inputs input');
-  for (let i = 0; i < (await goals.count()); i++) await goals.nth(i).fill(goal);
-  const rows = setup.locator('.garrison-entry tbody tr');
-  for (let i = 0; i < (await rows.count()); i++) {
-    const plus = rows.nth(i).getByRole('button', { name: /Regular \+1/ });
-    await plus.click();
-    await plus.click();
-  }
-  await setup.getByRole('button', { name: 'Save setup' }).click();
-  await expect(setup).toBeHidden();
-}
-
 async function closeSheets(page: Page) {
   const veil = page.locator('.sheet-veil');
   if (await veil.isVisible().catch(() => false)) await veil.click({ position: { x: 5, y: 5 } });
@@ -56,6 +41,7 @@ async function closeSheets(page: Page) {
 /** Resolve every Harkonnen die available this round; Mentat draws are played as cards. */
 async function harkonnenDice(page: Page, cardsPlayed: { n: number }) {
   for (const face of ['Leadership', 'Strategy', 'Deployment', 'Mentat', 'House']) {
+    await harkonnenTurn(page);
     const die = page.locator('.g-dice').getByRole('button', { name: face });
     if (!(await die.isVisible().catch(() => false)) || !(await die.isEnabled())) continue;
     await die.click();
@@ -184,23 +170,18 @@ test('campaign: the Atreides play every phase and win by prescience', async ({ p
   test.setTimeout(300_000);
   page.on('dialog', (d) => d.accept());
   await page.goto('/');
-  const demo = page.getByRole('button', { name: /I know the drill/ });
-  if (await demo.isVisible().catch(() => false)) await demo.click();
-  await page.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('button', { name: /New game/ }).click();
-  await page.getByRole('button', { name: 'Start new game' }).click();
+  await openNewGame(page);
   await expect(page.locator('.rb-round')).toHaveText('R1');
 
   // Setup checks: the solo Reinforcements deck starts empty — each round's start adds 2 (p37).
   expect((await saved(page)).decks.reinforcements).toBe(0);
 
-  // Mandatory setup: Begin round 1 is locked until the objective (2 / 2 / 2) and garrisons are in.
-  await expect(page.getByRole('button', { name: /Begin round 1$/ })).toHaveCount(0);
-  await completeSetup(page, '2');
-
+  // Mandatory setup: the flow collects the garrisons and objective (2 / 2 / 2) in its steps,
+  // and only its last step starts round 1.
+  await expect(page.getByRole('button', { name: /Begin round 1/ })).toHaveCount(0);
   const scene = page.locator('.victory');
   const cardsPlayed = { n: 0 };
-  await page.getByRole('button', { name: /Begin round 1$/ }).click();
+  await completeSetupFlow(page, '2');
 
   for (let round = 1; round <= 4; round++) {
     await expect(page.locator('.rb-round')).toHaveText(`R${round}`);
@@ -238,6 +219,7 @@ test('reroll rule: a Harkonnen face with full dashboard slots cannot be used aga
   s.harvestingSector = 's3';
   s.harkonnenDiceUsed = 3;
   s.harkonnenSpentFaces = ['mentat', 'mentat', 'mentat'];
+  s.actionTurn = 'harkonnen';
   await page.addInitScript(([k, j]) => localStorage.setItem(k, j), [STORAGE_KEY, JSON.stringify(s)] as const);
   await page.goto('/');
   const mentat = page.locator('.g-dice').getByRole('button', { name: 'Mentat' });
@@ -318,6 +300,7 @@ test('Mentat: the directive picks card 1 then card 2 from alternating decks and 
   s.targetSietchId = 'gara_kulon';
   s.harvestingSector = 's3';
   s.lastHarkonnenDiscard = 'house_harkonnen'; // Harkonnen card on top → start with Corrino Ally
+  s.actionTurn = 'harkonnen';
   await page.addInitScript(([k, j]) => localStorage.setItem(k, j), [STORAGE_KEY, JSON.stringify(s)] as const);
   await page.goto('/');
   await page.locator('.g-dice').getByRole('button', { name: 'Mentat' }).click();
@@ -343,36 +326,52 @@ test('Mentat: the directive picks card 1 then card 2 from alternating decks and 
   expect(end.harkonnenReserve.namedLeaders).toContain('Emperor Shaddam IV');
 });
 
-test('guided setup flips the Harkonnen starting tokens into figures (p14)', async ({ page }) => {
+test('setup flow: the settlements step flips the starting tokens into figures (p14), then round 1 starts', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /Walk me through the setup/ }).click();
-  const wizard = page.getByRole('dialog', { name: 'Guided setup' });
-  await wizard.getByRole('button', { name: /Harkonnen settlements/ }).click();
-  await expect(wizard).toContainText('flip them faceup');
-  await wizard.getByRole('button', { name: 'Arrakeen Sardaukar +1' }).click();
-  await wizard.getByRole('button', { name: 'Arrakeen Regular +1' }).click();
-  await wizard.getByRole('button', { name: 'Arrakeen Bashar +1' }).click();
+  await openNewGame(page);
+  const flow = page.getByTestId('setup-flow');
+  // Steps 1–2 are instructions only; the map marks the 8 sietches on step 2.
+  await flow.getByRole('button', { name: 'Next →' }).click();
+  await expect(page.locator('[data-mark="gara_kulon"]')).toHaveCount(1);
+  await flow.getByRole('button', { name: 'Next →' }).click();
+  await expect(flow).toContainText('Harkonnen settlements');
+  await expect(flow).toContainText('flip them and replace them');
+  // The settlements are entered right here, and Next waits for all six.
+  const next = flow.getByRole('button', { name: 'Next →' });
+  await expect(next).toBeDisabled();
+  await expect(flow.getByTestId('setup-missing')).toContainText('6 more settlements');
+  await flow.getByRole('button', { name: 'Arrakeen Sardaukar +1' }).click();
+  await flow.getByRole('button', { name: 'Arrakeen Regular +1' }).click();
+  await flow.getByRole('button', { name: 'Arrakeen Bashar +1' }).click();
+  // The settlement being entered is marked on the map.
+  await expect(page.locator('[data-mark="arrakeen"]')).toHaveCount(1);
   await page.screenshot({ path: 'test-results/setup-garrisons.png' });
-  // Jump to the last step and start.
-  await wizard.locator('.wizard-dot').last().click();
-  await wizard.getByRole('button', { name: 'Start the game' }).click();
+  const rows = flow.locator('.garrison-entry tbody tr');
+  for (let r = 1; r < (await rows.count()); r++) {
+    const plus = rows.nth(r).getByRole('button', { name: /Regular \+1/ });
+    await plus.click();
+    await plus.click();
+  }
+  await next.click();
   const s = await saved(page);
   const ark = s.legions.find((l) => l.faction === 'harkonnen' && l.area === 'arrakeen')!;
   expect(ark.deploymentTokens).toBe(0);
   expect(ark.units).toEqual({ regular: 1, elite: 0, special_elite: 1 });
   expect(s.harkonnenReserve.units.special_elite).toBe(7);
-  // The other five still hold tokens (and no objective was entered), so the Game setup sheet
-  // opens for just those, and round 1 stays locked until they're saved.
-  const setup = page.getByTestId('game-setup');
-  await expect(setup).toBeVisible();
-  await expect(setup.locator('.garrison-entry tbody tr')).toHaveCount(5);
-  await expect(setup.getByRole('button', { name: 'Save setup' })).toBeDisabled();
-  await page.screenshot({ path: 'test-results/game-setup-sheet.png' });
-  await completeSetup(page, '3');
-  const done = await saved(page);
-  expect(done.atreidesObjective).toEqual([3, 3, 3]);
-  expect(done.legions.filter((l) => l.faction === 'harkonnen' && l.deploymentTokens > 0)).toHaveLength(0);
-  await expect(page.getByRole('button', { name: /Begin round 1$/ })).toBeVisible();
+  expect(s.legions.filter((l) => l.faction === 'harkonnen' && l.deploymentTokens > 0)).toHaveLength(0);
+  // Stations step, then the objective — also entered in its step; Next waits for all 3 scores.
+  await next.click();
+  await expect(flow).toContainText('Secret Objective');
+  await expect(next).toBeDisabled();
+  const goals = flow.locator('.obj-inputs input');
+  for (let g = 0; g < 3; g++) await goals.nth(g).fill('3');
+  await next.click();
+  expect((await saved(page)).atreidesObjective).toEqual([3, 3, 3]);
+  // Only the last step starts round 1 — and it really does.
+  await expect(page.getByRole('button', { name: /Begin round 1/ })).toHaveCount(0);
+  await flow.getByRole('button', { name: 'Start Round 1' }).click();
+  await expect(page.locator('.rb-phase.on')).toHaveText('Vehicles');
+  expect((await saved(page)).decks.reinforcements).toBe(2);
 });
 
 test('an Atreides legion ending its move on a lone harvester destroys it (p33)', async ({ page }) => {
@@ -436,6 +435,7 @@ test('leader specials: the Baron takes the first House roll, then his card is sp
   s.targetSietchId = 'gara_kulon';
   s.harvestingSector = 's3';
   s.legions = [...s.legions, { faction: 'harkonnen', area: 's1_11', units: { regular: 3, elite: 0, special_elite: 0 }, deploymentTokens: 0, leaders: [] }];
+  s.actionTurn = 'harkonnen';
   await page.addInitScript(([k, j]) => localStorage.setItem(k, j), [STORAGE_KEY, JSON.stringify(s)] as const);
   await page.goto('/');
   const house = page.locator('.g-dice').getByRole('button', { name: 'House' });
@@ -449,7 +449,8 @@ test('leader specials: the Baron takes the first House roll, then his card is sp
   const mid = await saved(page);
   expect(mid.harkonnenSpentLeaders).toContain('Baron Harkonnen');
   expect(mid.legions.find((l) => l.area === 's1_11')!.units.elite).toBe(3);
-  // Second House roll: the card is face down, so the regular House action runs.
+  // Second House roll (after your turn): the card is face down, so the regular House action runs.
+  await harkonnenTurn(page);
   await house.click();
   await expect(card.getByTestId('leader-note')).toContainText('already spent');
   await card.getByRole('button', { name: 'Dismiss' }).click();
@@ -465,6 +466,7 @@ test('leader specials: Captain Aramsham takes a Deployment roll and drops Sardau
   s.harvestingSector = 's3';
   await page.addInitScript(([k, j]) => localStorage.setItem(k, j), [STORAGE_KEY, JSON.stringify(s)] as const);
   await page.goto('/');
+  await harkonnenTurn(page);
   await page.locator('.g-dice').getByRole('button', { name: 'Deployment' }).click();
   const card = page.locator('.directive-card');
   await expect(card).toContainText('Captain Aramsham: special action');

@@ -57,6 +57,8 @@ interface Turn {
   mode: Mode;
   /** The die for this action is spent with the first thing recorded. */
   dieOwed: boolean;
+  /** Something was recorded — closing the panel ends the turn (the Harkonnen roll next). */
+  acted?: boolean;
   card: CardState | null;
 }
 
@@ -71,6 +73,8 @@ export interface AtreidesTurnHost {
   openArea: (area: string, edit?: 'atreides') => void;
   openPrescience: () => void;
   toast: (msg: string) => void;
+  /** Your action turn is over: hand the turn to the Harkonnen. */
+  turnDone: () => void;
 }
 
 export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
@@ -78,16 +82,23 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
   const [turn, setTurn] = useState<Turn | null>(null);
   const mode = turn?.mode ?? null;
 
+  /** Record something for this turn: the die is spent with the first record. */
   const charge = (next: GameState): GameState => {
-    if (!turn?.dieOwed) return next;
-    setTurn((t) => (t ? { ...t, dieOwed: false } : t));
-    return spendAtreidesDie(next);
+    const owed = !!turn?.dieOwed;
+    setTurn((t) => (t ? { ...t, dieOwed: false, acted: true } : t));
+    return owed ? spendAtreidesDie(next) : next;
   };
   const setMode = (m: Mode) => setTurn((t) => (t ? { ...t, mode: m } : t));
+  /** Close the panel; if anything was recorded, your turn is over. */
+  const end = (acted = !!turn?.acted) => {
+    setTurn(null);
+    if (acted) host.turnDone();
+  };
   /** A step finished: back to the card's shortcuts, or the turn is over. */
   const finish = (msg?: string) => {
     if (msg) host.toast(msg);
-    setTurn((t) => (t && t.card ? { ...t, mode: { kind: 'card' } } : null));
+    if (turn?.card) setMode({ kind: 'card' });
+    else end(true);
   };
   const start = (m: Mode, dieOwed = true) => setTurn({ mode: m, dieOwed, card: null });
 
@@ -172,13 +183,14 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return true;
       }
       case 'worm-attack': {
-        if (turn?.dieOwed) commit(charge(s), { headline: 'Sandworm attack', text: areaLabel(id), quiet: true });
+        commit(charge(s), { headline: 'Sandworm attack', text: areaLabel(id), quiet: true });
         host.openArea(id);
         finish();
         return true;
       }
       case 'place': {
         host.openArea(id, 'atreides');
+        setTurn((t) => (t ? { ...t, acted: true } : t));
         finish();
         return true;
       }
@@ -226,9 +238,10 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
   const anyAttack = (f: LegionFilter) => atreidesAttackers(s, f).size > 0;
 
   // --- panel ---------------------------------------------------------------------------------
+  const acted = !!turn?.acted || !!turn?.card?.played;
   const cancel = (
-    <button type="button" className="as-btn" onClick={() => setTurn(null)}>
-      {turn?.dieOwed === false || turn?.card?.played ? 'Done' : 'Cancel'}
+    <button type="button" className="as-btn" onClick={() => end(acted)}>
+      {acted ? 'Done' : 'Cancel'}
     </button>
   );
 
@@ -252,7 +265,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         const noDie = diceLeft <= 0 ? 'No action dice left' : false;
         panel = (
           <>
-            {head('Your action', <>Pick what your die does — {diceLeft} of {ATREIDES_ACTION_DICE} left. A House result counts as any of these.</>)}
+            {head('Your turn · Atreides', <>Pick what your die does — {diceLeft} of {ATREIDES_ACTION_DICE} left. A House result counts as any of these. The Harkonnen roll once you're done.</>)}
             <div className="at-menu" data-testid="at-menu">
               {menuBtn('Move', 'Strategy · 2 different legions', () => start({ kind: 'move', n: 2, done: [], filter: {}, label: 'Strategy: move 2 legions' }), noDie || (!anyMovers({}) && 'No legion can move'), 'at-move')}
               {menuBtn('Move with leaders', 'Leadership · 2 legions with a Leader', () => start({ kind: 'move', n: 2, done: [], filter: { leader: true }, label: 'Leadership: move 2 legions with a Leader' }), noDie || (!anyMovers({ leader: true }) && 'No legion with a Leader can move'))}
@@ -261,7 +274,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
               {menuBtn('Deploy', 'Deployment · token + Naib on a sietch', () => start({ kind: 'deploy', leader: 'naib' }), noDie || (atreidesDeploySietches(s).length === 0 && 'No sietch has room'), 'at-deploy')}
               {menuBtn('Draw 2 cards', 'Mentat', () => {
                 commit(spendAtreidesDie(s), { headline: 'Atreides: Mentat', text: 'Draw 2 Planning cards (same deck or 1 from each — choose before drawing)' });
-                setTurn(null);
+                end(true);
               }, noDie)}
               {menuBtn('Play a card', 'Any die · Planning card', () => setTurn({ mode: { kind: 'card' }, dieOwed: true, card: { id: '', played: false, free: false, used: [] } }), noDie, 'at-card')}
               {menuBtn('Desert Power', `No die · ${dp.available ? `${dp.left} available` : 'needs fewer unused dice than the Harkonnen'}`, () => start({ kind: 'dp' }, false), !dp.available && 'Not available — you need fewer unused dice than the Harkonnen', 'at-dp')}
@@ -274,7 +287,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                 title="Spend a die on something you resolve by hand (e.g. a leader's special action)"
                 onClick={() => {
                   commit(spendAtreidesDie(s), { headline: 'Atreides action', text: 'Die spent (resolved by hand)' });
-                  setTurn(null);
+                  end(true);
                 }}
               >
                 Other — just spend a die
@@ -421,7 +434,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                   data-testid="at-card-play"
                   onClick={() => {
                     commit(card.free ? s : charge(s), { headline: 'Atreides card', text: def.name, quiet: card.free });
-                    setTurn((t) => (t ? { ...t, dieOwed: false, card: { ...card, played: true } } : t));
+                    setTurn((t) => (t ? { ...t, dieOwed: false, acted: true, card: { ...card, played: true } } : t));
                   }}
                 >
                   Play {def.name}
@@ -443,7 +456,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                   <p className="sheet-hint">Resolve this one on the table — nothing to tap on the board.</p>
                 )}
                 <div className="dc-actions">
-                  <button type="button" className="g-primary" onClick={() => setTurn(null)}>Card resolved</button>
+                  <button type="button" className="g-primary" onClick={() => end(true)}>Card resolved</button>
                 </div>
               </>
             )}
@@ -462,6 +475,9 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
     panel,
     pill,
     glow: targets,
+    /** The legion / sandworm already picked this step (ringed on the map). */
+    from: mode && (mode.kind === 'attack' || mode.kind === 'worm-move') ? mode.from : null,
+    fromKind: mode?.kind === 'worm-move' ? ('worm' as const) : ('legion' as const),
     picking: !!targets,
     onSelect,
     chargeMove,

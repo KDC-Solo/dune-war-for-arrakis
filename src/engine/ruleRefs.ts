@@ -24,6 +24,12 @@ export const RULES = {
       'The Harkonnen dice are not rolled together: after each of your action turns, roll 1 unused Harkonnen die and resolve it at once. How many dice they get comes from the lowest Imperium marker on The Spice Must Flow board.',
     source: 'Rulebook p38 — Mahdi Solo Mode, 2. Action Resolution',
   },
+  'action-turns': {
+    title: 'Whose turn it is',
+    body:
+      'Players alternate turns of 1 action each, starting with you (the Atreides). In solo, the Harkonnen turn is 1 unused Harkonnen die rolled and resolved right after each of your turns. A Desert Power action is a turn too. Once the Harkonnen have resolved their last die, the Action Resolution phase ends — even if you still have dice.',
+    source: 'Rulebook p17 — Action Turns; p38 — Mahdi Solo Mode, 2. Action Resolution',
+  },
   reroll: {
     title: 'Reroll rule (full dashboard slots)',
     body:

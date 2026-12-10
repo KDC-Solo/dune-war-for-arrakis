@@ -170,26 +170,108 @@ html[data-ui='v2'] body {
 .ap-tag.target { background: var(--fremen); }
 .ap-tag.muted { background: var(--sand-1); color: var(--ink); border: 1px solid var(--line); }
 
-/* --- guide bar — floats over the stage so the map keeps the whole height ------- */
-.guide {
-  position: absolute;
-  /* Centered via auto margins, not transform — drift-in's fill would clobber a translate. */
-  left: 0;
-  right: 0;
-  margin-inline: auto;
-  bottom: 0.65rem;
+/* --- workspace: the map and the task each get their own space ------------------------
+   Wide screens dock the task panel beside the map; narrow screens put it under the map, where
+   it folds down to a one-line turn strip. The panel's colour says whose turn it is. */
+.workspace {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+@media (min-width: 900px) {
+  .workspace { grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 420px); grid-template-rows: minmax(0, 1fr); }
+}
+.task-panel {
+  --tone: var(--spice);
+  position: relative;
   z-index: 4;
-  width: min(calc(100% - 0.8rem), 34rem);
-  background: color-mix(in srgb, var(--sand-0) 92%, transparent);
-  border: 1.5px solid var(--spice);
-  border-radius: var(--r-card);
-  box-shadow: var(--shadow), 0 0 0 4px var(--spice-soft);
-  padding: 0.55rem 0.8rem;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  background: color-mix(in srgb, var(--sand-0) 96%, transparent);
+  border-top: 1px solid var(--line);
+  box-shadow: inset 0 3px 0 var(--tone);
+  max-height: 52vh;
+}
+.task-panel.tone-atreides { --tone: var(--atreides); }
+.task-panel.tone-harkonnen { --tone: var(--harkonnen); }
+.task-panel.tone-won { --tone: var(--fremen); }
+@media (min-width: 900px) {
+  .task-panel {
+    max-height: none;
+    margin: 0.4rem 0.4rem 0.4rem 0;
+    border: 1px solid var(--line);
+    border-radius: var(--r-card);
+    box-shadow: var(--shadow), inset 0 4px 0 var(--tone);
+    overflow: hidden;
+  }
+}
+.task-panel > .guide {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.7rem 0.85rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
   animation: drift-in var(--t-drift) both;
 }
+/* Narrow: a slim fold handle on top of the open panel… */
+.tp-fold {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 24px;
+  border: none;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  padding: 0.1rem 0 0;
+}
+/* …and the folded panel is a one-line turn strip: whose turn / what's next + the one action. */
+.tp-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  min-height: var(--tap);
+}
+.tp-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: none;
+  background: none;
+  color: var(--tone);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+  padding: 0.2rem 0;
+}
+.tp-title span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-chev { color: var(--ink-soft); font-size: 0.8rem; }
+.tp-strip-act { flex: none; display: flex; align-items: center; }
+.tp-strip-act .g-primary { align-self: auto; padding: 0.45rem 1rem; font-size: 0.95rem; }
+.tp-kicker, .sf-kicker {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tone);
+}
+.task-panel .g-now { color: var(--tone); }
+.task-panel.tone-neutral .g-now { color: var(--ink); }
+/* Secondary row: side doors (pass, back, end the phase early) — quieter than the one primary. */
+.tp-secondary { justify-content: space-between; flex-wrap: wrap; }
 .g-text { display: flex; flex-direction: column; gap: 0.1rem; }
 .g-now {
   font-family: var(--font-display);
@@ -252,71 +334,6 @@ html[data-ui='v2'] body {
 @media (max-width: 440px) { .g-die { font-size: 0.64rem; letter-spacing: 0; } }
 .guide.won { border-color: var(--fremen); box-shadow: var(--shadow); }
 
-/* The guide's grip strip: drag handle + collapse. touch-action:none so a touch drag moves
-   the card instead of scrolling/panning; the collapse button opts back out of dragging. */
-.guide-grip {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: -0.25rem -0.3rem -0.15rem;
-  color: var(--ink-soft);
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.guide-grip:active { cursor: grabbing; }
-/* Drag handle: the same centred bar the sheets use, so it reads as "grab here". */
-.grip-bar {
-  flex: 1;
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 22px;
-  padding-left: 32px; /* balances the collapse button so the bar sits centred */
-}
-.grip-bar::before {
-  content: '';
-  width: 42px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--line);
-}
-.guide-grip:hover .grip-bar::before { background: var(--sand-2); }
-
-/* Collapsed guide: a small pill in the same spot; tap to bring the guide back. */
-.guide-pill {
-  position: absolute;
-  z-index: 4;
-  left: 0;
-  right: 0;
-  margin-inline: auto;
-  width: fit-content;
-  bottom: 0.65rem;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: var(--tap);
-  max-width: min(88%, 22rem);
-  padding: 0.3rem 1rem;
-  border: 1.5px solid var(--spice);
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--sand-0) 92%, transparent);
-  color: var(--spice);
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.85rem;
-  letter-spacing: 0.03em;
-  box-shadow: var(--shadow), 0 0 0 4px var(--spice-soft);
-  cursor: pointer;
-}
-.guide-pill span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.guide-pill.won { border-color: var(--fremen); color: var(--fremen); }
 
 /* --- dock ---------------------------------------------------------------------- */
 .dock {
@@ -452,11 +469,6 @@ html[data-ui='v2'] body {
   to { transform: none; opacity: 1; }
 }
 
-/* Tablet/desktop: the Turn rail can persist right of the stage (M0 keeps sheets; rails in M1+). */
-@media (min-width: 768px) {
-  .guide,
-  .guide-pill { bottom: 1rem; }
-}
 
 /* --- stage fill: the map covers the stage like a camera (v2 `fill` mode) --- */
 .stage .map-wrap {
@@ -592,10 +604,15 @@ html[data-ui='v2'] body {
 
 /* --- toast --------------------------------------------------------------------------- */
 .toast2 {
+  /* Top centre, under the ribbon: the task panel's buttons live at the bottom. */
   position: fixed;
-  left: 50%;
-  bottom: calc(4.4rem + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  top: calc(6.4rem + env(safe-area-inset-top));
+  pointer-events: none;
   z-index: 60;
   background: var(--night);
   color: var(--bone);
@@ -832,51 +849,50 @@ html[data-ui='v2'] body {
 .more-save { display: flex; align-items: center; gap: 0.5rem; border: 1px solid var(--line); border-radius: var(--r-card); padding: 0.4rem 0.7rem; background: color-mix(in srgb, var(--sand-0) 60%, var(--sand-1)); }
 .more-save span { flex: 1; font-weight: 600; }
 
-/* --- v2 reskin of the setup wizard (component shared with v1) ---------------------- */
-.ui2 ~ * .wizard, /* portal safety */
-.ui2 .wizard,
-.map-modal-overlay.wizard-overlay .wizard {
-  font-family: var(--font-body);
+/* --- new-game setup flow (task panel) ------------------------------------------------- */
+.setup-flow { display: flex; flex-direction: column; gap: 0.55rem; }
+.sf-dots { display: flex; gap: 0.35rem; }
+.sf-dots .wizard-dot { width: 0.75rem; height: 0.75rem; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: transparent; cursor: pointer; }
+.sf-dots .wizard-dot.current { background: var(--spice); border-color: var(--spice); }
+.sf-dots .wizard-dot.done { background: var(--fremen); border-color: var(--fremen); }
+.sf-dots .wizard-dot:disabled { opacity: 0.35; cursor: default; }
+.sf-body { display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.92rem; line-height: 1.4; }
+.sf-body p { margin: 0; }
+.sf-blocked { color: var(--harkonnen); }
+.setup-flow .dc-actions { justify-content: space-between; }
+.setup-flow .dc-actions .g-primary:only-child { margin-left: auto; }
+
+/* --- opening: a new game or the demo -------------------------------------------------- */
+.opening-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(14, 23, 34, 0.55);
 }
-html[data-ui='v2'] .map-modal-overlay.wizard-overlay { z-index: 75; background: rgba(14, 23, 34, 0.55); }
-html[data-ui='v2'] .wizard {
+.opening {
+  width: min(100%, 28rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  padding: 1.6rem 1.4rem 1.4rem;
   background: var(--sand-0);
+  color: var(--ink);
   border: 1.5px solid var(--spice);
   border-radius: var(--r-sheet);
   box-shadow: var(--shadow), 0 0 0 5px var(--spice-soft);
-  color: var(--ink);
+  animation: drift-in var(--t-drift) both;
 }
-html[data-ui='v2'] .wizard h2 { font-family: var(--font-display); letter-spacing: 0.03em; border: none; }
-html[data-ui='v2'] .wizard .confirm-btn {
-  background: var(--spice);
-  border-radius: var(--r-pill);
-  font-family: var(--font-display);
-  letter-spacing: 0.04em;
-}
-html[data-ui='v2'] .wizard .wizard-dot.current { background: var(--spice); border-color: var(--spice); }
-html[data-ui='v2'] .wizard .wizard-dot.done { background: var(--fremen); border-color: var(--fremen); }
-/* Header blends into the sheet (the v1 panel colour showed as a pale band). */
-html[data-ui='v2'] .wizard .map-modal-head { background: var(--sand-0); }
-html[data-ui='v2'] .wizard .map-close { color: var(--harkonnen); }
-/* Back / Next: one row, same size and type, Back quiet on the left, Next on the right. */
-html[data-ui='v2'] .wizard .wizard-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 0.8rem; }
-html[data-ui='v2'] .wizard .wizard-nav button {
-  flex: 0 0 auto;
-  min-width: 7.5rem;
-  min-height: var(--tap);
-  padding: 0.55rem 1.3rem;
-  border-radius: var(--r-pill);
-  font-family: var(--font-display);
-  font-size: 0.95rem;
-  letter-spacing: 0.04em;
-}
-html[data-ui='v2'] .wizard .wizard-nav .die {
-  background: var(--sand-0);
-  border: 1px solid var(--line);
-  color: var(--ink);
-}
-html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
-.welcome h2 { border-bottom-color: var(--spice); }
+.opening > svg { color: var(--spice); }
+.opening h1 { margin: 0; font-family: var(--font-display); font-size: 1.6rem; letter-spacing: 0.03em; }
+.opening-sub { margin: -0.3rem 0 0.2rem; font-family: var(--font-display); color: var(--ink-soft); letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.8rem; }
+.opening p { margin: 0; line-height: 1.45; }
+.opening-choices { display: flex; flex-direction: column; gap: 0.55rem; width: 100%; margin-top: 0.6rem; }
+.opening-choices .g-primary, .opening-choices .as-btn { align-self: stretch; min-height: var(--tap); font-size: 1rem; }
 
 /* --- location chips (tap → pan + pulse on the stage) ---------------------------------- */
 .loc-chip {
@@ -1067,3 +1083,29 @@ html[data-ui='v2'] .wizard .wizard-nav .die:disabled { visibility: hidden; }
 .ms-lbl { font-weight: 600; }
 .ms-row { display: inline-flex; align-items: center; gap: 0.3rem; }
 .ms-warn { flex-basis: 100%; color: var(--harkonnen); font-size: 0.78rem; }
+
+/* Turn-owned action phase: "Take your action" leads your turn; the strip versions are compact. */
+.at-open { align-self: stretch; justify-content: center; }
+.at-open.compact { align-self: auto; }
+.g-dice.compact { display: flex; gap: 0.25rem; }
+.g-dice.compact .g-die { min-width: 2.6rem; min-height: 2.6rem; padding: 0.3rem; }
+.task-panel .g-dice { margin-top: 0.1rem; }
+
+/* The garrison table in the docked panel (~400px): the compact phone layout, always. */
+.task-panel .garrison-entry { font-size: 0.76rem; }
+.task-panel .garrison-entry .gl-long { display: none; }
+.task-panel .garrison-entry .gl-short { display: inline; }
+.task-panel .garrison-entry td { padding: 0.25rem 0.05rem; }
+.task-panel .garrison-entry .mini-stepper { gap: 0.05rem; }
+.task-panel .garrison-entry .mini-stepper button { width: 1.45rem; height: 1.7rem; min-width: 0; padding: 0; font-size: 0.95rem; }
+.task-panel .garrison-entry .mini-stepper b { min-width: 0.9rem; font-size: 0.9rem; }
+
+/* Narrow turn strip with die faces: title on one line, the 5 faces across the full width. */
+.tp-strip { flex-wrap: wrap; }
+.tp-strip-act:has(.g-dice) { flex: 1 1 100%; }
+.tp-strip-act .g-dice.compact { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+
+.opening-choices .as-btn { justify-content: center; font-family: var(--font-display); font-weight: 700; letter-spacing: 0.04em; }
+
+/* Die faces in the docked panel (~380px): full labels at a tighter size. */
+.task-panel .g-dice:not(.compact) .g-die { font-size: 0.62rem; letter-spacing: 0; }

@@ -22,9 +22,13 @@ truth; the app is the co‑processor.**
 The full‑viewport stage shows all 101 areas as their real traced shapes, colored by terrain with
 sand‑grain texture, deep‑desert ripples, the double‑red impassable walls, air zones — and your whole
 game state as **original hand‑drawn silhouettes** (troopers with stack counts, sietch arches,
-settlement keeps, harvesters, sandworm maws vs wormsign ripples). The spice‑orange **guide bar**
-always shows the one next thing to do; the status ribbon tracks round · phase · supremacy ·
-prescience, and four dock buttons open everything else as bottom sheets.
+settlement keeps, harvesters, sandworm maws vs wormsign ripples). The map and the task each get
+their own space: a **task panel** docked beside the map (under it on narrow screens, where it folds
+to a one‑line turn strip) shows the one next thing to do. In the action phase the current turn owns
+it — "Your turn · Atreides" with one primary action, then "Harkonnen turn · Roll one action die" with
+the die faces. Locations an instruction names are marked on the map and kept in view, with the
+piece to move ringed and an arrow to where it goes. The status ribbon tracks round · phase ·
+supremacy · prescience, and four dock buttons open everything else as bottom sheets.
 
 ![The stage](screenshots/stage.png)
 
@@ -61,12 +65,13 @@ Harkonnen / Corrino card and named‑leader special, with auto‑applicable step
 ![You sheet](screenshots/you-sheet.png)
 ![Turn sheet](screenshots/turn-sheet.png)
 
-### Guided setup & onboarding
-A first‑run welcome offers a step‑by‑step wizard that lays out the physical board — every listed
-area is a tappable chip that pulses the stage — and ends with the matching in‑app game plus a
-"how a round flows" primer.
+### New‑game setup
+The app opens on two choices: **Set up a new game** or **Try the Round 3 demo**. Setup is one
+continuous flow in the task panel, beside the map: each step gives the rulebook instruction and
+marks its areas on the map, and the steps that need data collect it right there — the six
+settlements' starting units and your Secret Objective's three scores. Its last step, **Start
+Round 1**, really starts round 1.
 
-![Guided setup](screenshots/guided-setup.png)
 
 ### Night on Arrakis
 A dark theme for evening play (in the More sheet), swept for contrast across every surface.
@@ -106,8 +111,9 @@ install it to your phone/tablet home screen and it works offline at the table.
   every "where" is picked on the board with **only rule‑legal areas selectable** (moves respect
   sandriding, troop‑transport, and stacking room). All artwork is original: traced area shapes,
   hand‑drawn piece silhouettes, sand texture, the double‑red impassable walls.
-- **Guided setup & onboarding** — a wizard lays out the physical board step by step and teaches the
-  round flow; a phase‑gated walkthrough then drives every round from one stepper.
+- **One continuous setup** — a step‑by‑step flow lays out the physical board, collects the starting
+  units and objective in the steps that ask for them, and ends by starting round 1; the task panel
+  then drives every round, one turn and one primary action at a time.
 - **Quality of life** — sticky status strip (round · phase · supremacy · dice · target ·
   prescience), undo with a full action history, toasts + sound cues for every applied action,
   dark theme, tap‑friendly steppers.
@@ -122,8 +128,8 @@ install it to your phone/tablet home screen and it works offline at the table.
 
 You play **Atreides** on the table. The app models the board state the AI rules need, then on the
 Harkonnen turn it reads that state and decides their action. You keep the app and the board in sync
-by tapping areas on the stage (the area sheet edits everything in place), and the **guide bar**
-walks you through each phase — it always shows the one next thing to do.
+by tapping areas on the stage (the area sheet edits everything in place), and the **task panel**
+walks you through each phase and turn — it always shows the one next thing to do.
 
 ## Getting started
 
@@ -146,7 +152,7 @@ npm run typecheck  # tsc --noEmit
 
 - **React 18 + TypeScript + Vite.** No UI framework dependencies beyond React.
 - `src/engine/` — the **headless, pure‑TS rules engine** (no React import); every rule is unit‑tested.
-- `src/ui2/` — the board‑first UI shell (stage, guide bar, sheets, battle screen).
+- `src/ui2/` — the board‑first UI shell (stage, task panel, setup flow, sheets, battle screen).
 - `src/ui/` — shared React modules (board map, setup wizard, persistence, sound).
 - `src/engine/board.ts` & `boardPositions.ts` — the 101‑area board graph and map coordinates
   (generated; see `scripts/`).

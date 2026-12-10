@@ -5,6 +5,8 @@ import type { GameState } from '../engine/state';
 import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { gameOutcome } from '../engine/victory';
 import { unrevealedGarrisons } from '../engine/revealTokens';
+import { turnOwner, type TurnOwner } from '../engine/actionTurns';
+import { ATREIDES_ACTION_DICE } from '../engine/state';
 
 export interface GuideStep {
   /** Short imperative headline shown in the guide bar. */
@@ -14,8 +16,12 @@ export interface GuideStep {
   /** Primary action: 'begin-round' | 'game-setup' | 'next-phase' | 'next-round' | null (die faces render instead). */
   action: 'begin-round' | 'game-setup' | 'next-phase' | 'next-round' | null;
   actionLabel?: string;
-  /** Render the 5 die faces (action phase). */
+  /** Render the 5 die faces (the Harkonnen turn). */
   showDice?: boolean;
+  /** Action phase: whose turn owns the interface. */
+  turn?: TurnOwner;
+  /** The phase-advance button is a side door, not the next step (styled quietly). */
+  actionQuiet?: boolean;
 }
 
 /** Setup still owed before round 1 can begin (p14–15): the Secret Objective and the flipped
@@ -70,15 +76,38 @@ export function guideFor(s: GameState): GuideStep {
     case 'action_resolution': {
       const avail = harkonnenDiceAvailable(s);
       const used = s.harkonnenDiceUsed ?? 0;
+      const turn = turnOwner(s);
+      if (turn === 'over') {
+        return {
+          now: 'Action phase over',
+          detail: `The Harkonnen resolved their last die (${used}/${avail}) — the phase ends.`,
+          action: 'next-phase',
+          actionLabel: 'Actions done →',
+          turn,
+        };
+      }
+      if (turn === 'harkonnen') {
+        return {
+          now: 'Harkonnen turn · Roll one action die',
+          detail: `Roll 1 unused Harkonnen die and tap the face you rolled — ${avail - used} of ${avail} left.`,
+          action: 'next-phase',
+          actionLabel: 'Actions done →',
+          actionQuiet: true,
+          showDice: true,
+          turn,
+        };
+      }
+      const left = Math.max(0, ATREIDES_ACTION_DICE - (s.atreidesDiceUsed ?? 0));
       return {
-        now: used >= avail ? 'All Harkonnen dice spent' : 'Roll the Harkonnen action die',
+        now: 'Your turn · Atreides',
         detail:
-          used >= avail
-            ? `${used}/${avail} dice resolved this round. Record your own turns, then continue.`
-            : `Tap the face you rolled — ${avail - used} of ${avail} left. You act first — tap Your action for your turns.`,
+          left > 0
+            ? `Take 1 action — ${left} of ${ATREIDES_ACTION_DICE} dice left. The Harkonnen roll after you.`
+            : 'Your dice are spent — take Desert Power or pass to the Harkonnen.',
         action: 'next-phase',
         actionLabel: 'Actions done →',
-        showDice: true,
+        actionQuiet: true,
+        turn,
       };
     }
     case 'desert_hazards':

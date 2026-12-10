@@ -54,7 +54,7 @@ export function VehiclesPanel({ game }: { game: Game }) {
   );
 }
 
-export function HazardsPanel({ game, onReady }: { game: Game; onReady?: (ready: boolean) => void }) {
+export function HazardsPanel({ game, onReady, onMarks }: { game: Game; onReady?: (ready: boolean) => void; onMarks?: (areas: string[]) => void }) {
   const { s, commit } = game;
   const place = useMemo(() => wormsignPlacementAreas(s), [s]);
   const discard = useMemo(() => wormsignsToDiscard(s), [s]);
@@ -72,6 +72,19 @@ export function HazardsPanel({ game, onReady }: { game: Game; onReady?: (ready: 
   // until then the guide's "Hazards done" stays a secondary button so the next step leads.
   const hazardsDone = report != null || (step === 'storms' && targets.length === 0);
   useEffect(() => onReady?.(hazardsDone), [hazardsDone, onReady]);
+  // The areas this step's instruction names, marked on the map.
+  const markKey =
+    step === 'signs'
+      ? [...discard, ...place].join('|')
+      : step === 'resolve'
+        ? s.wormsigns.map((w) => w.area).join('|')
+        : report
+          ? ''
+          : targets.map((t) => t.area).join('|');
+  useEffect(() => {
+    onMarks?.(markKey ? [...new Set(markKey.split('|'))] : []);
+  }, [markKey, onMarks]);
+  useEffect(() => () => onMarks?.([]), [onMarks]);
 
   if (step === 'signs') {
     const nothing = place.length === 0 && discard.length === 0;

@@ -1,7 +1,7 @@
 // v2 app shell: status ribbon · board stage (camera-fill) · guide bar · dock sheets.
 // M1: area sheet with quick edits + rule-filtered move flow. PRD.md is the spec.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import '@fontsource/rajdhani/500.css';
 import '@fontsource/rajdhani/700.css';
 // v1 stylesheet still powers BoardMap internals (extracted fully before M7);
@@ -14,7 +14,7 @@ import { ATREIDES_ACTION_DICE, mustReroll } from '../engine/state';
 import { adviseAtreides } from '../engine/atreidesAdvisor';
 import { AdvisorFloat } from './AdvisorFloat';
 import { RuleInfo } from './RuleInfo';
-import { GuideFloat } from './GuideFloat';
+import { TaskPanel, type PanelTone } from './TaskPanel';
 import { setupRound, startNextRound, nextPhase, SUPREMACY_WIN, PHASE_ORDER } from '../engine/round';
 import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { gameOutcome, PRESCIENCE_MARKERS } from '../engine/victory';
@@ -28,9 +28,9 @@ import { decideHarkonnenAction, ensureBrainPlan, BRAIN_LABELS, type BrainId } fr
 import { describeAction, actionHeadline } from '../ui/describeAction';
 import { areaLabel } from '../ui/describeAction';
 import { syncTokenPool } from '../engine/revealTokens';
-import { BoardMap } from '../ui/BoardMap';
+import { BoardMap, type BoardMarks } from '../ui/BoardMap';
 import { Icon, type IconName } from './icons';
-import { guideFor, setupPending } from './flow';
+import { guideFor } from './flow';
 import { useGame } from './useGame';
 import { useFullscreen, toggleFullscreen } from './fullscreen';
 import { Sheet } from './Sheet';
@@ -44,10 +44,12 @@ import { BattleScreen } from './BattleScreen';
 import { YouSheet } from './YouSheet';
 import { VictoryScene } from './VictoryScene';
 import { TurnSheet, type ReserveDeployPick } from './TurnSheet';
-import { SetupWizard } from '../ui/SetupWizard';
 import { play } from '../ui/sound';
 import { VehiclesPanel, HazardsPanel, SpicePanel } from './PhasePanels';
-import { GameSetup } from './GameSetup';
+import { SetupFlow } from './SetupFlow';
+import { turnOwner, endAtreidesTurn, endHarkonnenTurn } from '../engine/actionTurns';
+import { spendAtreidesDie } from '../engine/atreidesTurn';
+import { sampleState } from '../ui/sampleState';
 import { useAtreidesTurn } from './AtreidesTurn';
 import { MoveSplit } from './MoveSplit';
 import { exportState, importState, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
@@ -62,8 +64,8 @@ const DIE: { face: ActionResult; icon: IconName; label: string }[] = [
   { face: 'house', icon: 'house', label: 'House' },
 ];
 
-type SheetId = 'turn' | 'you' | 'log' | 'more' | 'setup' | null;
-const SHEET_LABEL: Record<Exclude<SheetId, null>, string> = { turn: 'Harkonnen', you: 'Atreides', log: 'Log', more: 'More', setup: 'Game setup' };
+type SheetId = 'turn' | 'you' | 'log' | 'more' | null;
+const SHEET_LABEL: Record<Exclude<SheetId, null>, string> = { turn: 'Harkonnen', you: 'Atreides', log: 'Log', more: 'More' };
 
 const PHASE_SHORT: Record<GameState['phase'], string> = {
   start: 'Setup',
@@ -219,8 +221,9 @@ export function App2() {
   const rollDie = (face: ActionResult) => {
     // Refresh the brain's multi-round plan alongside the die spend so it rides the same
     // quiet commit (and therefore save/undo) as the dice accounting.
+    // Rolling the die IS the Harkonnen turn: once it's resolved, it's the Atreides' turn again.
     const next = ensureBrainPlan(
-      { ...s, harkonnenDiceUsed: diceUsed + 1, harkonnenSpentFaces: [...(s.harkonnenSpentFaces ?? []), face] },
+      endHarkonnenTurn({ ...s, harkonnenDiceUsed: diceUsed + 1, harkonnenSpentFaces: [...(s.harkonnenSpentFaces ?? []), face] }),
       brain,
     );
     commit(next, { headline: `Harkonnen die ${diceUsed + 1}/${diceAvail}: ${face}`, quiet: true });
@@ -282,6 +285,15 @@ export function App2() {
     setDirective(null);
   };
   const [battlePair, setBattlePair] = useState<{ atk: string; def: string; faction: 'harkonnen' | 'atreides'; surprise?: boolean } | null>(null);
+  // Your action turn ended: hand the turn to the Harkonnen once this render's commits have landed
+  // (the action's own commit and the hand-off are separate undo steps).
+  const [turnHandoff, setTurnHandoff] = useState(false);
+  useEffect(() => {
+    if (!turnHandoff) return;
+    setTurnHandoff(false);
+    if (s.phase === 'action_resolution' && turnOwner(s) === 'atreides') commit(endAtreidesTurn(s), { headline: 'Harkonnen turn', quiet: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnHandoff]);
   // An area sheet opened by a card's "place" shortcut starts with the Atreides editor open.
   const [areaEdit, setAreaEdit] = useState<'atreides' | null>(null);
   const atTurn = useAtreidesTurn(game, {
@@ -293,6 +305,7 @@ export function App2() {
     },
     openPrescience: () => setSheet('you'),
     toast: (msg) => setToast(msg),
+    turnDone: () => setTurnHandoff(true),
   });
   const [sceneDismissed, setSceneDismissed] = useState(false);
   // One-shot stage focus (pan + pulse) driven by location chips anywhere in the UI.
@@ -302,7 +315,6 @@ export function App2() {
     setAreaOpen(null);
     setStageFocus({ id, nonce: Date.now() });
   };
-  const [wizardOpen, setWizardOpen] = useState(false);
   // Entering a different game (new campaign, load, import): drop every transient surface so the
   // fresh board isn't covered by a sheet/pick/battle left over from the previous one.
   const clearOverlays = () => {
@@ -315,7 +327,7 @@ export function App2() {
     setBattlePair(null);
     atTurn.close();
   };
-  // First visit (no saved game yet): offer the guided setup once.
+  // First visit (no saved game yet): open on the choice between a new game and the demo.
   const [welcome, setWelcome] = useState(() => {
     try {
       return !localStorage.getItem('dwfa.state.v1') && !localStorage.getItem('dwfa.v2.welcomed');
@@ -323,6 +335,10 @@ export function App2() {
       return false;
     }
   });
+  const loadDemo = () => {
+    game.loadGame(sampleState());
+    setToast('Round 3 demo loaded');
+  };
   const dismissWelcome = () => {
     setWelcome(false);
     try {
@@ -410,7 +426,7 @@ export function App2() {
   };
 
   const onGuideAction = () => {
-    if (guide.action === 'game-setup') setSheet('setup');
+    if (guide.action === 'game-setup') return; // the setup flow owns the panel until round 1 starts
     else if (guide.action === 'begin-round') commit(setupRound(s), { headline: `Round ${s.round} begun` });
     else if (guide.action === 'next-phase') {
       const n = nextPhase(s.phase);
@@ -420,6 +436,325 @@ export function App2() {
       commit(startNextRound(s).state, { headline: `Round ${s.round + 1} begun` });
     }
   };
+
+
+  // --- the task panel: who owns the moment, and its one primary action ----------------------
+  const turn = s.phase === 'action_resolution' && !outcome.winner ? turnOwner(s) : null;
+  const inSetup = s.round === 1 && s.phase === 'start' && !outcome.winner;
+  // Areas the current instruction names (setup steps, hazards), marked on the map.
+  const [setupMarks, setSetupMarks] = useState<BoardMarks | null>(null);
+  const onSetupMarks = useCallback((m: BoardMarks | null) => setSetupMarks(m), []);
+  const [hazardMarks, setHazardMarks] = useState<string[]>([]);
+  const onHazardMarks = useCallback((a: string[]) => setHazardMarks(a), []);
+
+  /** Your turn, recorded on the table rather than through "Take your action" (or a pass). */
+  const passTurn = () => {
+    if (atTurn.diceLeft > 0) commit(endAtreidesTurn(spendAtreidesDie(s)), { headline: 'Atreides action', text: 'Resolved on the table — Harkonnen turn' });
+    else commit(endAtreidesTurn(s), { headline: 'Atreides pass', text: 'Harkonnen turn' });
+  };
+
+  const marks: BoardMarks | null = (() => {
+    if (inSetup) return setupMarks;
+    if (movePick) return { pieces: [{ area: movePick.from, faction: movePick.faction }] };
+    if (deployPick) return null;
+    if (leaderTurn) return directiveGlow && directiveGlow.length > 0 ? { areas: directiveGlow } : null;
+    if (directive) {
+      switch (directive.kind) {
+        case 'move': {
+          const to = directive.path[directive.path.length - 1];
+          return { areas: [to], pieces: [{ area: directive.path[0], faction: 'harkonnen' }], arrows: [{ from: directive.path[0], to, faction: 'harkonnen' }] };
+        }
+        case 'attack_sietch':
+          return { areas: [directive.sietch], pieces: [{ area: directive.attacker, faction: 'harkonnen' }], arrows: [{ from: directive.attacker, to: directive.sietch, faction: 'harkonnen' }] };
+        case 'attack_legion':
+          return { areas: [directive.defender], pieces: [{ area: directive.attacker, faction: 'harkonnen' }], arrows: [{ from: directive.attacker, to: directive.defender, faction: 'harkonnen' }] };
+        case 'deploy':
+          return { areas: directive.placements.map((p) => p.settlement) };
+        case 'house_replace':
+          return { areas: [directive.legion], pieces: [{ area: directive.legion, faction: 'harkonnen' }] };
+        default:
+          return null;
+      }
+    }
+    if (atTurn.from) return atTurn.fromKind === 'legion' ? { pieces: [{ area: atTurn.from, faction: 'atreides' }] } : { areas: [atTurn.from] };
+    if (s.phase === 'vehicle_placement') {
+      const hv = s.vehicles.filter((v) => v.type === 'harvester').map((v) => v.location);
+      return hv.length > 0 ? { areas: [...new Set(hv)] } : null;
+    }
+    if (s.phase === 'desert_hazards' && hazardMarks.length > 0) return { areas: hazardMarks };
+    return null;
+  })();
+
+  const diceFaces = (compact: boolean) => (
+    <div className={`g-dice${compact ? ' compact' : ''}`} role="group" aria-label="Harkonnen die result">
+      {DIE.map((d) => (
+        <button
+          key={d.face}
+          className="g-die"
+          aria-label={d.label}
+          disabled={diceUsed >= diceAvail || mustReroll(s, d.face)}
+          title={
+            diceUsed >= diceAvail
+              ? 'All Harkonnen dice for this round are spent (adjust in the Harkonnen sheet if needed)'
+              : mustReroll(s, d.face)
+                ? `${d.label} slots are full — roll the die again (solo reroll rule)`
+                : d.label
+          }
+          onClick={() => rollDie(d.face)}
+        >
+          <Icon name={d.icon} size={compact ? 18 : 20} />
+          {!compact && <span>{d.label}</span>}
+        </button>
+      ))}
+    </div>
+  );
+  const takeAction = (compact: boolean) => (
+    <button type="button" className={`g-primary at-open${compact ? ' compact' : ''}`} data-testid="at-open" onClick={atTurn.open}>
+      <Icon name="prescience" size={16} /> Take your action
+      {!compact && (
+        <span className="at-open-sub">{atTurn.diceLeft > 0 ? `${atTurn.diceLeft} di${atTurn.diceLeft === 1 ? 'e' : 'ce'} left` : 'no dice — Desert Power?'}</span>
+      )}
+    </button>
+  );
+  const guideButton = (quiet: boolean) =>
+    guide.action ? (
+      <button className={quiet ? 'g-quiet' : 'g-primary'} onClick={onGuideAction}>
+        {guide.actionLabel}
+      </button>
+    ) : null;
+
+  const task: { key: string; tone: PanelTone; title: string; strip?: React.ReactNode; compact?: boolean; body: React.ReactNode } = (() => {
+    if (directive) {
+      return {
+        key: 'directive',
+        tone: 'harkonnen',
+        title: `Harkonnen · ${actionHeadline(directive)}`,
+        body: (
+          <>
+            <span className="tp-kicker">Harkonnen turn</span>
+      <div className="directive-card">
+        <div className="dc-head">
+          <Icon name="leadership" size={16} /> {actionHeadline(directive)}
+        </div>
+        <p className="dc-text">
+          {directive.kind === 'attack_sietch' ? (
+            <>Attack the sietch at <AreaRef id={directive.sietch} /> with the legion in <AreaRef id={directive.attacker} />{directive.useOrnithopter ? ' (troop-transport)' : ''}.</>
+          ) : directive.kind === 'attack_legion' ? (
+            <>Attack the Atreides legion in <AreaRef id={directive.defender} /> with the legion in <AreaRef id={directive.attacker} />.</>
+          ) : directive.kind === 'move' ? (
+            <>Move the legion from <AreaRef id={directive.path[0]} /> to <AreaRef id={directive.path[directive.path.length - 1]} />.</>
+          ) : directive.kind === 'deploy' ? (
+            <>Deploy{directive.placements.map((pl, i) => (
+              <span key={i}>{i > 0 ? ';' : ''} in <AreaRef id={pl.settlement} /></span>
+            ))} — {describeAction(directive)}</>
+          ) : directive.kind === 'house_replace' ? (
+            <>House: upgrade {directive.count} regular{directive.count === 1 ? '' : 's'} to elite in <AreaRef id={directive.legion} />.</>
+          ) : (
+            describeAction(directive)
+          )}
+          {directive.kind === 'attack_sietch' && directive.useOrnithopter && <RuleInfo id="troop-transport" />}
+          {(directive.kind === 'attack_sietch' || directive.kind === 'attack_legion') && <RuleInfo id="harkonnen-cease" label="attack rules" />}
+          {directive.kind === 'move' && <RuleInfo id="target-sietch" label="why here" />}
+          {directive.kind === 'none' && <RuleInfo id="target-sietch" />}
+        </p>
+        {directiveNote && (
+          <p className="sheet-hint dc-note" data-testid="leader-note">
+            {directiveNote} <RuleInfo id="leader-special" />
+          </p>
+        )}
+        {directive.kind === 'mentat' && <MentatPlay game={game} onDone={() => setDirective(null)} />}
+        <div className="dc-actions">
+          {directive.kind === 'attack_sietch' || directive.kind === 'attack_legion' ? (
+            <button className="g-primary dc-battle" onClick={directiveToBattle}>⚔ To battle</button>
+          ) : isAutoApplied(directive) ? (
+            <button className="g-primary" onClick={confirmDirective}>Confirm &amp; apply</button>
+          ) : directive.kind === 'none' || directive.kind === 'mentat' ? null : (
+            <span className="dc-manual">Resolve this on the board, then record any changes.</span>
+          )}
+          <button className="as-btn" onClick={() => setDirective(null)}>Dismiss</button>
+        </div>
+      </div>
+          </>
+        ),
+      };
+    }
+    if (leaderTurn) {
+      return {
+        key: 'leader',
+        tone: 'harkonnen',
+        title: `Harkonnen · ${leaderTurn.leader}`,
+        body: (
+          <>
+            <span className="tp-kicker">Harkonnen turn</span>
+      <div className="directive-card">
+        <div className="dc-head">
+          <Icon name="leader" size={16} /> {leaderTurn.leader}: special action
+          <RuleInfo id="leader-special" />
+        </div>
+        <LeaderSpecialPlay
+          key={leaderTurn.leader}
+          game={game}
+          leader={leaderTurn.leader}
+          onDone={() => setLeaderTurn(null)}
+          onRegular={leaderToRegular}
+        />
+        <div className="dc-actions">
+          <button className="as-btn" onClick={() => setLeaderTurn(null)}>Dismiss</button>
+        </div>
+      </div>
+          </>
+        ),
+      };
+    }
+    if (deployPick) {
+      return {
+        key: 'deploy',
+        tone: 'harkonnen',
+        title: 'Choose where to deploy',
+        strip: <button className="g-primary" onClick={() => setDeployPick(null)}>Cancel</button>,
+        body: (
+      <>
+        <div className="g-text">
+          <span className="g-now">Choose where to deploy</span>
+          <span className="g-detail">
+            Glowing areas can take the reserve units: live settlements or existing Harkonnen
+            legions with stacking room.
+            <RuleInfo id="move-rules" label="stacking" />
+          </span>
+        </div>
+        <button className="g-primary" onClick={() => setDeployPick(null)}>
+          Cancel
+        </button>
+      </>
+        ),
+      };
+    }
+    if (movePick) {
+      return {
+        key: 'move',
+        tone: movePick.faction === 'atreides' ? 'atreides' : 'harkonnen',
+        title: 'Choose a destination',
+        strip: <button className="g-primary" onClick={() => setMovePick(null)}>Cancel</button>,
+        body: (
+      <>
+        <div className="g-text">
+          <span className="g-now">Choose a destination</span>
+          <span className="g-detail">
+            Glowing areas are the legal moves for the {movePick.faction === 'harkonnen' ? 'Harkonnen' : 'Atreides'} legion at{' '}
+            <AreaRef id={movePick.from} /> (ground, transport or sandride, with stacking room).
+            <RuleInfo id="move-rules" />
+            {movePick.faction === 'harkonnen' && <RuleInfo id="troop-transport" label="transport" />}
+          </span>
+        </div>
+        {(() => {
+          const l = s.legions.find((x) => x.faction === movePick.faction && x.area === movePick.from);
+          return l ? <MoveSplit legion={l} pick={movePick} onChange={setMovePick} /> : null;
+        })()}
+        <button className="g-primary" onClick={() => setMovePick(null)}>
+          Cancel
+        </button>
+      </>
+        ),
+      };
+    }
+    if (atTurn.panel) {
+      return {
+        key: 'at-turn',
+        tone: 'atreides',
+        title: atTurn.pill ?? 'Your turn · Atreides',
+        body: <div className="at-turn" data-testid="at-turn">{atTurn.panel}</div>,
+      };
+    }
+    if (inSetup) {
+      return { key: 'setup', tone: 'neutral', title: 'New game setup', body: <SetupFlow game={game} onMarks={onSetupMarks} /> };
+    }
+    const head = (
+      <div className="g-text">
+        <span className="g-now">{guide.now}</span>
+        {guide.detail && (
+          <span className="g-detail">
+            {guide.detail}
+            {turn === 'harkonnen' && <> <RuleInfo id="harkonnen-dice" /></>}
+            {(turn === 'atreides' || turn === 'over') && <> <RuleInfo id="action-turns" /></>}
+          </span>
+        )}
+      </div>
+    );
+    if (turn === 'atreides') {
+      return {
+        key: 'turn-atreides',
+        tone: 'atreides',
+        title: guide.now,
+        compact: true,
+        strip: takeAction(true),
+        body: (
+          <>
+            {head}
+            {takeAction(false)}
+            <div className="dc-actions tp-secondary">
+              <button
+                type="button"
+                className="as-btn"
+                data-testid="at-pass"
+                title={atTurn.diceLeft > 0 ? 'You resolved your action on the table: spend 1 die and hand the turn to the Harkonnen' : 'No dice left: hand the turn to the Harkonnen'}
+                onClick={passTurn}
+              >
+                {atTurn.diceLeft > 0 ? 'Done on the table →' : 'Pass →'}
+              </button>
+              {guideButton(true)}
+            </div>
+          </>
+        ),
+      };
+    }
+    if (turn === 'harkonnen') {
+      return {
+        key: `turn-harkonnen-${diceUsed}`,
+        tone: 'harkonnen',
+        title: guide.now,
+        compact: true,
+        strip: diceFaces(true),
+        body: (
+          <>
+            {head}
+            {diceFaces(false)}
+            {DIE.some((d) => mustReroll(s, d.face)) && (
+              <span className="g-detail">
+                A face whose slots are full must be rolled again. <RuleInfo id="reroll" label="reroll" />
+              </span>
+            )}
+            <div className="dc-actions tp-secondary">
+              <button
+                type="button"
+                className="as-btn"
+                onClick={() => commit(endHarkonnenTurn(s), { headline: 'Back to your turn', quiet: true })}
+              >
+                ← Back to my turn
+              </button>
+              {guideButton(true)}
+            </div>
+          </>
+        ),
+      };
+    }
+    const quiet = (panelPhase && !panelReady) || !!guide.actionQuiet;
+    return {
+      key: `phase-${s.phase}-${turn ?? ''}`,
+      tone: outcome.winner ? 'won' : 'neutral',
+      title: guide.now,
+      compact: !panelPhase && s.phase !== 'vehicle_placement',
+      strip: quiet ? undefined : guideButton(false),
+      body: (
+        <>
+          {head}
+          {s.phase === 'vehicle_placement' && <VehiclesPanel game={game} />}
+          {s.phase === 'desert_hazards' && <HazardsPanel game={game} onReady={setPanelReady} onMarks={onHazardMarks} />}
+          {s.phase === 'spice_harvesting' && <SpicePanel game={game} onReady={setPanelReady} />}
+          {guideButton(quiet)}
+        </>
+      ),
+    };
+  })();
 
   const phaseIndex = PHASE_ORDER.indexOf(s.phase);
 
@@ -466,6 +801,7 @@ export function App2() {
         )}
       </header>
 
+      <div className="workspace">
       <main className="stage">
         <BoardMap
           state={s}
@@ -473,7 +809,8 @@ export function App2() {
           center={s.targetSietchId}
           focus={stageFocus}
           highlight={areaOpen}
-          glow={deployDests ? [...deployDests] : moveDests ? [...moveDests] : atTurn.glow ?? directiveGlow ?? undefined}
+          glow={deployDests ? [...deployDests] : moveDests ? [...moveDests] : atTurn.glow ?? undefined}
+          marks={marks}
           picking={!!movePick || !!deployPick || atTurn.picking}
           selectable={deployDests ? (id) => deployDests.has(id) : moveDests ? (id) => moveDests.has(id) : atTurn.glow ? (id) => atTurn.glow!.includes(id) : undefined}
           onSelect={onStageSelect}
@@ -482,164 +819,14 @@ export function App2() {
         {/* The Advisor floats over the map — Atreides business, kept out of the Harkonnen bar. */}
         <AdvisorFloat advice={advice} />
 
-        {/* Guide bar — floats over the map so the board keeps the whole stage; draggable by
-            its grip, collapsible to a pill. Narrates a pick when one is live, else the step. */}
-        <GuideFloat
-          won={!!outcome.winner}
-          pill={directive || leaderTurn ? 'Directive' : deployPick ? 'Deploying' : movePick ? 'Moving' : atTurn.pill ?? guide.now}
-          wakeKey={directive ? 'directive' : leaderTurn ? 'leader' : deployPick ? 'deploy' : movePick ? 'move' : atTurn.active ? 'at-turn' : s.phase}
-        >
-          {directive ? (
-            <div className="directive-card">
-              <div className="dc-head">
-                <Icon name="leadership" size={16} /> {actionHeadline(directive)}
-              </div>
-              <p className="dc-text">
-                {directive.kind === 'attack_sietch' ? (
-                  <>Attack the sietch at <AreaRef id={directive.sietch} /> with the legion in <AreaRef id={directive.attacker} />{directive.useOrnithopter ? ' (troop-transport)' : ''}.</>
-                ) : directive.kind === 'attack_legion' ? (
-                  <>Attack the Atreides legion in <AreaRef id={directive.defender} /> with the legion in <AreaRef id={directive.attacker} />.</>
-                ) : directive.kind === 'move' ? (
-                  <>Move the legion from <AreaRef id={directive.path[0]} /> to <AreaRef id={directive.path[directive.path.length - 1]} />.</>
-                ) : directive.kind === 'deploy' ? (
-                  <>Deploy{directive.placements.map((pl, i) => (
-                    <span key={i}>{i > 0 ? ';' : ''} in <AreaRef id={pl.settlement} /></span>
-                  ))} — {describeAction(directive)}</>
-                ) : directive.kind === 'house_replace' ? (
-                  <>House: upgrade {directive.count} regular{directive.count === 1 ? '' : 's'} to elite in <AreaRef id={directive.legion} />.</>
-                ) : (
-                  describeAction(directive)
-                )}
-                {directive.kind === 'attack_sietch' && directive.useOrnithopter && <RuleInfo id="troop-transport" />}
-                {(directive.kind === 'attack_sietch' || directive.kind === 'attack_legion') && <RuleInfo id="harkonnen-cease" label="attack rules" />}
-                {directive.kind === 'move' && <RuleInfo id="target-sietch" label="why here" />}
-                {directive.kind === 'none' && <RuleInfo id="target-sietch" />}
-              </p>
-              {directiveNote && (
-                <p className="sheet-hint dc-note" data-testid="leader-note">
-                  {directiveNote} <RuleInfo id="leader-special" />
-                </p>
-              )}
-              {directive.kind === 'mentat' && <MentatPlay game={game} onDone={() => setDirective(null)} />}
-              <div className="dc-actions">
-                {directive.kind === 'attack_sietch' || directive.kind === 'attack_legion' ? (
-                  <button className="g-primary dc-battle" onClick={directiveToBattle}>⚔ To battle</button>
-                ) : isAutoApplied(directive) ? (
-                  <button className="g-primary" onClick={confirmDirective}>Confirm &amp; apply</button>
-                ) : directive.kind === 'none' || directive.kind === 'mentat' ? null : (
-                  <span className="dc-manual">Resolve this on the board, then record any changes.</span>
-                )}
-                <button className="as-btn" onClick={() => setDirective(null)}>Dismiss</button>
-              </div>
-            </div>
-          ) : leaderTurn ? (
-            <div className="directive-card">
-              <div className="dc-head">
-                <Icon name="leader" size={16} /> {leaderTurn.leader}: special action
-                <RuleInfo id="leader-special" />
-              </div>
-              <LeaderSpecialPlay
-                key={leaderTurn.leader}
-                game={game}
-                leader={leaderTurn.leader}
-                onDone={() => setLeaderTurn(null)}
-                onRegular={leaderToRegular}
-              />
-              <div className="dc-actions">
-                <button className="as-btn" onClick={() => setLeaderTurn(null)}>Dismiss</button>
-              </div>
-            </div>
-          ) : deployPick ? (
-            <>
-              <div className="g-text">
-                <span className="g-now">Choose where to deploy</span>
-                <span className="g-detail">
-                  Glowing areas can take the reserve units: live settlements or existing Harkonnen
-                  legions with stacking room.
-                  <RuleInfo id="move-rules" label="stacking" />
-                </span>
-              </div>
-              <button className="g-primary" onClick={() => setDeployPick(null)}>
-                Cancel
-              </button>
-            </>
-          ) : movePick ? (
-            <>
-              <div className="g-text">
-                <span className="g-now">Choose a destination</span>
-                <span className="g-detail">
-                  Glowing areas are the legal moves for the {movePick.faction === 'harkonnen' ? 'Harkonnen' : 'Atreides'} legion at{' '}
-                  <AreaRef id={movePick.from} /> (ground, transport or sandride, with stacking room).
-                  <RuleInfo id="move-rules" />
-                  {movePick.faction === 'harkonnen' && <RuleInfo id="troop-transport" label="transport" />}
-                </span>
-              </div>
-              {(() => {
-                const l = s.legions.find((x) => x.faction === movePick.faction && x.area === movePick.from);
-                return l ? <MoveSplit legion={l} pick={movePick} onChange={setMovePick} /> : null;
-              })()}
-              <button className="g-primary" onClick={() => setMovePick(null)}>
-                Cancel
-              </button>
-            </>
-          ) : atTurn.panel ? (
-            <div className="at-turn" data-testid="at-turn">{atTurn.panel}</div>
-          ) : (
-            <>
-              <div className="g-text">
-                <span className="g-now">{guide.now}</span>
-                {guide.detail && (
-                  <span className="g-detail">
-                    {guide.detail}
-                    {guide.showDice && <> <RuleInfo id="harkonnen-dice" /></>}
-                  </span>
-                )}
-              </div>
-              {s.phase === 'vehicle_placement' && <VehiclesPanel game={game} />}
-              {s.phase === 'desert_hazards' && <HazardsPanel game={game} onReady={setPanelReady} />}
-              {s.phase === 'spice_harvesting' && <SpicePanel game={game} onReady={setPanelReady} />}
-              {guide.showDice && !outcome.winner && (
-                <button type="button" className="g-primary at-open" data-testid="at-open" onClick={atTurn.open}>
-                  <Icon name="prescience" size={16} /> Your action
-                  <span className="at-open-sub">{atTurn.diceLeft > 0 ? `${atTurn.diceLeft} di${atTurn.diceLeft === 1 ? 'e' : 'ce'} left` : 'no dice — Desert Power?'}</span>
-                </button>
-              )}
-              {guide.showDice && (
-                <div className="g-dice" role="group" aria-label="Harkonnen die result">
-                  {DIE.map((d) => (
-                    <button
-                      key={d.face}
-                      className="g-die"
-                      disabled={diceUsed >= diceAvail || mustReroll(s, d.face)}
-                      title={
-                        diceUsed >= diceAvail
-                          ? 'All Harkonnen dice for this round are spent (adjust in the Harkonnen sheet if needed)'
-                          : mustReroll(s, d.face)
-                            ? `${d.label} slots are full — roll the die again (solo reroll rule)`
-                            : undefined
-                      }
-                      onClick={() => rollDie(d.face)}
-                    >
-                      <Icon name={d.icon} size={20} />
-                      <span>{d.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {guide.showDice && DIE.some((d) => mustReroll(s, d.face)) && (
-                <span className="g-detail">
-                  A face whose slots are full must be rolled again. <RuleInfo id="reroll" label="reroll" />
-                </span>
-              )}
-              {guide.action && (
-                <button className={panelPhase && !panelReady ? 'g-quiet' : 'g-primary'} onClick={onGuideAction}>
-                  {guide.actionLabel}
-                </button>
-              )}
-            </>
-          )}
-        </GuideFloat>
+        {/* The task panel: docked beside the map (wide) or under it (narrow, foldable to a turn
+            strip). Whatever owns the moment — a directive, a pick, your turn, the Harkonnen roll,
+            a phase step or the new-game setup — fills it, with exactly one primary action. */}
       </main>
+      <TaskPanel tone={task.tone} title={task.title} strip={task.strip} compact={task.compact} wakeKey={task.key}>
+        {task.body}
+      </TaskPanel>
+      </div>
 
       <nav className="dock">
         <DockBtn icon="leadership" label="Harkonnen" tone="hk" on={sheet === 'turn'} onClick={() => setSheet(sheet === 'turn' ? null : 'turn')} />
@@ -702,7 +889,6 @@ export function App2() {
                 )}
               </>
             )}
-            {sheet === 'setup' && <GameSetup game={game} onDone={() => setSheet(null)} />}
             {sheet === 'more' && (
               <>
                 <h2><Icon name="settings" size={18} /> More</h2>
@@ -744,21 +930,31 @@ export function App2() {
                   >
                     <Icon name="prescience" size={16} /> Advisor (suggest my move) {advisorOn ? 'on' : 'off'}
                   </button>
-                  <button onClick={() => { setSheet(null); setWizardOpen(true); }}>
-                    <Icon name="compass" size={16} /> Guided setup
+                  <button
+                    onClick={async () => {
+                      const ok = await ask({
+                        title: 'Set up a new game?',
+                        body: 'This replaces the current game. Save it first under Named saves if you want to come back to it.',
+                        ok: 'Set up a new game',
+                        danger: true,
+                      });
+                      if (ok) { clearOverlays(); startNew(); }
+                    }}
+                  >
+                    <Icon name="objective" size={16} /> New game
                   </button>
                   <button
                     onClick={async () => {
                       const ok = await ask({
-                        title: 'Start a new game?',
-                        body: 'This replaces the current game. Save it first under Named saves if you want to come back to it.',
-                        ok: 'Start new game',
+                        title: 'Load the Round 3 demo?',
+                        body: 'This replaces the current game with a game already in progress, to try the app. Save your game first under Named saves if you want to come back to it.',
+                        ok: 'Load the demo',
                         danger: true,
                       });
-                      if (ok) { clearOverlays(); startNew(); setSheet('setup'); }
+                      if (ok) { clearOverlays(); loadDemo(); }
                     }}
                   >
-                    <Icon name="objective" size={16} /> New game
+                    <Icon name="compass" size={16} /> Round 3 demo
                   </button>
                   <button
                     onClick={() => {
@@ -854,36 +1050,43 @@ export function App2() {
         />
       )}
 
-      <SetupWizard
-        open={wizardOpen}
-        onClose={() => setWizardOpen(false)}
-        onFinish={(next) => {
-          game.loadGame(next);
-          clearOverlays();
-          if (setupPending(next)) setSheet('setup');
-          else setToast('The board is set — begin round 1');
-        }}
-      />
 
       {welcome && (
-        <Sheet label="Welcome" className="welcome" onClose={dismissWelcome}>
-            <h2><Icon name="prescience" size={18} /> First time on Arrakis?</h2>
-            <p className="sheet-hint">
-              You play the Atreides on your physical board; this app runs the Harkonnen AI and always
-              shows the one next thing to do, down in the spice-orange bar.
+        <div className="opening-veil">
+          <div className="opening" role="dialog" aria-label="Start">
+            <Icon name="prescience" size={28} />
+            <h1>Dune: War for Arrakis</h1>
+            <p className="opening-sub">Mahdi solo companion</p>
+            <p>
+              You play the Atreides on your physical board. This app runs the Harkonnen and always shows
+              the one next thing to do.
             </p>
-            <div className="more-rows">
+            <div className="opening-choices">
               <button
+                type="button"
+                className="g-primary"
                 onClick={() => {
                   dismissWelcome();
-                  setWizardOpen(true);
+                  clearOverlays();
+                  startNew();
                 }}
               >
-                <Icon name="compass" size={16} /> Walk me through the setup
+                Set up a new game
               </button>
-              <button onClick={dismissWelcome}>I know the drill — explore the demo</button>
+              <button
+                type="button"
+                className="as-btn"
+                onClick={() => {
+                  dismissWelcome();
+                  clearOverlays();
+                  loadDemo();
+                }}
+              >
+                Try the Round 3 demo
+              </button>
             </div>
-        </Sheet>
+          </div>
+        </div>
       )}
 
       {outcome.winner && !sceneDismissed && (
@@ -893,7 +1096,6 @@ export function App2() {
             setSceneDismissed(false);
             clearOverlays();
             startNew();
-            setSheet('setup');
           }}
           onDismiss={() => setSceneDismissed(true)}
         />

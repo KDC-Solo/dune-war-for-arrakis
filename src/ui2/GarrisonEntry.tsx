@@ -17,11 +17,14 @@ export function GarrisonEntry({
   reveals,
   setReveal,
   renderArea = (id) => AREAS[id]?.name ?? id,
+  onActiveArea,
 }: {
   areas: readonly string[];
   reveals: Record<string, GarrisonReveal>;
   setReveal: (area: string, r: GarrisonReveal) => void;
   renderArea?: (id: string) => ReactNode;
+  /** The settlement whose row the player is entering (marked on the map). */
+  onActiveArea?: (id: string) => void;
 }) {
   return (
     <div className="garrison-wrap">
@@ -38,7 +41,7 @@ export function GarrisonEntry({
           {areas.map((area) => {
             const r = reveals[area] ?? emptyGarrisonReveal();
             return (
-              <tr key={area} className={garrisonRevealed(r) ? 'done' : ''}>
+              <tr key={area} className={garrisonRevealed(r) ? 'done' : ''} onPointerDownCapture={() => onActiveArea?.(area)} onFocusCapture={() => onActiveArea?.(area)}>
                 <td>{renderArea(area)}</td>
                 {FIGURES.map((f) => (
                   <td key={f.key}>

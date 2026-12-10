@@ -221,6 +221,7 @@ export function setupRound(
     harkonnenSpentLeaders: [],
     harkonnenBonusDice: 0,
     atreidesDiceUsed: 0,
+    actionTurn: "atreides",
   };
 
   // Auto-place vehicles for this round so s.vehicles is the single source of truth.

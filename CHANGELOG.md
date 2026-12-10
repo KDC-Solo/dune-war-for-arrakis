@@ -3,6 +3,36 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.16.0] — 2026-12-10
+
+### Changed
+- **The current turn owns the interface.** The action phase no longer shows "roll the Harkonnen
+  die" in the headline while the fine print says you go first. It opens on **Your turn ·
+  Atreides** with one primary action, **Take your action**. Once you've recorded your action (or
+  tapped **Done on the table**, or **Pass** with no dice left), it switches to **Harkonnen turn ·
+  Roll one action die** with the die faces. Resolving that die hands the turn back to you. Once
+  the Harkonnen resolve their last die, it says **Action phase over** and "Actions done" becomes
+  the primary step; until then it's a quiet side door. Turn order follows p17 and solo p38 (ⓘ).
+  "← Back to my turn" undoes a mis-tapped hand-off.
+- **Setup is one continuous flow.** The app opens on **Set up a new game** or **Try the Round 3
+  demo**. The new-game flow runs in the task panel beside the map, one rulebook step at a time.
+  The settlements step collects the six settlements' starting units, and the objective step
+  collects its 3 scores; Next waits until they're entered. The last step's **Start Round 1**
+  really starts round 1 (no separate "Begin round 1"). The old guided-setup wizard and the
+  "Game setup" sheet are gone. More → **New game** and **Round 3 demo** start either path.
+- **The map and the task get their own space.** On wide screens (900px and up) the task panel is
+  docked beside the map; on narrow screens it sits under the map and folds to a one-line **turn
+  strip** (whose turn + the one action: "Take your action", or the 5 die faces). The panel's
+  colour says whose turn it is. It never covers the map, and it replaces the draggable floating
+  guide.
+- **Instructions point at the board.** Locations an instruction names are marked on the map (gold
+  dashed outline) and kept in view while you act. Examples: a Harkonnen move or attack, a
+  deployment, the harvesters to place, the wormsigns and storm targets, the sietches,
+  settlements and stations in setup, and the settlement row you're entering. The piece to move is
+  ringed in its faction's colour, with an arrow to where it goes. The same ring marks the legion
+  you're moving, and your attacker once picked.
+- Toasts show at the top, under the map controls, so they never cover the panel's buttons.
+
 ## [1.15.3] — 2026-12-06
 
 ### Fixed

@@ -6,6 +6,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newGameState } from '../src/engine/newGame';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
+import { openNewGame, completeSetupFlow, harkonnenTurn, actionsDone } from './helpers';
 
 // Track-milestone alerts (supremacy / prescience steps) pop up mid-flow; acknowledge them
 // whenever they get in the way, as a player at the table would.
@@ -16,22 +17,6 @@ test.beforeEach(async ({ page }) => {
     while (await alerts.isVisible()) await alerts.getByRole('button', { name: /^Done/ }).click();
   });
 });
-
-/** Round-1 Game setup sheet (mandatory, p14–15): enter the objective and 2 Regulars per garrison. */
-async function completeSetup(page: Page, goal = '2') {
-  const setup = page.getByTestId('game-setup');
-  await expect(setup).toBeVisible();
-  const goals = setup.locator('.obj-inputs input');
-  for (let i = 0; i < (await goals.count()); i++) await goals.nth(i).fill(goal);
-  const rows = setup.locator('.garrison-entry tbody tr');
-  for (let i = 0; i < (await rows.count()); i++) {
-    const plus = rows.nth(i).getByRole('button', { name: /Regular \+1/ });
-    await plus.click();
-    await plus.click();
-  }
-  await setup.getByRole('button', { name: 'Save setup' }).click();
-  await expect(setup).toBeHidden();
-}
 
 async function seed(page: Page, state: GameState) {
   await page.addInitScript(
@@ -52,19 +37,18 @@ async function expectNoSidewaysScroll(page: Page, where: string) {
 test('mobile: a full round plays through the guide bar without sideways scroll', async ({ page }) => {
   page.on('dialog', (d) => d.accept());
   await page.goto('/');
-  const demo = page.getByRole('button', { name: /I know the drill/ });
-  if (await demo.isVisible().catch(() => false)) await demo.click();
-  await page.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('button', { name: /New game/ }).click();
-  await page.getByRole('button', { name: 'Start new game' }).click();
+  await openNewGame(page);
   await expect(page.locator('.rb-round')).toHaveText('R1');
-  await completeSetup(page);
+  await completeSetupFlow(page, '2', { start: false });
   await expectNoSidewaysScroll(page, 'fresh game');
 
-  await page.getByRole('button', { name: /Begin round 1/ }).click();
+  await page.getByRole('button', { name: 'Start Round 1' }).click();
   await page.getByRole('button', { name: /Vehicles placed/ }).click();
 
+  // Your turn opens the phase, folded to the turn strip on a phone.
+  await expect(page.getByTestId('turn-strip')).toContainText('Your turn · Atreides');
   for (const face of ['Deployment', 'Mentat', 'House']) {
+    await harkonnenTurn(page);
     const dieBtn = page.locator('.g-dice').getByRole('button', { name: face });
     if (!(await dieBtn.isEnabled().catch(() => false))) break;
     await dieBtn.click();
@@ -75,7 +59,7 @@ test('mobile: a full round plays through the guide bar without sideways scroll',
     if (await confirm.isVisible().catch(() => false)) await confirm.click();
     else await card.getByRole('button', { name: 'Dismiss' }).click();
   }
-  await page.getByRole('button', { name: /Actions done/ }).click();
+  await actionsDone(page);
 
   const worms = page.getByRole('button', { name: /Apply wormsigns|Resolve signs|Continue to storms/ });
   if (await worms.isVisible().catch(() => false)) await worms.click();

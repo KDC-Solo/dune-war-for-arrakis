@@ -178,6 +178,14 @@ function clampView(v: View, ox = 0, oy = 0): View {
   };
 }
 
+/** What the current instruction points at: areas it names, the piece to move, and where it goes.
+ *  Drawn above the pieces and kept in view while the player acts. */
+export interface BoardMarks {
+  areas?: readonly string[];
+  pieces?: readonly { area: string; faction: 'harkonnen' | 'atreides' }[];
+  arrows?: readonly { from: string; to: string; faction?: 'harkonnen' | 'atreides' }[];
+}
+
 export interface BoardMapProps {
   /** Area to emphasize (gold pulse + label). */
   highlight?: string | null;
@@ -199,9 +207,11 @@ export interface BoardMapProps {
   selectable?: (id: string) => boolean;
   /** v2 fill mode: area to centre horizontally when the board first opens cropped (phones). */
   center?: string | null;
+  /** v2: the current instruction's areas / piece / move, marked and kept in view. */
+  marks?: BoardMarks | null;
 }
 
-export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, selectable, fill, glow, center }: BoardMapProps) {
+export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, selectable, fill, glow, center, marks }: BoardMapProps) {
   const [hover, setHover] = useState<string | null>(null);
   const [view, setView] = useState<View>({ k: 1, tx: 0, ty: 0 });
   // Area to emphasize STRONGLY (veil + label) right after a locate/find — cleared on first
@@ -245,6 +255,10 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
   }, [fill]);
   const ox = fill ? fit.ox : 0;
   const oy = fill ? fit.oy : 0;
+  // The stage resized (e.g. the task panel opened or folded): keep the view inside the new bounds.
+  useEffect(() => {
+    setView((v) => clampView(v, ox, oy));
+  }, [ox, oy]);
 
   // While maximized, lock page scroll and let Escape restore the inline size.
   useEffect(() => {
@@ -268,6 +282,37 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
     setEmphasis(focus.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.nonce]);
+
+  // Keep what the current instruction names on screen: when the marked areas change and any of
+  // them is outside the visible part of the board, pan (and zoom out only if needed) to show them.
+  const markIds = [...new Set([...(marks?.areas ?? []), ...(marks?.pieces ?? []).map((p) => p.area), ...(marks?.arrows ?? []).flatMap((a) => [a.from, a.to])])];
+  const markKey = markIds.sort().join('|');
+  useEffect(() => {
+    if (markIds.length === 0) return;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const id of markIds) {
+      const pts = AREA_SHAPES[id] ?? (AREA_POSITIONS[id] ? [AREA_POSITIONS[id]] : []);
+      for (const [x, y] of pts) {
+        x0 = Math.min(x0, x * W); x1 = Math.max(x1, x * W);
+        y0 = Math.min(y0, y * H); y1 = Math.max(y1, y * H);
+      }
+    }
+    if (!Number.isFinite(x0)) return;
+    const pad = 24;
+    x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+    setView((v) => {
+      // Visible board rect at the current view (slice fits crop ox/oy off the edges).
+      const vis = (k: number, tx: number, ty: number) => ({
+        l: (ox / 2 - tx) / k, r: (W - ox / 2 - tx) / k, t: (oy / 2 - ty) / k, b: (H - oy / 2 - ty) / k,
+      });
+      const cur = vis(v.k, v.tx, v.ty);
+      if (x0 >= cur.l && x1 <= cur.r && y0 >= cur.t && y1 <= cur.b) return v;
+      const k = Math.max(1, Math.min(v.k, (W - ox) / (x1 - x0), (H - oy) / (y1 - y0)));
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      return clampView({ k, tx: W / 2 - k * cx, ty: H / 2 - k * cy }, ox, oy);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markKey, ox, oy]);
 
   // Active pointers and gesture bookkeeping (refs — no re-render during a drag).
   const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
@@ -747,6 +792,65 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
               </g>
             );
           })}
+
+          {/* Instruction marks: the areas the current step names (gold), the piece it moves
+              (ringed in its faction's colour) and where it goes (arrow). */}
+          {marks && (
+            <g className="map-marks" pointerEvents="none" data-testid="map-marks">
+              {(marks.areas ?? []).map((id) => {
+                const cell = GEO.cells.find((c) => c.id === id);
+                return cell ? (
+                  <g key={`mk-${id}`} className="map-mark-area" data-mark={id}>
+                    <path d={cell.d} fill="rgba(242, 178, 30, 0.2)" stroke="#fff" strokeWidth={5} strokeOpacity={0.7} vectorEffect="non-scaling-stroke" />
+                    <path d={cell.d} fill="none" stroke="#d99000" strokeWidth={3.2} strokeDasharray="7 4" vectorEffect="non-scaling-stroke">
+                      <animate attributeName="stroke-dashoffset" values="0;-22" dur="1.4s" repeatCount="indefinite" />
+                    </path>
+                  </g>
+                ) : null;
+              })}
+              {(marks.arrows ?? []).map((a, i) => {
+                const fromLeg = legionByArea.get(a.from);
+                const [x0, y0] = fromLeg ? at(a.from, 'legion') : xy(a.from);
+                const [x1, y1] = xy(a.to);
+                const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1;
+                const trim = 11 * ps;
+                const sx = x0 + (dx / L) * trim, sy = y0 + (dy / L) * trim;
+                const ex = x1 - (dx / L) * 3 * ps, ey = y1 - (dy / L) * 3 * ps;
+                // A gentle bend so the arrow doesn't sit on top of labels along a straight line.
+                const mx = (sx + ex) / 2 - (dy / L) * L * 0.12, my = (sy + ey) / 2 + (dx / L) * L * 0.12;
+                const col = a.faction === 'atreides' ? '#2f7d3a' : '#9e2436';
+                const d = `M${sx.toFixed(1)},${sy.toFixed(1)} Q${mx.toFixed(1)},${my.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+                // Arrowhead along the curve's end tangent.
+                const tx = ex - mx, ty = ey - my, tl = Math.hypot(tx, ty) || 1;
+                const ux = tx / tl, uy = ty / tl, hs = 7 * ps;
+                const head = `M${ex.toFixed(1)},${ey.toFixed(1)} L${(ex - ux * hs - uy * hs * 0.6).toFixed(1)},${(ey - uy * hs + ux * hs * 0.6).toFixed(1)} L${(ex - ux * hs + uy * hs * 0.6).toFixed(1)},${(ey - uy * hs - ux * hs * 0.6).toFixed(1)} Z`;
+                return (
+                  <g key={`ar-${i}`} className="map-mark-arrow" data-mark-arrow={`${a.from}>${a.to}`}>
+                    <path d={d} fill="none" stroke="#fff" strokeWidth={5.5 * ps} strokeLinecap="round" opacity={0.85} />
+                    <path d={d} fill="none" stroke={col} strokeWidth={2.6 * ps} strokeLinecap="round" strokeDasharray={`${6 * ps} ${4 * ps}`}>
+                      <animate attributeName="stroke-dashoffset" values={`0;${-10 * ps}`} dur="0.9s" repeatCount="indefinite" />
+                    </path>
+                    <path d={head} fill={col} stroke="#fff" strokeWidth={1.2 * ps} strokeLinejoin="round" />
+                  </g>
+                );
+              })}
+              {(marks.pieces ?? []).map((p) => {
+                const e = legionByArea.get(p.area);
+                const [cx, cy] = legionByArea.has(p.area) ? at(p.area, 'legion') : xy(p.area);
+                const both = !!e && e.h > 0 && e.a > 0;
+                const dx = both ? (p.faction === 'harkonnen' ? -7 : 7) * ps : 0;
+                const col = p.faction === 'atreides' ? '#2f7d3a' : '#9e2436';
+                return (
+                  <g key={`pc-${p.area}-${p.faction}`} className="map-mark-piece" data-mark-piece={`${p.area}:${p.faction}`} transform={`translate(${cx + dx} ${cy - 1 * ps})`}>
+                    <circle r={10.5 * ps} fill="none" stroke="#fff" strokeWidth={4 * ps} opacity={0.9} />
+                    <circle r={10.5 * ps} fill="none" stroke={col} strokeWidth={2.2 * ps}>
+                      <animate attributeName="r" values={`${10.5 * ps};${13 * ps};${10.5 * ps}`} dur="1.3s" repeatCount="indefinite" />
+                    </circle>
+                  </g>
+                );
+              })}
+            </g>
+          )}
 
           {/* Strong locate emphasis: dim the rest of the board and label the located area (the gold
               whole-area highlight above marks it). Cleared on first interaction. */}

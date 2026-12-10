@@ -5,6 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newGameState } from '../src/engine/newGame';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
+import { openNewGame, completeSetupFlow, harkonnenTurn } from './helpers';
 
 // Track-milestone alerts (supremacy / prescience steps) pop up mid-flow; acknowledge them
 // whenever they get in the way, as a player at the table would.
@@ -15,22 +16,6 @@ test.beforeEach(async ({ page }) => {
     while (await alerts.isVisible()) await alerts.getByRole('button', { name: /^Done/ }).click();
   });
 });
-
-/** Round-1 Game setup sheet (mandatory, p14–15): enter the objective and 2 Regulars per garrison. */
-async function completeSetup(page: Page, goal = '2') {
-  const setup = page.getByTestId('game-setup');
-  await expect(setup).toBeVisible();
-  const goals = setup.locator('.obj-inputs input');
-  for (let i = 0; i < (await goals.count()); i++) await goals.nth(i).fill(goal);
-  const rows = setup.locator('.garrison-entry tbody tr');
-  for (let i = 0; i < (await rows.count()); i++) {
-    const plus = rows.nth(i).getByRole('button', { name: /Regular \+1/ });
-    await plus.click();
-    await plus.click();
-  }
-  await setup.getByRole('button', { name: 'Save setup' }).click();
-  await expect(setup).toBeHidden();
-}
 
 async function seed(page: Page, state: GameState) {
   await page.addInitScript(
@@ -70,23 +55,25 @@ async function runBattle(page: Page) {
 test('v2: a full round plays through the guide bar', async ({ page }) => {
   page.on('dialog', (d) => d.accept());
   await page.goto('/');
-  // First visit: the welcome sheet offers guided setup — take the demo path here.
-  const demo = page.getByRole('button', { name: /I know the drill/ });
-  if (await demo.isVisible().catch(() => false)) await demo.click();
-  // Fresh game via More sheet.
-  await page.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('button', { name: /New game/ }).click();
-  await page.getByRole('button', { name: 'Start new game' }).click();
+  // First visit: the opening offers a new game or the demo — set up a new game.
+  await openNewGame(page);
   await expect(page.locator('.rb-round')).toHaveText('R1');
-  await completeSetup(page);
+  await completeSetupFlow(page);
 
-  // Round driver in the guide bar.
-  await page.getByRole('button', { name: /Begin round 1/ }).click();
+  // Round driver in the task panel.
   await expect(page.locator('.rb-phase.on')).toHaveText('Vehicles');
   await page.getByRole('button', { name: /Vehicles placed/ }).click();
 
-  // All five dice; handle whichever directive appears.
+  // The action phase opens on your turn: one primary action, no Harkonnen dice yet.
+  const panel = page.getByTestId('task-panel');
+  await expect(panel).toContainText('Your turn · Atreides');
+  await expect(page.locator('.g-dice')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /Actions done/ })).toHaveClass(/g-quiet/);
+
+  // All five dice, alternating with your turns; handle whichever directive appears.
   for (const face of ['Deployment', 'House', 'Mentat', 'Strategy', 'Leadership']) {
+    await harkonnenTurn(page);
+    await expect(panel).toContainText('Harkonnen turn · Roll one action die');
     await page.locator('.g-dice').getByRole('button', { name: face }).click();
     const card = page.locator('.directive-card');
     await expect(card).toBeVisible();
@@ -207,10 +194,9 @@ test('v2: entering the objective and destroying Arrakeen wins the game', async (
   await expect(scene).toBeHidden();
   await expect(page.locator('.rb-round')).toHaveText('R1');
   // The You sheet we won from must be gone — the fresh board is immediately playable.
-  // …and the new campaign opens straight on the mandatory Game setup.
-  await completeSetup(page);
+  // …and the new campaign opens straight on the setup flow.
   await expect(page.locator('.sheet-veil')).toBeHidden();
-  await page.getByRole('button', { name: /Begin round 1/ }).click();
+  await completeSetupFlow(page);
   await expect(page.locator('.rb-phase.on')).toHaveText('Vehicles');
 });
 
@@ -233,6 +219,8 @@ test('v2: a legion moves via the glowing legal destinations', async ({ page }) =
   await page.locator('path[data-area="carthag"]').dispatchEvent('click');
   await page.getByRole('button', { name: /Move/ }).first().click();
   await expect(page.locator('.guide')).toContainText('Choose a destination');
+  // The piece being moved is ringed on the map.
+  await expect(page.locator('[data-mark-piece="carthag:harkonnen"]')).toHaveCount(1);
   await page.locator('path[data-area="arsunt"]').dispatchEvent('click');
   await expect(page.locator('.toast2')).toContainText('Legion moved');
   // Garrison rule: leaving Carthag dropped 2 tokens there.
@@ -367,6 +355,7 @@ test('v2: a difficulty brain can be selected and resolves dice into directives',
   await expect(page.locator('.toast2')).toContainText('Baron');
   await page.locator('.sheet-veil').click({ position: { x: 10, y: 10 } });
   // Roll a die: the Baron brain must produce a directive card like the Mahdi bot does.
+  await harkonnenTurn(page);
   await page.locator('.g-dice').getByRole('button', { name: 'Strategy' }).click();
   await expect(page.locator('.directive-card')).toBeVisible();
   // The choice persists across reloads.
@@ -408,13 +397,9 @@ test('v2: a campaign plays from round 1 until someone wins', async ({ page }) =>
   test.setTimeout(300_000);
   page.on('dialog', (d) => d.accept());
   await page.goto('/');
-  const demo = page.getByRole('button', { name: /I know the drill/ });
-  if (await demo.isVisible().catch(() => false)) await demo.click();
-  await page.getByRole('button', { name: 'More' }).click();
-  await page.getByRole('button', { name: /New game/ }).click();
-  await page.getByRole('button', { name: 'Start new game' }).click();
+  await openNewGame(page);
   await expect(page.locator('.rb-round')).toHaveText('R1');
-  await completeSetup(page);
+  await completeSetupFlow(page);
 
   const scene = page.locator('.victory');
   // Wait until either the named step button or the victory scene appears; click the button if
@@ -427,15 +412,16 @@ test('v2: a campaign plays from round 1 until someone wins', async ({ page }) =>
     return false;
   };
 
-  // Round 1 begins from 'start'; later rounds land directly in Vehicles. Supremacy climbs at
-  // least 1/round, so a decision arrives by round 10.
-  let ended = await stepOrScene(/Begin round 1$/);
+  // The setup flow's Start Round 1 began round 1; later rounds land directly in Vehicles.
+  // Supremacy climbs at least 1/round, so a decision arrives by round 10.
+  let ended = false;
   for (let round = 1; round <= 12 && !ended; round++) {
     if (await stepOrScene(/Vehicles placed/)) break;
 
     let battleBroke = false;
     for (const face of ['Deployment', 'House', 'Mentat', 'Strategy', 'Leadership']) {
-      // The dice pool is limited per round now — stop when the faces disable.
+      // The dice pool is limited per round now — stop when the faces disable (or the phase ends).
+      await harkonnenTurn(page);
       const dieBtn = page.locator('.g-dice').getByRole('button', { name: face });
       if (!(await dieBtn.isEnabled().catch(() => false))) break;
       await dieBtn.click();
@@ -605,6 +591,9 @@ test('v2: Your action → Move glows my legions, moves part of one and spends th
   await page.locator('path[data-area="s1_7"]').dispatchEvent('click');
   await expect(page.getByTestId('at-turn')).toBeHidden();
   expect((await readState(page)).atreidesDiceUsed).toBe(1);
+  // Your turn is over: the panel hands over to the Harkonnen roll.
+  await expect(page.getByTestId('task-panel')).toContainText('Harkonnen turn · Roll one action die');
+  expect((await readState(page)).actionTurn).toBe('harkonnen');
 });
 
 test('v2: Your action → Surprise attack opens the battle with Surprise ticked', async ({ page }) => {
@@ -668,4 +657,41 @@ test('v2: Desert Power from Your action places 2 wormsigns without spending a di
   const after = await readState(page);
   expect(after.wormsigns.map((w) => w.area).sort()).toEqual(['s1_13', 's1_14']);
   expect(after.atreidesDiceUsed).toBe(4);
+  // Desert Power was your turn: the Harkonnen roll next.
+  await expect(page.getByTestId('task-panel')).toContainText('Harkonnen turn');
+});
+
+test('v2: the action phase alternates turns, and the phase advance leads only when it is over', async ({ page }) => {
+  const s = atreidesTurnState();
+  s.targetSietchId = 'gara_kulon';
+  s.harvestingSector = 's3';
+  await seed(page, s);
+  await page.goto('/');
+  const panel = page.getByTestId('task-panel');
+  // Your turn: one primary action; the Harkonnen dice wait; "Actions done" is a quiet side door.
+  await expect(panel).toContainText('Your turn · Atreides');
+  await expect(panel).not.toContainText('Roll');
+  await expect(page.locator('.g-dice')).toHaveCount(0);
+  await expect(panel.locator('.g-primary')).toHaveCount(1);
+  await expect(panel.getByRole('button', { name: /Actions done/ })).toHaveClass(/g-quiet/);
+  // Recorded on the table: 1 die spent, the Harkonnen roll.
+  await page.getByTestId('at-pass').click();
+  await expect(panel).toContainText('Harkonnen turn · Roll one action die');
+  expect((await readState(page)).atreidesDiceUsed).toBe(1);
+  // Back to my turn (a mis-tap) and forward again.
+  await panel.getByRole('button', { name: /Back to my turn/ }).click();
+  await expect(panel).toContainText('Your turn · Atreides');
+  await page.getByTestId('at-pass').click();
+  // Rolling the die is the Harkonnen turn: once its directive is dealt with, it's yours again.
+  await page.locator('.g-dice').getByRole('button', { name: 'Mentat' }).click();
+  await expect(page.locator('.directive-card')).toBeVisible();
+  await expect(panel).toContainText('Harkonnen turn');
+  await page.locator('.directive-card').getByRole('button', { name: 'Dismiss' }).click();
+  await expect(panel).toContainText('Your turn · Atreides');
+  // After the Harkonnen's last die the phase is over and "Actions done" becomes the primary step.
+  const st = await readState(page);
+  await seed(page, { ...st, harkonnenDiceUsed: 99, actionTurn: 'atreides' });
+  await page.reload();
+  await expect(panel).toContainText('Action phase over');
+  await expect(panel.getByRole('button', { name: /Actions done/ })).toHaveClass(/g-primary/);
 });

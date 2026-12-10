@@ -2,6 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { newGameState } from '../engine/newGame';
 import { revealStartingGarrisons, unrevealedGarrisons } from '../engine/revealTokens';
 import { guideFor, setupPending } from './flow';
+import { setupRound } from '../engine/round';
+import { endAtreidesTurn } from '../engine/actionTurns';
+import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 
 const allRevealed = (s: ReturnType<typeof newGameState>) =>
   revealStartingGarrisons(
@@ -41,5 +44,34 @@ describe('round-1 game setup gate (p14–15)', () => {
     const s = newGameState();
     expect(setupPending({ ...s, round: 2 })).toBeNull();
     expect(setupPending({ ...s, phase: 'vehicle_placement' })).toBeNull();
+  });
+});
+
+describe('action phase: the current turn owns the guide', () => {
+  const action = () => ({ ...setupRound(newGameState()), phase: 'action_resolution' as const });
+
+  it('opens on the Atreides turn with no die faces, phase advance quiet', () => {
+    const g = guideFor(action());
+    expect(g.now).toBe('Your turn · Atreides');
+    expect(g.turn).toBe('atreides');
+    expect(g.showDice).toBeFalsy();
+    expect(g.actionQuiet).toBe(true);
+    // One instruction — never "roll for the Harkonnen" alongside "you go first".
+    expect(g.detail).not.toMatch(/roll the Harkonnen/i);
+  });
+
+  it('switches to the Harkonnen roll after your turn', () => {
+    const g = guideFor(endAtreidesTurn(action()));
+    expect(g.now).toBe('Harkonnen turn · Roll one action die');
+    expect(g.showDice).toBe(true);
+    expect(g.actionQuiet).toBe(true);
+  });
+
+  it('makes "Actions done" the primary step only once the Harkonnen dice are spent', () => {
+    const s = action();
+    const g = guideFor({ ...s, harkonnenDiceUsed: harkonnenDiceAvailable(s) });
+    expect(g.turn).toBe('over');
+    expect(g.actionQuiet).toBeFalsy();
+    expect(g.showDice).toBeFalsy();
   });
 });

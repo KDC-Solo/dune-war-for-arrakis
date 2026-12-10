@@ -319,6 +319,10 @@ export interface GameState {
    *  save-compatibility — absent means 0. The pool is ATREIDES_ACTION_DICE (physical dice;
    *  a Bene Gesserit token slotted as a die effectively adds one — adjust the counter). */
   atreidesDiceUsed?: number;
+  /** Whose action turn it is in the Action Resolution phase (p17: alternate, Atreides first; solo
+   *  p38: one Harkonnen die after each Atreides turn). Reset by setupRound. Optional for
+   *  save-compatibility — absent means the Atreides. */
+  actionTurn?: 'atreides' | 'harkonnen';
   /** Named-leader cards whose special action was used this round — flipped facedown until the
    *  round ends (p19). Reset by setupRound. Optional for save-compatibility. */
   harkonnenSpentLeaders?: string[];
