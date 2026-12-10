@@ -332,6 +332,9 @@ export interface GameState {
   /** A Bene Gesserit token sits on your dashboard this round as an extra action die (p33).
    *  Reset by setupRound (an unused one comes back). Optional for save-compatibility. */
   atreidesBgSlotted?: boolean;
+  /** Atreides leader cards whose special action was used this round — flipped facedown until the
+   *  round ends (p19). Reset by setupRound. Optional for save-compatibility. */
+  atreidesSpentLeaders?: string[];
 }
 
 /** Total Harkonnen action dice (component list). */

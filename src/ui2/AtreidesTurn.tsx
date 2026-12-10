@@ -27,6 +27,16 @@ import {
 } from '../engine/atreidesTurn';
 import { desertPowerStatus } from '../engine/round';
 import { ATREIDES_LEADER_NAMES } from '../engine/atreidesLeaders';
+import {
+  ATREIDES_LEADER_SPECIALS,
+  FACE_LABEL,
+  WILD_MAKER,
+  aliaCanDiscard,
+  aliaDiscardHarkonnenDie,
+  leaderSpecial,
+  leaderSpecialStatus,
+  spendLeaderSpecial,
+} from '../engine/atreidesLeaderSpecials';
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../engine/atreidesCards';
 import { areaLabel } from '../ui/describeAction';
 import { RuleInfo } from './RuleInfo';
@@ -37,7 +47,8 @@ type Mode =
   | { kind: 'menu' }
   | { kind: 'move'; n: number; done: string[]; filter: LegionFilter; label: string }
   | { kind: 'attack'; surprise: boolean; filter: LegionFilter; from: string | null; battleLanguage?: boolean }
-  | { kind: 'deploy'; leader: string; tokenOnly?: boolean }
+  | { kind: 'deploy'; leader: string; tokenOnly?: boolean; draw2?: boolean }
+  | { kind: 'leader-pick' }
   | { kind: 'dp' }
   | { kind: 'wormsigns'; left: number }
   | { kind: 'worm-move'; left: number; from: string | null; moved: string[] }
@@ -51,6 +62,8 @@ interface CardState {
   /** Played through "Then, play 1 Planning card" — no die. */
   free: boolean;
   used: number[];
+  /** A Named Leader's special action (its card's shortcuts) rather than a Planning card. */
+  leader?: string;
 }
 
 interface Turn {
@@ -63,6 +76,8 @@ interface Turn {
 }
 
 const ALL_CARDS = [...HOUSE_ATREIDES_CARDS, ...FREMEN_ALLY_CARDS];
+/** Leader specials taken with a die (the Wild Maker's lives under Desert Power). */
+const figureSpecials = ATREIDES_LEADER_SPECIALS.filter((l) => l.leader !== WILD_MAKER);
 const cardName = (id: string) => ALL_CARDS.find((c) => c.id === id)?.name ?? id;
 const VARIANT: Record<string, string> = { _a: ' (A)', _b: ' (B)', _c: ' (C)' };
 const optionLabel = (c: (typeof ALL_CARDS)[number]) => `${c.name}${VARIANT[c.id.slice(-2)] ?? ''}`;
@@ -101,6 +116,13 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
     else end(true);
   };
   const start = (m: Mode, dieOwed = true) => setTurn({ mode: m, dieOwed, card: null });
+  /** Take a leader's special: spend the die (not for the Wild Maker — that's Desert Power), flip
+   *  the card for the round, and show its shortcuts. */
+  const takeLeader = (leader: string, die: boolean) => {
+    const next = spendLeaderSpecial(die ? spendAtreidesDie(s) : s, leader);
+    commit(next, { headline: `${leader} — special action`, text: leaderSpecial(leader)?.text ?? '' });
+    setTurn({ mode: { kind: 'card' }, dieOwed: false, acted: true, card: { id: '', played: true, free: false, used: [], leader } });
+  };
 
   // --- board wiring --------------------------------------------------------------------------
   const movers = useMemo(
@@ -220,6 +242,11 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return setMode({ kind: 'place', where: t.where, what: t.what });
       case 'deploy-token':
         return setMode({ kind: 'deploy', leader: '', tokenOnly: true });
+      case 'deploy':
+        return setMode({ kind: 'deploy', leader: 'naib', draw2: t.draw2 });
+      case 'hk-discard-die':
+        commit(aliaDiscardHarkonnenDie(s), { headline: 'Alia', text: 'Discarded 1 unused Harkonnen die' });
+        return;
       case 'desert-power':
         return setMode({ kind: 'dp' });
       case 'wormsigns':
@@ -276,6 +303,13 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                 commit(spendAtreidesDie(s), { headline: 'Atreides: Mentat', text: 'Draw 2 Planning cards (same deck or 1 from each — choose before drawing)' });
                 end(true);
               }, noDie)}
+              {menuBtn(
+                'Leader special',
+                'Matching die (or House) · a leader card\'s special action',
+                () => setMode({ kind: 'leader-pick' }),
+                noDie || (!figureSpecials.some((l) => leaderSpecialStatus(s, l.leader).available) && 'No leader special available'),
+                'at-leader',
+              )}
               {menuBtn('Play a card', 'Any die · Planning card', () => setTurn({ mode: { kind: 'card' }, dieOwed: true, card: { id: '', played: false, free: false, used: [] } }), noDie, 'at-card')}
               {menuBtn('Desert Power', `No die · ${dp.available ? `${dp.left} available` : 'needs fewer unused dice than the Harkonnen'}`, () => start({ kind: 'dp' }, false), !dp.available && 'Not available — you need fewer unused dice than the Harkonnen', 'at-dp')}
             </div>
@@ -328,7 +362,14 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       case 'deploy':
         panel = (
           <>
-            {head(mode.tokenOnly ? 'Place a Deployment token' : 'Deploy', mode.tokenOnly ? 'Draw a random Deployment token, then tap the sietch.' : 'Draw a random Deployment token and look at it. Choose the leader, then tap the sietch.')}
+            {head(
+              mode.tokenOnly ? 'Place a Deployment token' : 'Deploy',
+              mode.tokenOnly
+                ? 'Draw a random Deployment token, then tap the sietch.'
+                : mode.draw2
+                  ? 'Draw 2 Deployment tokens, keep 1 and shuffle the other back. Choose the leader, then tap the sietch.'
+                  : 'Draw a random Deployment token and look at it. Choose the leader, then tap the sietch.',
+            )}
             {!mode.tokenOnly && <label className="at-leader">
               Leader
               <select className="ts-select" value={mode.leader} onChange={(e) => setMode({ ...mode, leader: e.target.value })}>
@@ -351,6 +392,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
               {menuBtn('Place 2 wormsigns', 'Desert areas without wormsign, sandworm or sietch', () => setMode({ kind: 'wormsigns', left: 2 }), desertPowerWormsignAreas(s).length === 0 && 'No legal area', 'at-dp-worms')}
               {menuBtn('Move 2 sandworms', 'Up to 2 desert areas each', () => setMode({ kind: 'worm-move', left: Math.min(2, worms), from: null, moved: [] }), worms === 0 && 'No sandworm on the board')}
               {menuBtn('Sandworm attack', 'Target up to 2 areas away', () => setMode({ kind: 'worm-attack' }), worms === 0 && 'No sandworm on the board')}
+              {menuBtn('Wild Maker special', 'If the Wild Maker is in play: place 1 Sandworm in an empty Desert area', () => takeLeader(WILD_MAKER, false), leaderSpecialStatus(s, WILD_MAKER).reason ?? false, 'at-dp-wildmaker')}
             </div>
             <div className="dc-actions">{cancel}</div>
           </>
@@ -398,8 +440,52 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
           </>
         );
         break;
+      case 'leader-pick':
+        panel = (
+          <>
+            {head('Leader special', <>Spend the die showing the leader's result (or a House die). The card is then spent until next round. <RuleInfo id="leader-specials" /></>)}
+            <div className="at-menu" data-testid="at-leader-menu">
+              {figureSpecials.map((l) => {
+                const st = leaderSpecialStatus(s, l.leader);
+                return (
+                  <span key={l.leader} style={{ display: 'contents' }}>
+                    {menuBtn(`${l.leader} · ${FACE_LABEL[l.face]}`, l.text, () => takeLeader(l.leader, true), !st.available && st.reason!, `at-leader-${l.leader.split(' ')[0].toLowerCase().replace(/[^a-z]/g, '')}`)}
+                  </span>
+                );
+              })}
+            </div>
+            <div className="dc-actions">
+              <button type="button" className="as-btn" onClick={() => setMode({ kind: 'menu' })}>← Back</button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
       case 'card': {
         const card = turn!.card!;
+        if (card.leader) {
+          const sp = leaderSpecial(card.leader)!;
+          panel = (
+            <>
+              {head(`${card.leader} — special action`, <>{FACE_LABEL[sp.face]} card, now spent until next round. <RuleInfo id="leader-specials" /></>)}
+              <p className="ys-cardtext">{sp.text}</p>
+              <div className="at-tools" data-testid="at-card-tools">
+                {sp.tools.map((t, i) => {
+                  const blocked = t.kind === 'hk-discard-die' && !aliaCanDiscard(s) ? 'Not now: you need fewer unused dice than the Harkonnen' : '';
+                  return (
+                    <button key={i} type="button" className={`as-btn${card.used.includes(i) ? ' used' : ''}`} disabled={!!blocked || (t.kind === 'hk-discard-die' && card.used.includes(i))} title={blocked || undefined} onClick={() => runTool(t, i)}>
+                      {card.used.includes(i) ? '✓ ' : ''}{toolLabel(t)}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="dc-actions">
+                <button type="button" className="g-primary" onClick={() => end(true)}>Special resolved</button>
+              </div>
+            </>
+          );
+          break;
+        }
         const tools = card.id ? ATREIDES_CARD_TOOLS[card.id] ?? [] : [];
         const def = ALL_CARDS.find((c) => c.id === card.id);
         panel = (
@@ -467,7 +553,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
     }
   }
 
-  const pill = !mode ? null : mode.kind === 'card' && turn?.card?.id ? cardName(turn.card.id) : 'Your action';
+  const pill = !mode ? null : mode.kind === 'card' && turn?.card?.leader ? turn.card.leader : mode.kind === 'card' && turn?.card?.id ? cardName(turn.card.id) : 'Your action';
   return {
     active: !!turn,
     open: () => setTurn({ mode: { kind: 'menu' }, dieOwed: true, card: null }),

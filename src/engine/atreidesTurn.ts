@@ -137,6 +137,10 @@ export type CardTool =
   | { kind: 'attack'; surprise?: boolean; filter?: LegionFilter }
   | { kind: 'place'; where: PlaceWhere; what: string }
   | { kind: 'deploy-token' }
+  /** Deploy a token + a Leader in a sietch (Chani: draw 2 tokens and keep 1). */
+  | { kind: 'deploy'; draw2?: boolean }
+  /** Alia: discard 1 unused Harkonnen die. */
+  | { kind: 'hk-discard-die' }
   | { kind: 'desert-power' }
   | { kind: 'wormsigns'; n: number }
   | { kind: 'play-card' }
@@ -206,6 +210,10 @@ export function toolLabel(t: CardTool): string {
       return `Place ${t.what}`;
     case 'deploy-token':
       return 'Place 1 Deployment token in a sietch';
+    case 'deploy':
+      return t.draw2 ? 'Deploy 1 of 2 drawn tokens + a Leader' : 'Deploy a token + a Leader';
+    case 'hk-discard-die':
+      return 'Discard 1 unused Harkonnen die';
     case 'desert-power':
       return 'Take a Desert Power action';
     case 'wormsigns':

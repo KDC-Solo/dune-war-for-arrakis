@@ -132,6 +132,12 @@ export const RULES = {
       'Hits on the bot: first remove extra leaders (Bashars first) down to 1, then turn Elites into Regulars, then Sardaukar into Regulars, then remove Regulars — but the last leader dies before the last Regular. The app applies this automatically.',
     source: 'Rulebook p41 — Applying Hits',
   },
+  'leader-specials': {
+    title: 'Leader special actions',
+    body:
+      'Each of your Named Leader cards sits on the dashboard box of one die result. When you spend a matching die (a House die counts as any result), you may take that leader\'s special action instead of a standard one — unless the leader is in the Regeneration Tank. Once it is fully executed, flip the card facedown: it is spent until the start of the next round. Gurney Halleck and the Naibs have none; the Wild Maker\'s sits on the Desert Power box.',
+    source: 'Rulebook p18–19 — Named Leader Special Actions; Atreides Leader cards',
+  },
   'battle-language': {
     title: 'Battle Language',
     body:

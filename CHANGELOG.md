@@ -3,6 +3,34 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.20.0] — 2026-12-10
+
+### Added
+- **Your leaders' special actions (p18–19).** Take your action → **Leader special** lists each
+  Atreides leader with its die result and the special printed on its card:
+  - **Lady Jessica** (Mentat): draw 1, then play 1 card
+  - **Reverend Mother Jessica** (Mentat): draw 2, then play 1 card
+  - **Paul Atreides** (Leadership): place Paul, then move 2 legions with a Leader
+  - **Paul-Muad'Dib** (Leadership): Desert Power, then move or surprise attack
+  - **Stilgar** (Strategy): move 3 legions
+  - **Chani** (Deployment): draw 2 tokens, deploy 1 with a Leader
+  - **Alia** (House): discard 1 unused Harkonnen die if you have fewer, then play 1 card
+
+  Choosing one spends the die, flips the card for the round and gives its board shortcuts (e.g.
+  "Then, play 1 Planning card (no die)"). A leader not on the board, in the Regeneration Tank or
+  already spent this round is shown but unavailable. The **Wild Maker**'s special (place 1
+  Sandworm) is under Desert Power. Spent cards flip back at the start of the next round.
+  ⓘ explains the rule.
+
+### Fixed
+- **The Your action menu was cut off** in the docked panel. A height limit left over from the
+  old floating guide clipped long lists.
+
+### Checked
+- **The Harkonnen leader specials match their cards**, including the solo changes for Thufir
+  Hawat and Gaius Helen Mohiam (p42) and the bot's "use the special whenever possible" (p40).
+  No change needed.
+
 ## [1.19.1] — 2026-12-10
 
 ### Fixed

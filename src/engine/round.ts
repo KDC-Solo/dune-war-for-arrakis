@@ -220,6 +220,7 @@ export function setupRound(
     harkonnenSpentFaces: [],
     // Spent leader cards are refreshed and any Bene Gesserit bonus die goes back (p19, p42).
     harkonnenSpentLeaders: [],
+    atreidesSpentLeaders: [],
     harkonnenBonusDice: 0,
     atreidesDiceUsed: 0,
     actionTurn: "atreides",

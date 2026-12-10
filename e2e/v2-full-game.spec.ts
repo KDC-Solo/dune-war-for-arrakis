@@ -676,6 +676,31 @@ test('v2: a Battle Language surprise attack caps the Harkonnen at 4 dice in the 
   await expect(bs).toContainText('Roll 4 Atreides and 5 Harkonnen dice');
 });
 
+test('v2: Lady Jessica\'s special (Mentat): draw 1, then play a card for free; the card is spent', async ({ page }) => {
+  const s = atreidesTurnState();
+  s.legions = s.legions.map((l) => (l.area === 's1_11' ? { ...l, leaders: [{ kind: 'named', faction: 'atreides', name: 'Lady Jessica' }] } : l));
+  await seed(page, s);
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-leader').click();
+  const menu = page.getByTestId('at-leader-menu');
+  // Leaders not on the board are listed but unavailable.
+  await expect(menu.getByTestId('at-leader-stilgar')).toBeDisabled();
+  await menu.getByTestId('at-leader-lady').click();
+  let st = await readState(page);
+  expect(st.atreidesDiceUsed).toBe(1);
+  expect(st.atreidesSpentLeaders).toEqual(['Lady Jessica']);
+  const tools = page.getByTestId('at-card-tools');
+  await expect(page.getByTestId('at-turn')).toContainText('Draw 1 Planning card. Then, play 1 Planning card.');
+  await tools.getByRole('button', { name: /play 1 Planning card/ }).click();
+  await page.getByTestId('at-card-pick').selectOption('battle_language');
+  await page.getByTestId('at-card-play').click();
+  st = await readState(page);
+  expect(st.atreidesDiceUsed).toBe(1); // the played card was free
+  await page.getByRole('button', { name: 'Card resolved' }).click();
+  await expect(page.getByTestId('task-panel')).toContainText('Harkonnen turn');
+});
+
 test('v2: Desert Power from Your action places 2 wormsigns without spending a die', async ({ page }) => {
   const s = atreidesTurnState();
   s.atreidesDiceUsed = 4; // 0 unused vs the Harkonnen's dice → Desert Power available

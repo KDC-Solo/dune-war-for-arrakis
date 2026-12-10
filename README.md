@@ -63,7 +63,9 @@ The You sheet tracks the Atreides: action dice (with the **Desert Power gate** c
 prescience dials and your Secret Objective, testing stations, sietch reveals, settlement
 destruction, your **Bene Gesserit tokens** (you start with 1; Supremacy 4 and 7 add one; place one
 at the start of an action phase for a 5th die that round) — and a reference for **all 36 of your
-planning cards**. The log is saved with the game, so it survives a reload.
+planning cards**. Take your action offers each leader's **special action** from its card
+(Lady Jessica, Paul, Stilgar, Chani, Alia, …), spent for the round once used. The log is saved
+with the game, so it survives a reload.
 The Turn sheet mirrors it for the Harkonnen: imperium markers, the reserve, and every House
 Harkonnen / Corrino card and named‑leader special, with auto‑applicable steps.
 
