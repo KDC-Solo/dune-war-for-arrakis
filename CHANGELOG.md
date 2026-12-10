@@ -3,6 +3,19 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.19.1] — 2026-12-10
+
+### Fixed
+- **Battle Language caps the Harkonnen at 4 dice in the first round.** The card ("in the first
+  round, your opponent cannot roll more than 4 Combat dice") wasn't applied, so the battle screen
+  could ask for 5 or 6 Harkonnen dice.
+  - **Applying it:** a Battle Language attack ticks the cap automatically. In round 1 of any
+    attack you make, a **Battle Language played** checkbox can also set it by hand, even after
+    the dice counts show.
+  - **What it covers:** units, stronghold rank and reinforcement discards all count toward the
+    4. The bot discards only enough cards to reach it (e.g. 3 Elite + 1 card, not 2).
+  - **From round 2:** the usual top-up toward 6 applies again. ⓘ explains the rule.
+
 ## [1.19.0] — 2026-12-10
 
 ### Added

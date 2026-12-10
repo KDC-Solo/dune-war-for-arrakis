@@ -195,6 +195,9 @@ export interface BattleContext {
   reinforcements?: number;
   /** Landsraad ban active → Harkonnen cannot discard reinforcements for dice. */
   landsraadBan?: boolean;
+  /** First-round cap on the Harkonnen's combat dice (Battle Language: "in the first round, your
+   *  opponent cannot roll more than 4 Combat dice"). */
+  harkonnenRound1Cap?: number;
   /** Override for defender casualty choice (defaults to applyDefaultHits). */
   chooseDefenderCasualties?: (defender: Legion, hits: number) => Legion;
 }
@@ -240,6 +243,8 @@ export interface RoundSetup {
   discards: number;
   /** First-round surprise bonus is in effect. */
   surprise: boolean;
+  /** The most dice the Harkonnen may roll this round (6, or a first-round card cap). */
+  harkonnenCap: number;
 }
 
 /** Outcome once the defender is eliminated: 'attacker_won', etc. (the cease check runs each round). */
@@ -288,21 +293,26 @@ export function battleRoundSetup(session: BattleSession): RoundSetup {
   // fighting on (solo criteria: "If a battle starts and there are cards in the reinforcements
   // deck, during each round of the battle, discard as many cards … as necessary for the
   // Harkonnens to reach 6 combat dice") — blocked by the Landsraad ban.
+  // A first-round cap (Battle Language) limits what they may roll, so they only discard up to it.
+  const harkonnenCap =
+    session.rounds === 0 && ctx.harkonnenRound1Cap != null ? Math.min(MAX_COMBAT_DICE, ctx.harkonnenRound1Cap) : MAX_COMBAT_DICE;
   let discards = 0;
   if (!ctx.landsraadBan && session.reinforcements > 0) {
     const harkBase = harkAttacking
       ? combatDiceCount(attUnits)
       : combatDiceCount(defUnits, { defendingSettlementRank: ctx.defenderSettlementRank });
-    discards = Math.max(0, Math.min(session.reinforcements, MAX_COMBAT_DICE - harkBase));
+    discards = Math.max(0, Math.min(session.reinforcements, harkonnenCap - harkBase));
   }
   const surprise = !!ctx.surprise && session.rounds === 0;
   let attackerDice = combatDiceCount(attUnits, { discards: harkAttacking ? discards : 0 });
   if (surprise) attackerDice = Math.min(MAX_COMBAT_DICE, attackerDice + 1);
-  const defenderDice = combatDiceCount(defUnits, {
+  let defenderDice = combatDiceCount(defUnits, {
     defendingSettlementRank: ctx.defenderSettlementRank,
     discards: harkAttacking ? 0 : discards,
   });
-  return { attackerDice, defenderDice, discards, surprise };
+  if (harkAttacking) attackerDice = Math.min(attackerDice, harkonnenCap);
+  else defenderDice = Math.min(defenderDice, harkonnenCap);
+  return { attackerDice, defenderDice, discards, surprise, harkonnenCap };
 }
 
 /**

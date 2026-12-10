@@ -132,6 +132,12 @@ export const RULES = {
       'Hits on the bot: first remove extra leaders (Bashars first) down to 1, then turn Elites into Regulars, then Sardaukar into Regulars, then remove Regulars — but the last leader dies before the last Regular. The app applies this automatically.',
     source: 'Rulebook p41 — Applying Hits',
   },
+  'battle-language': {
+    title: 'Battle Language',
+    body:
+      'House Atreides card: move or make a Surprise Attack with a legion with a Leader. If a battle starts, in its first round your opponent cannot roll more than 4 Combat dice — units, stronghold rank and Harkonnen reinforcement discards all count toward that 4, so the bot discards only enough cards to reach it. From the second round the normal limit of 6 applies again.',
+    source: 'House Atreides Planning card "Battle Language"; Rulebook p24 — Battle Sequence; solo p40 — reinforcements',
+  },
   surprise: {
     title: 'Surprise attack',
     body:

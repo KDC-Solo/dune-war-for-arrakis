@@ -651,6 +651,31 @@ test('v2: Your action → Play a card offers its board shortcuts (Battle Languag
   await expect(page.getByTestId('at-turn')).toBeHidden();
 });
 
+test('v2: a Battle Language surprise attack caps the Harkonnen at 4 dice in the first round', async ({ page }) => {
+  const s = atreidesTurnState();
+  // 3 Elite defenders + 2 reinforcement cards would normally roll 5.
+  s.legions = s.legions.map((l) => (l.area === 's1_12' ? { ...l, units: { regular: 0, elite: 3, special_elite: 0 } } : l));
+  s.decks.reinforcements = 2;
+  await seed(page, s);
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-card').click();
+  await page.getByTestId('at-card-pick').selectOption('battle_language');
+  await page.getByTestId('at-card-play').click();
+  await page.getByTestId('at-card-tools').getByRole('button', { name: /Surprise attack/ }).click();
+  await page.locator('path[data-area="s1_11"]').dispatchEvent('click');
+  await page.locator('path[data-area="s1_12"]').dispatchEvent('click');
+  const bs = page.locator('.battle-screen');
+  await bs.getByRole('button', { name: /Begin battle/ }).click();
+  await expect(bs.getByTestId('bs-battle-language').locator('input')).toBeChecked();
+  // 3 Elite + 1 card = 4 (not 5); the Atreides roll 3 units + 1 surprise.
+  await expect(bs).toContainText('discards 1 this round to reach 4 dice');
+  await expect(bs).toContainText('Roll 4 Atreides and 4 Harkonnen dice');
+  // Unticking restores the usual top-up toward 6.
+  await bs.getByTestId('bs-battle-language').locator('input').uncheck();
+  await expect(bs).toContainText('Roll 4 Atreides and 5 Harkonnen dice');
+});
+
 test('v2: Desert Power from Your action places 2 wormsigns without spending a die', async ({ page }) => {
   const s = atreidesTurnState();
   s.atreidesDiceUsed = 4; // 0 unused vs the Harkonnen's dice → Desert Power available

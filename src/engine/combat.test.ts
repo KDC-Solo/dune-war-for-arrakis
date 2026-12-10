@@ -267,6 +267,41 @@ describe('reinforcements for a DEFENDING Harkonnen legion (Atreides attack)', ()
   });
 });
 
+describe('Battle Language: the Harkonnen roll at most 4 dice in the first round', () => {
+  const attack = (defUnits: number, reinforcements: number, rank?: number) =>
+    beginBattle({
+      attacker: leg({ faction: 'atreides', area: 'sihaya_ridge', units: { regular: 4, elite: 0, special_elite: 0 } }),
+      defender: leg({ units: { regular: 0, elite: defUnits, special_elite: 0 } }),
+      defenderSettlementRank: rank,
+      surprise: true,
+      reinforcements,
+      harkonnenRound1Cap: 4,
+    });
+
+  it('caps the defender at 4 and only discards up to the cap (3 Elite + 1 card)', () => {
+    const setup = battleRoundSetup(attack(3, 2));
+    expect(setup.defenderDice).toBe(4);
+    expect(setup.discards).toBe(1);
+    expect(setup.harkonnenCap).toBe(4);
+    expect(setup.attackerDice).toBe(5); // 4 units + surprise — the Atreides are not capped
+  });
+
+  it('caps units and settlement rank too, with no discards', () => {
+    const setup = battleRoundSetup(attack(3, 2, 2));
+    expect(setup.defenderDice).toBe(4);
+    expect(setup.discards).toBe(0);
+  });
+
+  it('lifts from the second round: back to topping up toward 6', () => {
+    let session = attack(3, 5);
+    session = resolveBattleRound(session, { attacker: { hits: 0, shields: 0 }, defender: { hits: 0, shields: 0 } });
+    const setup = battleRoundSetup(session);
+    expect(setup.harkonnenCap).toBe(6);
+    expect(setup.defenderDice).toBe(6);
+    expect(setup.discards).toBe(3); // 3 Elite + 3 cards (4 left after round 1's 1)
+  });
+});
+
 describe('continue-hit cost (solo p41)', () => {
   const roll1 = { attacker: { hits: 0, shields: 0 }, defender: { hits: 0, shields: 0 } };
   it('the Harkonnen never pay a hit to continue against a sietch', () => {

@@ -62,12 +62,16 @@ function LegionCol({ l, side }: { l: Legion; side: 'harkonnen' | 'atreides' }) {
   );
 }
 
+/** Battle Language: "in the first round, your opponent cannot roll more than 4 Combat dice". */
+const BATTLE_LANGUAGE_CAP = 4;
+
 export function BattleScreen({
   game,
   attackerArea,
   area,
   attackerFaction = 'harkonnen',
   initialSurprise = false,
+  initialBattleLanguage = false,
   onClose,
 }: {
   game: Game;
@@ -79,6 +83,8 @@ export function BattleScreen({
   attackerFaction?: Legion['faction'];
   /** Pre-tick Surprise (a Leadership surprise attack or a card that grants one). */
   initialSurprise?: boolean;
+  /** Pre-tick Battle Language (the attack came from that card): Harkonnen max 4 dice in round 1. */
+  initialBattleLanguage?: boolean;
   onClose: () => void;
 }) {
   const { s, commit } = game;
@@ -108,6 +114,13 @@ export function BattleScreen({
   );
   const [session, setSession] = useState<BattleSession | null>(null);
   const [surprise, setSurprise] = useState(initialSurprise);
+  const [battleLanguage, setBattleLanguage] = useState(initialBattleLanguage);
+  /** Battle Language only exists for the Atreides player; the cap lives on the session's context
+   *  so it can still be ticked once round 1's dice are shown (nothing is rolled yet). */
+  const toggleBattleLanguage = (on: boolean) => {
+    setBattleLanguage(on);
+    setSession((cur) => (cur && cur.rounds === 0 ? { ...cur, ctx: { ...cur.ctx, harkonnenRound1Cap: on ? BATTLE_LANGUAGE_CAP : undefined } } : cur));
+  };
   const [att, setAtt] = useState<RawRoll>(emptyRaw);
   const [def, setDef] = useState<RawRoll>(emptyRaw);
   // Planning cards the Atreides player discards from hand this round (+1 die each, rulebook
@@ -139,6 +152,7 @@ export function BattleScreen({
       // (solo combat criteria: "If a battle starts…"), so pass the deck for both directions.
       reinforcements: s.decks.reinforcements,
       landsraadBan: combatDiceDiscardBanned(s.spice.activeBans),
+      harkonnenRound1Cap: attackerFaction === 'atreides' && battleLanguage ? BATTLE_LANGUAGE_CAP : undefined,
     };
     setSession(beginBattle(ctx));
     setAtt(emptyRaw());
@@ -302,12 +316,19 @@ export function BattleScreen({
                 {banned
                   ? ' — Landsraad ban: no discards.'
                   : setup.discards > 0
-                    ? ` — discards ${setup.discards} this round to reach 6 dice (remove ${setup.discards === 1 ? 'it' : 'them'} from the physical deck).`
+                    ? ` — discards ${setup.discards} this round to reach ${setup.harkonnenCap} dice (remove ${setup.discards === 1 ? 'it' : 'them'} from the physical deck).`
                     : session.reinforcements > 0
                       ? ' — none needed this round.'
                       : ' — empty.'}
                 <RuleInfo id="reinforcements" />
               </p>
+              {atkIsAt && session.rounds === 0 && (
+                <label className="bs-surprise" data-testid="bs-battle-language">
+                  <input type="checkbox" checked={battleLanguage} onChange={(e) => toggleBattleLanguage(e.target.checked)} />
+                  Battle Language played — the Harkonnen roll at most {BATTLE_LANGUAGE_CAP} dice this round
+                  <RuleInfo id="battle-language" />
+                </label>
+              )}
               <div className="bs-rollrow atreides">
                 <strong>Your planning cards</strong>
                 <Count label="Discards" value={atCards} onChange={setAtCards} max={Math.max(0, 6 - atBase)} />
@@ -322,6 +343,7 @@ export function BattleScreen({
                 you roll into its combat strip (a generic Naib/Bashar = 1 hit).
                 {defenseRank ? ` The defender rolls +${defenseRank} for the ${defenderFaction === 'atreides' ? 'sietch' : 'settlement'} rank.` : ''}
                 {setup.surprise ? ' Surprise attack: +1 attacker die this round.' : ''}
+                {setup.harkonnenCap < 6 ? ` Battle Language: the Harkonnen roll at most ${setup.harkonnenCap} this round.` : ''}
                 <RuleInfo id="battle-dice" />
                 <RuleInfo id="harkonnen-hits" label="bot casualties" />
                 {attackerFaction === 'harkonnen' && <RuleInfo id="harkonnen-cease" label="when it stops" />}
