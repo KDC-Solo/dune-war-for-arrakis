@@ -316,8 +316,8 @@ export interface GameState {
    *  absent means the pile is empty / unknown. */
   lastHarkonnenDiscard?: 'house_harkonnen' | 'corrino_ally';
   /** Atreides action dice spent so far this round (reset by setupRound). Optional for
-   *  save-compatibility — absent means 0. The pool is ATREIDES_ACTION_DICE (physical dice;
-   *  a Bene Gesserit token slotted as a die effectively adds one — adjust the counter). */
+   *  save-compatibility — absent means 0. The pool is atreidesDicePool: the 4 dice, plus a placed
+   *  Bene Gesserit token (beneGesserit.ts). */
   atreidesDiceUsed?: number;
   /** Whose action turn it is in the Action Resolution phase (p17: alternate, Atreides first; solo
    *  p38: one Harkonnen die after each Atreides turn). Reset by setupRound. Optional for
@@ -329,6 +329,9 @@ export interface GameState {
   /** Extra Harkonnen action dice taken this round from The Spice Must Flow board when the
    *  Harkonnen gain a Bene Gesserit token (solo p42). Reset by setupRound. */
   harkonnenBonusDice?: number;
+  /** A Bene Gesserit token sits on your dashboard this round as an extra action die (p33).
+   *  Reset by setupRound (an unused one comes back). Optional for save-compatibility. */
+  atreidesBgSlotted?: boolean;
 }
 
 /** Total Harkonnen action dice (component list). */

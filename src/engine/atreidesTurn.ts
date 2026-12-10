@@ -4,7 +4,8 @@
 // board to the legal taps and apply the bookkeeping (die spent, token placed, worm moved).
 
 import type { GameState, Legion } from './state';
-import { ATREIDES_ACTION_DICE, emptyLegion, unitCount } from './state';
+import { emptyLegion, unitCount } from './state';
+import { atreidesDicePool } from './beneGesserit';
 import { ADJACENCY, AREAS } from './board';
 import { legalMoveDestinations, standardNeighbors } from './moveTargets';
 import { stackingLimitFor } from './imperiumBans';
@@ -121,10 +122,10 @@ export function moveSandworm(s: GameState, from: string, to: string): GameState 
 
 /** Spend 1 Atreides action die (capped at the 4 dice). */
 export function spendAtreidesDie(s: GameState): GameState {
-  return { ...s, atreidesDiceUsed: Math.min(ATREIDES_ACTION_DICE + 1, (s.atreidesDiceUsed ?? 0) + 1) };
+  return { ...s, atreidesDiceUsed: Math.min(atreidesDicePool(s) + 1, (s.atreidesDiceUsed ?? 0) + 1) };
 }
 
-export const atreidesDiceLeft = (s: GameState): number => Math.max(0, ATREIDES_ACTION_DICE - (s.atreidesDiceUsed ?? 0));
+export const atreidesDiceLeft = (s: GameState): number => Math.max(0, atreidesDicePool(s) - (s.atreidesDiceUsed ?? 0));
 
 // --- Planning-card shortcuts ---------------------------------------------------------------
 

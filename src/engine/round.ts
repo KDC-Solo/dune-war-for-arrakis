@@ -14,7 +14,7 @@ import type {
   TacticalSector,
   Vehicle,
 } from "./state";
-import { ATREIDES_ACTION_DICE } from "./state";
+import { atreidesDicePool, returnUnusedBeneGesserit } from "./beneGesserit";
 import { availability, harkonnenDiceAvailable } from "./spiceMustFlow";
 import { placeVehicles } from "./vehiclePlacement";
 import { takeAlternating } from "./effectSteps";
@@ -205,7 +205,8 @@ export function setupRound(
   const drawn = takeAlternating(s, "corrino_ally", REINFORCEMENTS_PER_ROUND);
 
   const roundState: GameState = {
-    ...s,
+    // A Bene Gesserit token placed last round but never used comes back (p33).
+    ...returnUnusedBeneGesserit(s),
     decks: {
       ...s.decks,
       planning: drawn.planning,
@@ -292,7 +293,7 @@ export function desertPowerAvailable(s: GameState): boolean {
  */
 export function desertPowerStatus(s: GameState): { atUnused: number; hkUnused: number; available: boolean; left: number } {
   const hkUnused = Math.max(0, harkonnenDiceAvailable(s) - (s.harkonnenDiceUsed ?? 0));
-  const atUnused = Math.max(0, ATREIDES_ACTION_DICE - (s.atreidesDiceUsed ?? 0));
+  const atUnused = Math.max(0, atreidesDicePool(s) - (s.atreidesDiceUsed ?? 0));
   const left = Math.max(0, hkUnused - atUnused);
   return { atUnused, hkUnused, available: left > 0, left };
 }

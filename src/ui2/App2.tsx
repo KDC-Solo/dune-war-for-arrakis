@@ -10,13 +10,14 @@ import '../ui/styles.css';
 import './tokens.css';
 import './shell.css';
 import type { ActionResult, GameState } from '../engine/state';
-import { ATREIDES_ACTION_DICE, mustReroll } from '../engine/state';
+import { mustReroll } from '../engine/state';
+import { atreidesDicePool, atreidesBgHeld, canPlaceBeneGesserit, placeBeneGesserit } from '../engine/beneGesserit';
 import { adviseAtreides } from '../engine/atreidesAdvisor';
 import { AdvisorFloat } from './AdvisorFloat';
 import { RuleInfo } from './RuleInfo';
 import { TaskPanel, type PanelTone } from './TaskPanel';
 import { RoundGlance } from './RoundGlance';
-import { setupRound, startNextRound, nextPhase, SUPREMACY_WIN, PHASE_ORDER } from '../engine/round';
+import { setupRound, startNextRound, nextPhase, SUPREMACY_WIN, PHASE_ORDER, desertPowerStatus } from '../engine/round';
 import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { gameOutcome, PRESCIENCE_MARKERS } from '../engine/victory';
 import { legalMoveDestinations } from '../engine/moveTargets';
@@ -150,7 +151,7 @@ export function App2() {
   }, [advisorOn]);
   const advice = useMemo(
     () =>
-      advisorOn && s.phase === 'action_resolution' && (s.atreidesDiceUsed ?? 0) < ATREIDES_ACTION_DICE
+      advisorOn && s.phase === 'action_resolution' && (s.atreidesDiceUsed ?? 0) < atreidesDicePool(s)
         ? adviseAtreides(s)
         : null,
     [advisorOn, s],
@@ -448,11 +449,22 @@ export function App2() {
   const [hazardMarks, setHazardMarks] = useState<string[]>([]);
   const onHazardMarks = useCallback((a: string[]) => setHazardMarks(a), []);
 
-  /** Your turn, recorded on the table rather than through "Take your action" (or a pass). */
+  /** Your turn, recorded on the table rather than through "Take your action" (or a pass). When
+   *  Desert Power is open, ask first: it takes a turn but spends no die (p33), so a blind "spend 1
+   *  die" would leave you a die short. */
+  const [tableAsk, setTableAsk] = useState(false);
   const passTurn = () => {
-    if (atTurn.diceLeft > 0) commit(endAtreidesTurn(spendAtreidesDie(s)), { headline: 'Atreides action', text: 'Resolved on the table — Harkonnen turn' });
+    if (atTurn.diceLeft > 0 && desertPowerStatus(s).available && !tableAsk) return setTableAsk(true);
+    setTableAsk(false);
+    if (atTurn.diceLeft > 0) commit(endAtreidesTurn(spendAtreidesDie(s)), { headline: 'Atreides action', text: 'Resolved on the table (1 die) — Harkonnen turn' });
     else commit(endAtreidesTurn(s), { headline: 'Atreides pass', text: 'Harkonnen turn' });
   };
+  const passDesertPower = () => {
+    setTableAsk(false);
+    commit(endAtreidesTurn(s), { headline: 'Atreides: Desert Power', text: 'Resolved on the table (no die) — Harkonnen turn' });
+  };
+  // The question belongs to this turn only.
+  useEffect(() => setTableAsk(false), [s.actionTurn, s.phase, s.round]);
 
   const marks: BoardMarks | null = (() => {
     if (inSetup) return setupMarks;
@@ -682,28 +694,62 @@ export function App2() {
       </div>
     );
     if (turn === 'atreides') {
+      // The Bene Gesserit offer is only open before your first action: show the whole panel then
+      // (a phone otherwise folds your turn to the strip and the offer would go unseen).
+      const bgOffer = canPlaceBeneGesserit(s);
       return {
-        key: 'turn-atreides',
+        key: bgOffer ? 'turn-atreides-bg' : 'turn-atreides',
         tone: 'atreides',
         title: guide.now,
-        compact: true,
+        compact: !bgOffer,
         strip: takeAction(true),
         body: (
           <>
             {head}
+            {bgOffer && (
+              <div className="bg-offer" data-testid="bg-offer">
+                <span className="g-detail">
+                  <b>Bene Gesserit token</b> — you hold {atreidesBgHeld(s)}. Before your first action you may
+                  place 1 on your dashboard, on the result with the fewest of your dice: an extra die
+                  this round. <RuleInfo id="bene-gesserit-atreides" />
+                </span>
+                <button
+                  type="button"
+                  className="as-btn"
+                  data-testid="bg-place"
+                  onClick={() => commit(placeBeneGesserit(s), { headline: 'Bene Gesserit token placed', text: `An extra action die this round (${atreidesDicePool(s) + 1} dice)` })}
+                >
+                  Place Bene Gesserit token
+                </button>
+              </div>
+            )}
             {takeAction(false)}
-            <div className="dc-actions tp-secondary">
-              <button
-                type="button"
-                className="as-btn"
-                data-testid="at-pass"
-                title={atTurn.diceLeft > 0 ? 'You resolved your action on the table: spend 1 die and hand the turn to the Harkonnen' : 'No dice left: hand the turn to the Harkonnen'}
-                onClick={passTurn}
-              >
-                {atTurn.diceLeft > 0 ? 'Done on the table →' : 'Pass →'}
-              </button>
-              {guideButton(true)}
-            </div>
+            {tableAsk ? (
+              <div className="table-ask" data-testid="table-ask">
+                <span className="g-detail">
+                  What did you do on the table? Desert Power takes your turn but spends no die.{' '}
+                  <RuleInfo id="desert-power" />
+                </span>
+                <div className="dc-actions">
+                  <button type="button" className="as-btn" onClick={() => setTableAsk(false)}>Cancel</button>
+                  <button type="button" className="as-btn" data-testid="at-pass-dp" onClick={passDesertPower}>Desert Power · no die</button>
+                  <button type="button" className="as-btn" data-testid="at-pass-die" onClick={passTurn}>Used a die</button>
+                </div>
+              </div>
+            ) : (
+              <div className="dc-actions tp-secondary">
+                <button
+                  type="button"
+                  className="as-btn"
+                  data-testid="at-pass"
+                  title={atTurn.diceLeft > 0 ? 'You resolved your action on the table: hand the turn to the Harkonnen' : 'No dice left: hand the turn to the Harkonnen'}
+                  onClick={passTurn}
+                >
+                  {atTurn.diceLeft > 0 ? 'Done on the table →' : 'Pass →'}
+                </button>
+                {guideButton(true)}
+              </div>
+            )}
           </>
         ),
       };

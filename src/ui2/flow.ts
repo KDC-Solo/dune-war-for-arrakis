@@ -6,7 +6,7 @@ import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { gameOutcome } from '../engine/victory';
 import { unrevealedGarrisons } from '../engine/revealTokens';
 import { turnOwner, type TurnOwner } from '../engine/actionTurns';
-import { ATREIDES_ACTION_DICE } from '../engine/state';
+import { atreidesDicePool } from '../engine/beneGesserit';
 
 export interface GuideStep {
   /** Short imperative headline shown in the guide bar. */
@@ -97,12 +97,13 @@ export function guideFor(s: GameState): GuideStep {
           turn,
         };
       }
-      const left = Math.max(0, ATREIDES_ACTION_DICE - (s.atreidesDiceUsed ?? 0));
+      const pool = atreidesDicePool(s);
+      const left = Math.max(0, pool - (s.atreidesDiceUsed ?? 0));
       return {
         now: 'Your turn · Atreides',
         detail:
           left > 0
-            ? `Take 1 action — ${left} of ${ATREIDES_ACTION_DICE} dice left. The Harkonnen roll after you.`
+            ? `Take 1 action — ${left} of ${pool} dice left${s.atreidesBgSlotted ? ' (Bene Gesserit included)' : ''}. The Harkonnen roll after you.`
             : 'Your dice are spent — take Desert Power or pass to the Harkonnen.',
         action: 'next-phase',
         actionLabel: 'Actions done →',

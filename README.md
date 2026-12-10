@@ -61,7 +61,9 @@ The area sheet shows what's there and edits it in place: unit steppers, deployme
 ### Your side of the table
 The You sheet tracks the Atreides: action dice (with the **Desert Power gate** computed live),
 prescience dials and your Secret Objective, testing stations, sietch reveals, settlement
-destruction, the Bene Gesserit rule — and a reference for **all 36 of your planning cards**.
+destruction, your **Bene Gesserit tokens** (you start with 1; Supremacy 4 and 7 add one; place one
+at the start of an action phase for a 5th die that round) — and a reference for **all 36 of your
+planning cards**. The log is saved with the game, so it survives a reload.
 The Turn sheet mirrors it for the Harkonnen: imperium markers, the reserve, and every House
 Harkonnen / Corrino card and named‑leader special, with auto‑applicable steps.
 

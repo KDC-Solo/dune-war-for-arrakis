@@ -15,7 +15,7 @@ import {
 import { scoutingBanned } from '../engine/imperiumBans';
 import { desertPowerStatus } from '../engine/round';
 import { atreidesFigureTally } from '../engine/figureBudget';
-import { ATREIDES_ACTION_DICE } from '../engine/state';
+import { atreidesDicePool, atreidesBgHeld, canPlaceBeneGesserit, placeBeneGesserit } from '../engine/beneGesserit';
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../engine/atreidesCards';
 import { areaLabel } from '../ui/describeAction';
 import { useConfirm } from './Confirm';
@@ -101,7 +101,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
               disabled={(s.atreidesDiceUsed ?? 0) <= 0}
               onClick={() => game.edit({ ...s, atreidesDiceUsed: (s.atreidesDiceUsed ?? 0) - 1 }, 'Atreides dice')}
             >−</button>
-            <b>{s.atreidesDiceUsed ?? 0}/{ATREIDES_ACTION_DICE}</b>
+            <b>{s.atreidesDiceUsed ?? 0}/{atreidesDicePool(s)}</b>
             <button
               type="button"
               aria-label="Atreides dice used +1"
@@ -122,10 +122,40 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
           );
         })()}
       </div>
+      <h3 className="ys-h"><Icon name="token" size={15} /> Bene Gesserit tokens <RuleInfo id="bene-gesserit-atreides" /></h3>
+      <div className="as-tools ys-dice" data-testid="bg-row">
+        <label className="bs-count">
+          Held
+          <span className="mini-stepper">
+            <button
+              type="button"
+              aria-label="Bene Gesserit tokens −1"
+              disabled={atreidesBgHeld(s) <= 0}
+              onClick={() => game.edit({ ...s, beneGesserit: { atreides: atreidesBgHeld(s) - 1, reserve: s.beneGesserit.reserve + 1 } }, 'Bene Gesserit tokens')}
+            >−</button>
+            <b>{atreidesBgHeld(s)}</b>
+            <button
+              type="button"
+              aria-label="Bene Gesserit tokens +1"
+              disabled={s.beneGesserit.reserve <= 0}
+              onClick={() => game.edit({ ...s, beneGesserit: { atreides: atreidesBgHeld(s) + 1, reserve: s.beneGesserit.reserve - 1 } }, 'Bene Gesserit tokens')}
+            >+</button>
+          </span>
+        </label>
+        <span className="sheet-hint">
+          Reserve {s.beneGesserit.reserve}
+          {s.atreidesBgSlotted && ' · 1 on your dashboard this round'}
+        </span>
+        {canPlaceBeneGesserit(s) && (
+          <button type="button" className="as-btn" data-testid="bg-place-sheet" onClick={() => commit(placeBeneGesserit(s), { headline: 'Bene Gesserit token placed', text: 'An extra action die this round' })}>
+            Place on dashboard
+          </button>
+        )}
+      </div>
       <p className="sheet-hint">
         You and the Harkonnen alternate actions (you act first). Desert Power needs fewer unused
-        dice than the Harkonnen — cards granting it directly ignore that. A slotted Bene Gesserit
-        token counts as an extra die (adjust here).
+        dice than the Harkonnen — cards granting it directly ignore that. A Bene Gesserit token placed
+        on your dashboard counts as an extra die.
       </p>
 
       <p className="sheet-hint">How the game ends <RuleInfo id="victory" /></p>

@@ -33,17 +33,46 @@ export interface ApplyLog {
 }
 
 const UNDO_LIMIT = 30;
+/** The chronicle outlives the undo history: a whole game's worth of entries. */
+const LOG_LIMIT = 500;
+export const LOG_KEY = 'dwfa.log.v1';
+
+function isEntry(e: unknown): e is LogEntry {
+  if (!e || typeof e !== 'object') return false;
+  const o = e as Record<string, unknown>;
+  return typeof o.id === 'number' && typeof o.round === 'number' && typeof o.time === 'number' && typeof o.headline === 'string' && typeof o.text === 'string';
+}
+
+/** The saved chronicle (kept across reloads with the saved game); [] if missing or unreadable. */
+export function loadLog(storage: Storage | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): LogEntry[] {
+  try {
+    const raw = storage?.getItem(LOG_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter(isEntry).slice(-LOG_LIMIT) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLog(log: LogEntry[]) {
+  try {
+    localStorage.setItem(LOG_KEY, JSON.stringify(log));
+  } catch {
+    /* private mode / quota: the log just won't survive a reload */
+  }
+}
 
 export function useGame() {
   const [s, setS] = useState<GameState>(() => normalize(loadState() ?? sampleState()));
   const [past, setPast] = useState<GameState[]>([]);
-  const [log, setLog] = useState<LogEntry[]>([]);
+  const [log, setLog] = useState<LogEntry[]>(loadLog);
   const [toast, setToast] = useState<string | null>(null);
-  const nextId = useRef(1);
+  const nextId = useRef(log.reduce((m, e) => Math.max(m, e.id), 0) + 1);
   // Label of the edit burst currently being coalesced (null = last action was a commit/undo/load).
   const editBurst = useRef<string | null>(null);
 
   useEffect(() => saveState(s), [s]);
+  useEffect(() => saveLog(log), [log]);
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 2600);
@@ -55,7 +84,7 @@ export function useGame() {
     editBurst.current = null;
     setPast((p) => [...p.slice(-(UNDO_LIMIT - 1)), s]);
     setLog((h) => [
-      ...h.slice(-(UNDO_LIMIT - 1)),
+      ...h.slice(-(LOG_LIMIT - 1)),
       {
         id: nextId.current++,
         round: s.round,
@@ -81,7 +110,7 @@ export function useGame() {
       editBurst.current = label;
       setPast((p) => [...p.slice(-(UNDO_LIMIT - 1)), s]);
       setLog((h) => [
-        ...h.slice(-(UNDO_LIMIT - 1)),
+        ...h.slice(-(LOG_LIMIT - 1)),
         { id: nextId.current++, round: s.round, time: Date.now(), headline: label, text: '' },
       ]);
     }
@@ -89,12 +118,11 @@ export function useGame() {
   };
 
   const undo = () => {
+    // After a reload the log outlives the undo history: nothing to undo, nothing to unlog.
+    if (past.length === 0) return;
     editBurst.current = null;
-    setPast((p) => {
-      if (p.length === 0) return p;
-      setS(p[p.length - 1]);
-      return p.slice(0, -1);
-    });
+    setS(past[past.length - 1]);
+    setPast(past.slice(0, -1));
     setLog((h) => h.slice(0, -1));
     setToast('Undone');
   };

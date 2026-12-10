@@ -373,6 +373,27 @@ html[data-ui='v2'] body {
   100% { background: transparent; }
 }
 @media (prefers-reduced-motion: reduce) { .tp-rail { animation: none; } }
+/* Start of your first turn: the Bene Gesserit token offer (a quiet, dismissible-by-acting aside). */
+.bg-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--atreides) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--atreides) 30%, transparent);
+}
+/* "Done on the table" asks what it was when Desert Power is open (no die) vs. a die. */
+.table-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-card);
+}
+.table-ask .dc-actions { flex-wrap: wrap; }
 /* Secondary row: side doors (pass, back, end the phase early) — quieter than the one primary. */
 .tp-secondary { justify-content: space-between; flex-wrap: wrap; }
 .g-text { display: flex; flex-direction: column; gap: 0.1rem; }

@@ -110,7 +110,8 @@ export function newGameState(): GameState {
       regenerationTank: [],
     },
 
-    beneGesserit: { atreides: 0, reserve: 5 },
+    // Setup step 16 (p14): you start with 1 Bene Gesserit token; the other 4 form the reserve.
+    beneGesserit: { atreides: 1, reserve: 4 },
 
     atreidesObjective: null,
 

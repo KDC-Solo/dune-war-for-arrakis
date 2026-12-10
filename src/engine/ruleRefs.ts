@@ -216,6 +216,12 @@ export const RULES = {
       'When an Atreides legion ends its move in (or advances into) a station\'s area, remove the station, reveal its symbol and advance that prescience marker 1 step.',
     source: 'Rulebook p31 — Ecological Testing Stations',
   },
+  'bene-gesserit-atreides': {
+    title: 'Your Bene Gesserit tokens',
+    body:
+      'You start with 1 token and take 1 more from the reserve each time the Supremacy marker reaches a Bene Gesserit step (4 and 7). At the start of the Action Resolution phase, after rolling, you may place 1 token (only 1) on an empty dashboard slot — on the result with the fewest of your dice (tie: you choose). It is an extra action die for this round: take that result\'s action, play 1 Planning card, or any other use of a die, and it counts as a die for every dice rule (e.g. Desert Power). Once used it is removed from play. The app counts it as a 5th die; if the round ends with a die unused, it gives the token back.',
+    source: 'Rulebook p33 — Bene Gesserit Tokens; p14 — Setup step 16; p10 — Supremacy Track',
+  },
   'bene-gesserit': {
     title: 'Harkonnen Bene Gesserit tokens',
     body:

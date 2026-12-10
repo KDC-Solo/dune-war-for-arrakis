@@ -4,7 +4,7 @@
 // the docked task panel on wide screens, where the panel has room to spare below a short step.
 
 import type { GameState, TacticalSector } from '../engine/state';
-import { ATREIDES_ACTION_DICE } from '../engine/state';
+import { atreidesDicePool, atreidesBgHeld } from '../engine/beneGesserit';
 import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { TACTICAL_CARDS } from '../engine/round';
 import { Icon } from './icons';
@@ -27,7 +27,9 @@ const RECENT = 3;
 export function RoundGlance({ s, log, onOpenLog }: { s: GameState; log: LogEntry[]; onOpenLog: () => void }) {
   const avail = harkonnenDiceAvailable(s);
   const hkLeft = Math.max(0, avail - (s.harkonnenDiceUsed ?? 0));
-  const atLeft = Math.max(0, ATREIDES_ACTION_DICE - (s.atreidesDiceUsed ?? 0));
+  const pool = atreidesDicePool(s);
+  const atLeft = Math.max(0, pool - (s.atreidesDiceUsed ?? 0));
+  const bg = atreidesBgHeld(s);
   const recent = log.slice(-RECENT).reverse();
   return (
     <section className="glance" data-testid="round-glance" aria-label="This round at a glance">
@@ -44,7 +46,15 @@ export function RoundGlance({ s, log, onOpenLog }: { s: GameState; log: LogEntry
           </>
         )}
         <dt><Icon name="prescience" size={15} /> Your dice</dt>
-        <dd data-testid="glance-at-dice">{atLeft} of {ATREIDES_ACTION_DICE} left</dd>
+        <dd data-testid="glance-at-dice">{atLeft} of {pool} left{s.atreidesBgSlotted ? ' (Bene Gesserit included)' : ''}</dd>
+        {(bg > 0 || s.atreidesBgSlotted) && (
+          <>
+            <dt><Icon name="token" size={15} /> Bene Gesserit</dt>
+            <dd data-testid="glance-bg">
+              {bg} held{s.atreidesBgSlotted ? ' · 1 on your dashboard' : ''} <RuleInfo id="bene-gesserit-atreides" />
+            </dd>
+          </>
+        )}
         <dt><Icon name="leadership" size={15} /> Harkonnen dice</dt>
         <dd data-testid="glance-hk-dice">{hkLeft} of {avail} left</dd>
         <dt><Icon name="house" size={15} /> Reinforcements</dt>

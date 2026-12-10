@@ -33,6 +33,7 @@ export function repairState(s: GameState): GameState {
   if (!Array.isArray(out.testingStations)) out.testingStations = [];
   if (out.trackAlerts !== undefined && !Array.isArray(out.trackAlerts)) out.trackAlerts = [];
   if (out.actionTurn !== undefined && out.actionTurn !== 'atreides' && out.actionTurn !== 'harkonnen') out.actionTurn = 'atreides';
+  if (out.atreidesBgSlotted !== undefined && typeof out.atreidesBgSlotted !== 'boolean') out.atreidesBgSlotted = false;
   return out;
 }
 

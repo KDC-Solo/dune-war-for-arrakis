@@ -45,11 +45,14 @@ test('mobile: a full round plays through the guide bar without sideways scroll',
   await page.getByRole('button', { name: 'Start Round 1' }).click();
   await page.getByRole('button', { name: /Vehicles placed/ }).click();
 
-  // Your turn opens the phase, folded to the turn strip on a phone.
-  await expect(page.getByTestId('turn-strip')).toContainText('Your turn · Atreides');
+  // Your turn opens the phase. A new game holds 1 Bene Gesserit token, so the first turn opens
+  // unfolded with the offer to place it (later turns fold to the turn strip).
+  await expect(page.getByTestId('bg-offer')).toBeVisible();
+  await expect(page.getByTestId('turn-strip')).toHaveCount(0);
   // The round-at-a-glance block is for the docked panel only; the phone keeps the room for the map.
   await expect(page.getByTestId('round-glance')).toHaveCount(0);
-  for (const face of ['Deployment', 'Mentat', 'House']) {
+  for (const [i, face] of ['Deployment', 'Mentat', 'House'].entries()) {
+    if (i === 1) await expect(page.getByTestId('turn-strip')).toContainText('Your turn · Atreides');
     await harkonnenTurn(page);
     const dieBtn = page.locator('.g-dice').getByRole('button', { name: face });
     if (!(await dieBtn.isEnabled().catch(() => false))) break;

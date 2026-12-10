@@ -63,6 +63,9 @@ export async function harkonnenTurn(page: Page) {
   }
   if (!(await pass.isVisible().catch(() => false))) return;
   await pass.click();
+  // With Desert Power open, "Done on the table" asks whether a die was used.
+  const usedDie = page.getByTestId('at-pass-die');
+  if (await usedDie.isVisible().catch(() => false)) await usedDie.click();
   await expect(dice).toBeVisible();
 }
 

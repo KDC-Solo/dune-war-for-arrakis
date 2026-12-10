@@ -12,6 +12,7 @@
 import type { GameState } from './state';
 import { PRESCIENCE_MARKERS } from './victory';
 import { FEYD, RABBAN, THUFIR, leaderStatus } from './leaderEntry';
+import { gainBeneGesserit } from './beneGesserit';
 
 export interface TrackTrigger {
   /** Stable id, e.g. "sup-4" or "pre-3-jihad". */
@@ -30,7 +31,7 @@ const DESERT_LEADER: Record<(typeof PRESCIENCE_MARKERS)[number]['key'], string> 
   jihad: 'Chani enters play.',
 };
 
-const BG = 'Take 1 Bene Gesserit token from the reserve — you may place it on a dashboard slot at the start of an Action Resolution phase.';
+const BG = 'Take 1 Bene Gesserit token from the reserve (the app added it to yours). Place it on your dashboard at the start of an Action Resolution phase for an extra die that round.';
 
 export function trackTriggers(before: GameState, after: GameState): TrackTrigger[] {
   const out: TrackTrigger[] = [];
@@ -98,5 +99,9 @@ export function withTrackAlerts(before: GameState, after: GameState): GameState 
   const fresh = trackTriggers(before, after);
   if (fresh.length === 0) return after;
   const pending = (after.trackAlerts ?? []).filter((a) => !fresh.some((f) => f.id === a.id));
-  return { ...after, trackAlerts: [...pending, ...fresh] };
+  // Supremacy 4 and 7: the Atreides take a Bene Gesserit token from the reserve (p33).
+  const granted = fresh
+    .filter((f) => f.id === 'sup-4' || f.id === 'sup-7')
+    .reduce((g) => gainBeneGesserit(g), after);
+  return { ...granted, trackAlerts: [...pending, ...fresh] };
 }

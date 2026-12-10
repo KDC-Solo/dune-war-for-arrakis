@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.19.0] — 2026-12-10
+
+### Added
+- **Bene Gesserit tokens are supported (p33).**
+  - **Your tokens:** the app counts them. A new game starts you with 1 (setup step 16), and
+    Supremacy 4 and 7 each add one from the reserve automatically.
+  - **Placing one:** on your first turn of an action phase, the task panel offers **Place Bene
+    Gesserit token** (also in the Atreides sheet). It reminds you which slot it goes on, the result
+    with the fewest of your dice.
+  - **The extra die:** the token counts as a 5th die for the round everywhere dice are counted:
+    dice left, the round summary, and the Desert Power gate.
+  - **Round end:** a token never used (a die left over at round end) comes back to you.
+  - The Atreides sheet has a Held stepper for corrections. ⓘ cites p33, p14 and p10.
+
+### Fixed
+- **"Done on the table" no longer charges a die for Desert Power.** Desert Power takes your turn
+  but spends no die. When it's available, the button now asks **Desert Power · no die** or **Used
+  a die** instead of always spending one. Before this fix, a Desert Power done by hand left you a
+  die short.
+- **The log survives a reload.** It's saved with the game, up to 500 entries, and cleared by a
+  new game or load. Undo history still starts fresh after a reload.
+
 ## [1.18.0] — 2026-12-10
 
 ### Added

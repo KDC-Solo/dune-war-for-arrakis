@@ -7,7 +7,7 @@
 
 import { useMemo, useState } from 'react';
 import type { GameState } from '../engine/state';
-import { ATREIDES_ACTION_DICE } from '../engine/state';
+import { atreidesDicePool } from '../engine/beneGesserit';
 import {
   ATREIDES_CARD_TOOLS,
   atreidesAttackers,
@@ -265,7 +265,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         const noDie = diceLeft <= 0 ? 'No action dice left' : false;
         panel = (
           <>
-            {head('Your turn · Atreides', <>Pick what your die does — {diceLeft} of {ATREIDES_ACTION_DICE} left. A House result counts as any of these. The Harkonnen roll once you're done.</>)}
+            {head('Your turn · Atreides', <>Pick what your die does — {diceLeft} of {atreidesDicePool(s)} left. A House result counts as any of these. The Harkonnen roll once you're done.</>)}
             <div className="at-menu" data-testid="at-menu">
               {menuBtn('Move', 'Strategy · 2 different legions', () => start({ kind: 'move', n: 2, done: [], filter: {}, label: 'Strategy: move 2 legions' }), noDie || (!anyMovers({}) && 'No legion can move'), 'at-move')}
               {menuBtn('Move with leaders', 'Leadership · 2 legions with a Leader', () => start({ kind: 'move', n: 2, done: [], filter: { leader: true }, label: 'Leadership: move 2 legions with a Leader' }), noDie || (!anyMovers({ leader: true }) && 'No legion with a Leader can move'))}

@@ -681,14 +681,19 @@ test('v2: the action phase alternates turns, and the phase advance leads only wh
   await expect(page.locator('.g-dice')).toHaveCount(0);
   await expect(panel.locator('.g-primary')).toHaveCount(1);
   await expect(panel.getByRole('button', { name: /Actions done/ })).toHaveClass(/g-quiet/);
-  // Recorded on the table: 1 die spent, the Harkonnen roll.
+  // Recorded on the table with Desert Power open: the app asks — Desert Power spends no die.
   await page.getByTestId('at-pass').click();
+  await expect(page.getByTestId('table-ask')).toBeVisible();
+  await page.getByTestId('at-pass-dp').click();
   await expect(panel).toContainText('Harkonnen turn · Roll one action die');
-  expect((await readState(page)).atreidesDiceUsed).toBe(1);
-  // Back to my turn (a mis-tap) and forward again.
+  expect((await readState(page)).atreidesDiceUsed ?? 0).toBe(0);
+  // Back to my turn (a mis-tap) and forward again — this time a die was used.
   await panel.getByRole('button', { name: /Back to my turn/ }).click();
   await expect(panel).toContainText('Your turn · Atreides');
   await page.getByTestId('at-pass').click();
+  await page.getByTestId('at-pass-die').click();
+  await expect(panel).toContainText('Harkonnen turn · Roll one action die');
+  expect((await readState(page)).atreidesDiceUsed).toBe(1);
   // Rolling the die is the Harkonnen turn: once its directive is dealt with, it's yours again.
   await page.locator('.g-dice').getByRole('button', { name: 'Mentat' }).click();
   await expect(page.locator('.directive-card')).toBeVisible();
@@ -729,10 +734,41 @@ test('v2: the docked panel shows the round at a glance below the step', async ({
   const glance = page.getByTestId('round-glance');
   await expect(glance).toContainText('Gara Kulon');
   await expect(page.getByTestId('glance-at-dice')).toHaveText('4 of 4 left');
-  // Your action (done on the table) spends a die and lands in "Just happened".
+  // Your action (done on the table, a die used) spends a die and lands in "Just happened".
   await page.getByTestId('at-pass').click();
+  await page.getByTestId('at-pass-die').click();
   await expect(page.getByTestId('glance-at-dice')).toHaveText('3 of 4 left');
   await expect(glance).toContainText('Just happened');
   await glance.getByRole('button', { name: /Full log/ }).click();
   await expect(page.locator('.sheet')).toBeVisible();
+});
+
+test('v2: a Bene Gesserit token placed at the start of the phase is a 5th die', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.actionTurn = 'atreides';
+  s.targetSietchId = 'gara_kulon';
+  await seed(page, s);
+  await page.goto('/');
+  // A new game gives you 1 token (setup step 16); your first turn offers to place it.
+  await expect(page.getByTestId('bg-offer')).toContainText('you hold 1');
+  await page.getByTestId('bg-place').click();
+  await expect(page.getByTestId('bg-offer')).toHaveCount(0);
+  await expect(page.getByTestId('task-panel')).toContainText('5 of 5 dice left');
+  await expect(page.getByTestId('glance-at-dice')).toHaveText('5 of 5 left (Bene Gesserit included)');
+  const st = await readState(page);
+  expect(st.atreidesBgSlotted).toBe(true);
+  expect(st.beneGesserit.atreides).toBe(0);
+});
+
+test('v2: the log survives a reload', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dwfa.v2.welcomed', 'yes'));
+  await page.goto('/');
+  await page.getByTestId('at-pass').click();
+  await page.getByTestId('at-pass-die').click();
+  await expect(page.getByTestId('round-glance')).toContainText('Resolved on the table (1 die)');
+  await page.reload();
+  await expect(page.getByTestId('round-glance')).toContainText('Resolved on the table (1 die)');
+  await page.getByRole('button', { name: 'Log', exact: true }).click();
+  await expect(page.locator('.chron')).toContainText('Resolved on the table (1 die)');
 });
