@@ -39,7 +39,7 @@ export const RULES = {
   'target-sietch': {
     title: 'Target Sietch & temporary targets',
     body:
-      'Each round the second tactical card names the Target Sietch the Harkonnen march on. If it is destroyed mid-round, a new card is drawn at once (different sector from the harvesting sector, sietch still in play). If no Harkonnen legion can beat its defenders, the legions temporarily head for the nearest beatable sietch instead.',
+      'Each round two tactical cards are drawn and placed faceup, so you always know them: the first sets the Harkonnen Harvesting Sector, the second names the Target Sietch the Harkonnen march on. If it is destroyed mid-round, a new card is drawn at once (different sector from the harvesting sector, sietch still in play). If no Harkonnen legion can beat its defenders, the legions temporarily head for the nearest beatable sietch instead.',
     source: 'Rulebook p37 — Start of the Round; p40 — Harkonnen Movement Criteria',
   },
   'imperium-bans': {

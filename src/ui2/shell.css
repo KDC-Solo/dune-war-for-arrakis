@@ -270,6 +270,60 @@ html[data-ui='v2'] body {
 }
 .task-panel .g-now { color: var(--tone); }
 .task-panel.tone-neutral .g-now { color: var(--ink); }
+/* Wide: tuck the docked panel away (a corner button) to a slim rail on the right edge. */
+.tp-hide {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--sand-0);
+  color: var(--ink-soft);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.tp-hide:hover { color: var(--ink); border-color: var(--ink-soft); }
+.workspace:has(> .task-panel.rail) { grid-template-columns: minmax(0, 1fr) auto; }
+.task-panel.rail { width: 44px; }
+.tp-rail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 0 0.6rem;
+  border: none;
+  background: none;
+  color: var(--tone);
+  cursor: pointer;
+  min-height: 0;
+  overflow: hidden;
+  animation: rail-nudge 0.9s ease-out both;
+}
+.tp-rail .tp-chev { font-size: 1.1rem; }
+.tp-rail-title {
+  writing-mode: vertical-rl;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.92rem;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 100%;
+}
+.task-panel.tone-neutral .tp-rail { color: var(--ink); }
+@keyframes rail-nudge {
+  0% { background: color-mix(in srgb, var(--tone) 28%, transparent); }
+  100% { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .tp-rail { animation: none; } }
 /* Secondary row: side doors (pass, back, end the phase early) — quieter than the one primary. */
 .tp-secondary { justify-content: space-between; flex-wrap: wrap; }
 .g-text { display: flex; flex-direction: column; gap: 0.1rem; }

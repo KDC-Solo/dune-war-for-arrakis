@@ -3,6 +3,22 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.17.0] — 2026-12-10
+
+### Added
+- **The docked task panel can be tucked away.** On wide screens (900px and up) the › button in
+  the panel's corner hides it to a slim rail on the right edge, and the map takes the room. The
+  rail keeps the current step's title (in the turn's colour) and flashes when the step changes;
+  tap it to bring the panel back. The choice is remembered. Narrow screens keep the fold-down
+  turn strip.
+- **The Vehicles step names the round's tactical cards.** Both cards are drawn faceup (p37), so
+  the panel now says which sietch the Harkonnen are targeting and which sector they harvest, with
+  map links and the ⓘ rule.
+
+### Changed
+- **The target sietch has its own map marker.** It's now a steady crimson crosshair around the
+  sietch, not a gold dashed ring that looked like the (gold, animated) instruction marks.
+
 ## [1.16.0] — 2026-12-10
 
 ### Changed

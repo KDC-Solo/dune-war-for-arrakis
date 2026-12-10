@@ -62,6 +62,13 @@ test('v2: a full round plays through the guide bar', async ({ page }) => {
 
   // Round driver in the task panel.
   await expect(page.locator('.rb-phase.on')).toHaveText('Vehicles');
+  // The faceup tactical cards: the panel names the target sietch, and the map marks it with its
+  // own crosshair (not a gold instruction mark).
+  const tactical = page.getByTestId('round-tactical');
+  await expect(tactical).toContainText('target sietch');
+  const target = await page.getByTestId('target-reticle').getAttribute('data-target');
+  expect(target).toBeTruthy();
+  await expect(tactical.locator('.loc-chip').first()).toBeVisible();
   await page.getByRole('button', { name: /Vehicles placed/ }).click();
 
   // The action phase opens on your turn: one primary action, no Harkonnen dice yet.
@@ -694,4 +701,24 @@ test('v2: the action phase alternates turns, and the phase advance leads only wh
   await page.reload();
   await expect(panel).toContainText('Action phase over');
   await expect(panel.getByRole('button', { name: /Actions done/ })).toHaveClass(/g-primary/);
+});
+
+test('v2: the docked task panel tucks away to a rail and comes back (remembered)', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  await seed(page, s);
+  await page.goto('/');
+  const panel = page.getByTestId('task-panel');
+  await expect(panel).toContainText('Your turn · Atreides');
+  const mapBefore = (await page.locator('.stage').boundingBox())!.width;
+  await page.getByTestId('panel-hide').click();
+  const show = page.getByTestId('panel-show');
+  await expect(show).toContainText('Your turn · Atreides');
+  await expect(page.getByTestId('at-open')).toHaveCount(0);
+  await expect.poll(async () => (await page.locator('.stage').boundingBox())!.width).toBeGreaterThan(mapBefore + 200);
+  await page.reload();
+  await expect(page.getByTestId('panel-show')).toBeVisible();
+  await page.getByTestId('panel-show').click();
+  await expect(page.getByTestId('at-open')).toBeVisible();
+  await expect(page.getByTestId('panel-hide')).toBeVisible();
 });

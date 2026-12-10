@@ -1,12 +1,24 @@
 // The task panel: the map and the current task each get their own space. Wide screens dock it
 // beside the map; narrow screens dock it under the map, where it can fold down to a one-line turn
 // strip (title + the one action) so the board keeps the room. Its colour says whose turn it is.
+// On wide screens the docked panel can be tucked away to a slim rail on the right edge (the map
+// takes the room); the rail keeps the current step's title and nudges when the step changes.
 
 import { useEffect, useState, type ReactNode } from 'react';
 
 export type PanelTone = 'atreides' | 'harkonnen' | 'neutral' | 'won';
 
 const NARROW = '(max-width: 899px)';
+
+const HIDDEN_KEY = 'dwfa.panelHidden';
+
+function readHidden(): boolean {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === 'yes';
+  } catch {
+    return false;
+  }
+}
 
 function useNarrow(): boolean {
   const get = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(NARROW).matches : false);
@@ -47,6 +59,35 @@ export function TaskPanel({
   const folded = fold.key === wakeKey ? fold.folded : !!compact;
   const setFolded = (f: boolean) => setFold({ key: wakeKey, folded: f });
   const showFolded = narrow && folded;
+  const [hidden, setHiddenState] = useState(readHidden);
+  const setHidden = (h: boolean) => {
+    setHiddenState(h);
+    try {
+      localStorage.setItem(HIDDEN_KEY, h ? 'yes' : 'no');
+    } catch {
+      /* private mode: the toggle still works for this visit */
+    }
+  };
+
+  if (!narrow && hidden) {
+    return (
+      <aside className={`task-panel rail tone-${tone}`} data-testid="task-panel" aria-label="Current step">
+        <button
+          key={wakeKey}
+          type="button"
+          className="tp-rail"
+          data-testid="panel-show"
+          onClick={() => setHidden(false)}
+          aria-label={`Show the task panel — ${title}`}
+          aria-expanded={false}
+          title="Show the task panel"
+        >
+          <span className="tp-chev" aria-hidden>‹</span>
+          <span className="tp-rail-title">{title}</span>
+        </button>
+      </aside>
+    );
+  }
 
   return (
     <aside className={`task-panel tone-${tone}${showFolded ? ' folded' : ''}`} data-testid="task-panel" aria-label="Current step">
@@ -64,6 +105,11 @@ export function TaskPanel({
             <span className="tp-chev" aria-hidden>▾</span>
           </button>
         )
+      )}
+      {!narrow && (
+        <button type="button" className="tp-hide" data-testid="panel-hide" onClick={() => setHidden(true)} aria-label="Hide the task panel" aria-expanded title="Hide the task panel">
+          <span aria-hidden>›</span>
+        </button>
       )}
       {!showFolded && <div className="guide">{children}</div>}
     </aside>

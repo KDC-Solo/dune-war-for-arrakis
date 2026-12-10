@@ -7,7 +7,7 @@ import { AREAS } from '../engine/board';
 import { wormsignPlacementAreas, wormsignsToDiscard, placeWormsigns } from '../engine/wormsigns';
 import { stormTargets, stormHits, resolveCoriolisStorms, type StormDice, type StormOutcome } from '../engine/storms';
 import { resolveSpiceHarvesting, totalHarvesterSpice, TOP_ROW, BOTTOM_ROW } from '../engine/spiceMustFlow';
-import { SUPREMACY_WIN } from '../engine/round';
+import { SUPREMACY_WIN, TACTICAL_CARDS } from '../engine/round';
 import type { ImperiumPower } from '../engine/state';
 import { Icon } from './icons';
 import { RuleInfo } from './RuleInfo';
@@ -21,6 +21,26 @@ export function VehiclesPanel({ game }: { game: Game }) {
   const zones = s.vehicles.filter((v) => v.type !== 'harvester');
   return (
     <div className="pp">
+      {s.targetSietchId && (
+        <div className="pp-row pp-tactical" data-testid="round-tactical">
+          <Icon name="objective" size={16} />
+          <span>
+            <b>Tactical cards (faceup):</b> target sietch <AreaRef id={s.targetSietchId} />
+            {s.harvestingSector && (
+              <>
+                {' '}· harvesting in{' '}
+                {s.harvestingSector === 'central' ? (
+                  <b>the 4 central sectors</b>
+                ) : (
+                  <>the sector of <AreaRefs ids={TACTICAL_CARDS.filter((c) => c.sector === s.harvestingSector).map((c) => c.sietchId)} /></>
+                )}
+              </>
+            )}
+            . The Harkonnen march on the target all round.
+          </span>
+          <RuleInfo id="target-sietch" />
+        </div>
+      )}
       <div className="pp-row" data-testid="round-draws">
         <Icon name="mentat" size={16} />
         <span>

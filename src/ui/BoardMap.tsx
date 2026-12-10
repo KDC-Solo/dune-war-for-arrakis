@@ -654,11 +654,20 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
             );
           })}
 
-          {/* Target sietch halo (around its sietch marker) */}
+          {/* Harkonnen target sietch: a steady crimson crosshair around its sietch marker — its own
+              look, so it never reads as one of the (gold, animated) instruction marks. */}
           {target && AREA_POSITIONS[target] && (() => {
             const [cx, cy] = at(target, 'top');
+            const r = 11 * ps, i = 7.5 * ps, o = 15 * ps;
+            const ticks = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => `M${(cx + dx * i).toFixed(1)},${(cy + dy * i).toFixed(1)} L${(cx + dx * o).toFixed(1)},${(cy + dy * o).toFixed(1)}`).join(' ');
             return (
-              <circle cx={cx} cy={cy} r={11 * ps} fill="none" stroke="#d4a017" strokeWidth={2.4} vectorEffect="non-scaling-stroke" strokeDasharray="4 3" pointerEvents="none" />
+              <g className="map-target" data-testid="target-reticle" data-target={target} pointerEvents="none">
+                <title>Harkonnen target sietch</title>
+                <circle cx={cx} cy={cy} r={r} fill="none" stroke="#fff" strokeWidth={4.6} strokeOpacity={0.85} vectorEffect="non-scaling-stroke" />
+                <path d={ticks} stroke="#fff" strokeWidth={4.6} strokeOpacity={0.85} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                <circle cx={cx} cy={cy} r={r} fill="none" stroke="#9e2436" strokeWidth={2.4} vectorEffect="non-scaling-stroke" />
+                <path d={ticks} stroke="#9e2436" strokeWidth={2.4} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              </g>
             );
           })()}
 
