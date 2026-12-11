@@ -305,19 +305,107 @@ html[data-ui='v2'] body {
 .glance-facts dt { display: flex; align-items: center; gap: 0.35rem; color: var(--ink-soft); white-space: nowrap; }
 .glance-facts dd { margin: 0; min-width: 0; }
 .glance-facts .rule-info { vertical-align: middle; }
-.glance-more {
+/* Docked panel with the sheets menu: step · menu · glance. The step keeps its room (up to 60%,
+   then it scrolls); when the rest runs short the glance gives way first, then the menu scrolls. */
+.task-panel.has-menu > .guide { flex: 0 0 auto; max-height: 60%; }
+.task-panel.has-menu > .glance { flex: 0 4 auto; min-height: 2.6rem; max-height: 40%; }
+.side-menu {
+  flex: 0 0.01 auto;
+  min-height: var(--tap);
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--sand-1) 28%, var(--sand-0));
+}
+.sm-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: var(--tap);
+  padding: 0 0.85rem;
   border: none;
+  border-top: 1px solid var(--line);
   background: none;
-  padding: 0;
+  color: var(--ink);
   font: inherit;
-  font-size: 0.72rem;
-  letter-spacing: 0.04em;
-  color: var(--spice);
+  text-align: left;
   cursor: pointer;
 }
-.glance-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
-.glance-log li { line-height: 1.3; overflow-wrap: anywhere; }
-.glance-log li span { color: var(--ink-soft); }
+.sm-row:first-child { border-top: none; }
+.sm-row:hover { background: color-mix(in srgb, var(--sand-1) 40%, transparent); }
+.sm-row:focus-visible { outline: 2px solid var(--spice); outline-offset: -2px; }
+.sm-row.hk { color: var(--harkonnen); }
+.sm-row.at { color: var(--atreides); }
+.sm-row.on { background: var(--sand-0); }
+.sm-row.hk.on { background: color-mix(in srgb, var(--harkonnen) 9%, var(--sand-0)); }
+.sm-row.at.on { background: color-mix(in srgb, var(--atreides) 10%, var(--sand-0)); }
+.sm-label {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sm-sum {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.sm-chev { flex: none; color: var(--ink-soft); font-size: 0.8rem; transition: transform var(--t-fast, 0.15s); }
+.sm-row.on .sm-chev { transform: rotate(180deg); }
+.sm-body {
+  max-height: 34vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0.25rem 0.95rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: var(--sand-0);
+  font-size: 0.86rem;
+  animation: drift-in var(--t-drift) both;
+}
+.sm-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35rem 0.5rem; }
+.sm-k { color: var(--ink-soft); margin-right: auto; }
+.sm-chip { padding: 0.1rem 0.5rem; border-radius: var(--r-pill); font-size: 0.78rem; }
+.sm-chip.hk { color: var(--harkonnen); background: color-mix(in srgb, var(--harkonnen) 12%, transparent); }
+.sm-reserve { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.35rem; text-align: center; }
+.sm-reserve span { display: flex; flex-direction: column; padding: 0.3rem 0; border: 1px solid var(--line); border-radius: 8px; font-size: 0.72rem; color: var(--ink-soft); }
+.sm-reserve b { font-size: 1.05rem; color: var(--ink); }
+.sm-leaders { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.2rem; }
+.sm-leaders li { display: flex; justify-content: space-between; gap: 0.5rem; }
+.sm-leaders .sheet-hint { margin: 0; }
+.sm-ready { color: var(--atreides); }
+.sm-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.sm-log li { line-height: 1.3; overflow-wrap: anywhere; }
+.sm-log li span { color: var(--ink-soft); }
+.sm-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.sm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
+.sm-grid .as-btn { justify-content: center; }
+.sm-version { margin: 0; }
+.sm-full {
+  align-self: flex-start;
+  border: none;
+  background: none;
+  padding: 0.2rem 0;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--spice) 70%, var(--ink));
+  cursor: pointer;
+}
+.sm-full:hover { text-decoration: underline; }
+/* The menu stands in for the bottom dock beside a docked panel; tucked to the rail, the dock returns. */
+@media (min-width: 900px) {
+  .ui2:has(.task-panel.has-menu) > .dock { display: none; }
+}
 
 /* Wide: tuck the docked panel away (a corner button) to a slim rail on the right edge. */
 .tp-hide {

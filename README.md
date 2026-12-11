@@ -26,12 +26,15 @@ settlement keeps, harvesters, sandworm maws vs wormsign ripples). The map and th
 their own space: a **task panel** docked beside the map (under it on narrow screens, where it folds
 to a one‑line turn strip; on wide screens it tucks away to a slim rail with ›) shows the one next
 thing to do; on wide screens its foot shows the round at a glance (target, harvesting sector, dice
-left on both sides, reinforcements, the last few events). The Harkonnen target sietch carries a crimson crosshair on the map, and the Vehicles
+left on both sides, reinforcements). The Harkonnen target sietch carries a crimson crosshair on the map, and the Vehicles
 step names it with the round's harvesting sector. In the action phase the current turn owns
 it — "Your turn · Atreides" with one primary action, then "Harkonnen turn · Roll one action die" with
 the die faces. Locations an instruction names are marked on the map and kept in view, with the
 piece to move ringed and an arrow to where it goes. The status ribbon tracks round · phase ·
-supremacy · prescience, and four dock buttons open everything else as bottom sheets.
+supremacy · prescience. Harkonnen, Atreides, Log and More open everything else: on phones from the
+bottom dock as bottom sheets; on wide screens as a fold‑out menu in the docked panel, between the step
+and the glance. Each row shows a summary when closed (dice left, the latest log entry, the app
+version) and opens to the essentials, with a link to the full sheet.
 
 ![The stage](screenshots/stage.png)
 

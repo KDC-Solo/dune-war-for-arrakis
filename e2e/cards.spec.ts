@@ -20,6 +20,7 @@ import { resolveLeaderSpecial, CARD_DRAW_LEADERS } from '../src/engine/leaderEff
 import { applyEffectSteps } from '../src/engine/effectSteps';
 import { syncTokenPool } from '../src/engine/revealTokens';
 import { syncLeaderEntries } from '../src/engine/leaderEntry';
+import { openSheet } from './helpers';
 
 /** A busy mid-game board so every card has something to act on. */
 function richState(): GameState {
@@ -87,7 +88,7 @@ const slice = (raw: GameState) => {
 
 async function openHarkonnenSheet(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Harkonnen', exact: true }).click();
+  await openSheet(page, 'Harkonnen');
   return page.locator('select:has(option[value^="card:"])');
 }
 
@@ -172,7 +173,7 @@ test.describe('Atreides planning cards (reference lookup)', () => {
     test(`${card.deck === 'house_atreides' ? 'House Atreides' : 'Fremen Ally'} — ${card.name} (${card.id})`, async ({ page }) => {
       await seed(page, richState());
       await page.goto('/');
-      await page.getByRole('button', { name: 'Atreides', exact: true }).click();
+      await openSheet(page, 'Atreides');
       await page.locator('select:has(option:text("— look up a card —"))').selectOption(card.id);
       await expect(page.locator('.ys-cardtext')).toHaveText(card.text);
     });

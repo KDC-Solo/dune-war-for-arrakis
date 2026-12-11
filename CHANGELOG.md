@@ -3,6 +3,24 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.21.0] — 2026-12-11
+
+### Changed
+- **On wide screens the Harkonnen, Atreides, Log and More buttons moved from the bottom bar into
+  the side panel**, between the current step and Round at a glance. Each is a row that folds open
+  in place, one at a time:
+  - **Closed**, a row shows a summary: dice left on each side, the reinforcements deck, the latest
+    log entry, and the app version under More.
+  - **Harkonnen** opens to the dice spent this round, the reserve and each named leader's status.
+  - **Atreides** opens to your dice counter, Desert Power and your Bene Gesserit tokens.
+  - **Log** opens to the last 5 entries and Undo.
+  - **More** opens to Undo, Save game, Export game and the version.
+
+  Every row links to its full sheet. The current step always keeps its room: Round at a glance
+  shrinks first. Tucking the panel away with › brings the bottom bar back. Phones keep the bottom
+  bar.
+- **Round at a glance no longer lists the last few events.** The Log row in the menu shows them.
+
 ## [1.20.0] — 2026-12-10
 
 ### Added

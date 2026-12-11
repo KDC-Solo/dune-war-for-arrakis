@@ -3,13 +3,32 @@
 
 import { expect, type Page } from '@playwright/test';
 
+const MENU_KEY = { Harkonnen: 'hk', Atreides: 'at', Log: 'log', More: 'more' } as const;
+
+/**
+ * Open one of the four sheets: from the bottom dock on a phone, or — beside the docked task panel
+ * on a wide screen — by folding open its row in the sheets menu and following "full sheet".
+ */
+export async function openSheet(page: Page, name: keyof typeof MENU_KEY) {
+  await page.locator('[data-testid="side-menu"]:visible, .dock:visible').first().waitFor();
+  const dock = page.locator('.dock').getByRole('button', { name, exact: true });
+  if (await dock.isVisible()) {
+    await dock.click();
+    return;
+  }
+  const key = MENU_KEY[name];
+  const row = page.getByTestId(`menu-${key}`);
+  if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+  await page.getByTestId(`menu-${key}-full`).click();
+}
+
 /** Start a new game: the opening choice on a first visit, else More → New game (confirmed). */
 export async function openNewGame(page: Page) {
   const opening = page.getByRole('button', { name: 'Set up a new game' });
   if (await opening.isVisible().catch(() => false)) {
     await opening.click();
   } else {
-    await page.getByRole('button', { name: 'More' }).click();
+    await openSheet(page, 'More');
     await page.getByRole('button', { name: /New game/ }).click();
     await page.getByRole('button', { name: 'Set up a new game', exact: true }).click();
   }

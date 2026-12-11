@@ -17,6 +17,7 @@ import { AdvisorFloat } from './AdvisorFloat';
 import { RuleInfo } from './RuleInfo';
 import { TaskPanel, type PanelTone } from './TaskPanel';
 import { RoundGlance } from './RoundGlance';
+import { SideMenu, type MenuKey } from './SideMenu';
 import { setupRound, startNextRound, nextPhase, SUPREMACY_WIN, PHASE_ORDER, desertPowerStatus } from '../engine/round';
 import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { gameOutcome, PRESCIENCE_MARKERS } from '../engine/victory';
@@ -82,7 +83,29 @@ export function App2() {
   const game = useGame();
   const { s, commit, undo, canUndo, toast, setToast, startNew } = game;
   const [sheet, setSheet] = useState<SheetId>(null);
+  // The docked panel's sheets menu (wide screens): which row is folded open.
+  const [menuOpen, setMenuOpen] = useState<MenuKey | null>(null);
+  const openSheetFromMenu = (id: Exclude<SheetId, null>) => {
+    setMenuOpen(null);
+    setSheet(id);
+  };
   const { ask, askText } = useConfirm();
+  const exportGame = () => {
+    const blob = new Blob([exportState(s)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dwfa-round${s.round}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  const saveGame = async () => {
+    const name = await askText({ title: 'Save this game', label: 'Name', initial: `Round ${s.round}` });
+    if (name === null) return false; // cancelled
+    saveNamedGame(name.trim(), s);
+    setToast(`Saved "${name.trim()}"`);
+    return true;
+  };
   // Area of an untaken testing station an Atreides move just landed on — arms the You sheet's
   // marker pick when it opens; cleared once consumed so later opens start clean.
   const [stationPrompt, setStationPrompt] = useState<string | null>(null);
@@ -876,7 +899,19 @@ export function App2() {
         strip={task.strip}
         compact={task.compact}
         wakeKey={task.key}
-        glance={s.targetSietchId && s.phase !== 'start' && !outcome.winner ? <RoundGlance s={s} log={game.log} onOpenLog={() => setSheet('log')} /> : undefined}
+        glance={s.targetSietchId && s.phase !== 'start' && !outcome.winner ? <RoundGlance s={s} /> : undefined}
+        menu={
+          <SideMenu
+            game={game}
+            open={menuOpen}
+            onToggle={(k) => setMenuOpen(menuOpen === k ? null : k)}
+            onOpenSheet={openSheetFromMenu}
+            canUndo={canUndo}
+            onUndo={undo}
+            onSave={() => void saveGame()}
+            onExport={exportGame}
+          />
+        }
       >
         {task.body}
       </TaskPanel>
@@ -1011,15 +1046,7 @@ export function App2() {
                     <Icon name="compass" size={16} /> Round 3 demo
                   </button>
                   <button
-                    onClick={() => {
-                      const blob = new Blob([exportState(s)], { type: 'application/json' });
-                      const url = URL.createObjectURL(blob);
-                      const a = document.createElement('a');
-                      a.href = url;
-                      a.download = `dwfa-round${s.round}.json`;
-                      a.click();
-                      URL.revokeObjectURL(url);
-                    }}
+                    onClick={exportGame}
                   >
                     <Icon name="download" size={16} /> Export game
                   </button>
@@ -1045,11 +1072,7 @@ export function App2() {
                 <div className="more-rows">
                   <button
                     onClick={async () => {
-                      const name = await askText({ title: 'Save this game', label: 'Name', initial: `Round ${s.round}` });
-                      if (name === null) return; // cancelled
-                      saveNamedGame(name.trim(), s);
-                      setToast(`Saved "${name.trim()}"`);
-                      setSheet(null);
+                      if (await saveGame()) setSheet(null);
                     }}
                   >
                     <Icon name="save" size={16} /> Save current game

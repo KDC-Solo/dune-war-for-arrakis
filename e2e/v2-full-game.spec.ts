@@ -5,7 +5,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newGameState } from '../src/engine/newGame';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
-import { openNewGame, completeSetupFlow, harkonnenTurn } from './helpers';
+import { openNewGame, completeSetupFlow, harkonnenTurn, openSheet } from './helpers';
 
 // Track-milestone alerts (supremacy / prescience steps) pop up mid-flow; acknowledge them
 // whenever they get in the way, as a player at the table would.
@@ -190,7 +190,7 @@ test('v2: entering the objective and destroying Arrakeen wins the game', async (
   s.phase = 'action_resolution';
   await seed(page, s);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Atreides', exact: true }).click();
+  await openSheet(page, 'Atreides');
   const goals = page.locator('.dial-goal input');
   for (let i = 0; i < 3; i++) await goals.nth(i).fill('2');
   await page.getByRole('button', { name: /Arrakeen/ }).click();
@@ -357,7 +357,7 @@ test('v2: a difficulty brain can be selected and resolves dice into directives',
   s.phase = 'action_resolution';
   await seed(page, s);
   await page.goto('/');
-  await page.getByRole('button', { name: 'More' }).click();
+  await openSheet(page, 'More');
   await page.locator('.more-brain select').selectOption('baron');
   await expect(page.locator('.toast2')).toContainText('Baron');
   await page.locator('.sheet-veil').click({ position: { x: 10, y: 10 } });
@@ -367,7 +367,7 @@ test('v2: a difficulty brain can be selected and resolves dice into directives',
   await expect(page.locator('.directive-card')).toBeVisible();
   // The choice persists across reloads.
   await page.reload();
-  await page.getByRole('button', { name: 'More' }).click();
+  await openSheet(page, 'More');
   await expect(page.locator('.more-brain select')).toHaveValue('baron');
 });
 
@@ -377,7 +377,7 @@ test('v2: deploy-from-reserve places units via the stage pick and the drift mete
   await seed(page, s);
   await page.goto('/');
   // Turn sheet: pick 2 regulars + a Bashar, then choose where on the stage.
-  await page.getByRole('button', { name: 'Harkonnen', exact: true }).click();
+  await openSheet(page, 'Harkonnen');
   const sheet = page.locator('.sheet');
   await expect(sheet.locator('.ts-budget')).toContainText('✓'); // balanced before
   await sheet.getByRole('button', { name: 'Deploy Reg +1' }).click();
@@ -388,7 +388,7 @@ test('v2: deploy-from-reserve places units via the stage pick and the drift mete
   await page.locator('path[data-area="carthag"]').dispatchEvent('click');
   await expect(page.locator('.toast2')).toContainText('Deployed from reserve');
   // The reserve drew down as the units landed — totals stay conserved.
-  await page.getByRole('button', { name: 'Harkonnen', exact: true }).click();
+  await openSheet(page, 'Harkonnen');
   await expect(sheet.locator('.ts-budget')).toContainText('✓');
   await page.locator('.sheet-veil').click({ position: { x: 10, y: 10 } });
   // Free-editing units ABOVE the box count flips the meter to the warning.
@@ -396,7 +396,7 @@ test('v2: deploy-from-reserve places units via the stage pick and the drift mete
   await page.locator('.area-sheet .as-legion.harkonnen').getByRole('button', { name: 'Edit' }).click();
   for (let i = 0; i < 3; i++) await page.locator('.area-sheet').getByRole('button', { name: 'Regulars +1' }).click();
   await page.locator('.sheet-veil').click({ position: { x: 10, y: 10 } });
-  await page.getByRole('button', { name: 'Harkonnen', exact: true }).click();
+  await openSheet(page, 'Harkonnen');
   await expect(sheet.locator('.ts-budget')).toContainText('more than the box contains');
 });
 
@@ -766,7 +766,10 @@ test('v2: the docked task panel tucks away to a rail and comes back (remembered)
   const panel = page.getByTestId('task-panel');
   await expect(panel).toContainText('Your turn · Atreides');
   const mapBefore = (await page.locator('.stage').boundingBox())!.width;
+  await expect(page.locator('.dock')).toBeHidden();
   await page.getByTestId('panel-hide').click();
+  // Tucked away, the panel's sheets menu goes with it and the bottom dock comes back.
+  await expect(page.locator('.dock')).toBeVisible();
   const show = page.getByTestId('panel-show');
   await expect(show).toContainText('Your turn · Atreides');
   await expect(page.getByTestId('at-open')).toHaveCount(0);
@@ -784,13 +787,40 @@ test('v2: the docked panel shows the round at a glance below the step', async ({
   const glance = page.getByTestId('round-glance');
   await expect(glance).toContainText('Gara Kulon');
   await expect(page.getByTestId('glance-at-dice')).toHaveText('4 of 4 left');
-  // Your action (done on the table, a die used) spends a die and lands in "Just happened".
+  // Your action (done on the table, a die used) spends a die; the menu's Log row shows it.
   await page.getByTestId('at-pass').click();
   await page.getByTestId('at-pass-die').click();
   await expect(page.getByTestId('glance-at-dice')).toHaveText('3 of 4 left');
-  await expect(glance).toContainText('Just happened');
-  await glance.getByRole('button', { name: /Full log/ }).click();
-  await expect(page.locator('.sheet')).toBeVisible();
+  await expect(page.getByTestId('menu-log')).toContainText('Resolved on the table (1 die)');
+});
+
+test('v2: wide screens fold the sheets into a menu in the docked panel (no bottom dock)', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dwfa.v2.welcomed', 'yes'));
+  await page.goto('/');
+  const menu = page.getByTestId('side-menu');
+  await expect(menu).toBeVisible();
+  await expect(page.locator('.dock')).toBeHidden();
+  // The menu sits between the step and the round at a glance.
+  const menuBox = (await menu.boundingBox())!;
+  const glanceBox = (await page.getByTestId('round-glance').boundingBox())!;
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(glanceBox.y + 1);
+  // Closed rows carry a summary; More shows the app version.
+  await expect(page.getByTestId('menu-at')).toContainText('4 of 4 dice');
+  await expect(page.getByTestId('menu-more')).toContainText(/v\d+\.\d+\.\d+/);
+  // One row open at a time.
+  await page.getByTestId('menu-at').click();
+  await expect(page.getByTestId('menu-at')).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('button', { name: 'Atreides dice used +1' }).click();
+  await expect(page.getByTestId('menu-at')).toContainText('3 of 4 dice');
+  await page.getByTestId('menu-more').click();
+  await expect(page.getByTestId('menu-at')).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByTestId('menu-version')).toHaveText(/^Version \d+\.\d+\.\d+$/);
+  await page.getByRole('button', { name: /Undo last/ }).click();
+  await expect(page.getByTestId('menu-at')).toContainText('4 of 4 dice');
+  // "Full sheet" opens the sheet and folds the row away.
+  await page.getByTestId('menu-more-full').click();
+  await expect(page.locator('.sheet')).toContainText('Named saves');
+  await expect(page.getByTestId('menu-more')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('v2: a Bene Gesserit token placed at the start of the phase is a 5th die', async ({ page }) => {
@@ -816,9 +846,9 @@ test('v2: the log survives a reload', async ({ page }) => {
   await page.goto('/');
   await page.getByTestId('at-pass').click();
   await page.getByTestId('at-pass-die').click();
-  await expect(page.getByTestId('round-glance')).toContainText('Resolved on the table (1 die)');
+  await expect(page.getByTestId('menu-log')).toContainText('Resolved on the table (1 die)');
   await page.reload();
-  await expect(page.getByTestId('round-glance')).toContainText('Resolved on the table (1 die)');
-  await page.getByRole('button', { name: 'Log', exact: true }).click();
+  await expect(page.getByTestId('menu-log')).toContainText('Resolved on the table (1 die)');
+  await openSheet(page, 'Log');
   await expect(page.locator('.chron')).toContainText('Resolved on the table (1 die)');
 });

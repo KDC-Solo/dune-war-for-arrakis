@@ -13,7 +13,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newGameState } from '../src/engine/newGame';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
-import { openNewGame, completeSetupFlow, harkonnenTurn } from './helpers';
+import { openNewGame, completeSetupFlow, harkonnenTurn, openSheet } from './helpers';
 import { legalMoveDestinations } from '../src/engine/moveTargets';
 import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../src/engine/planningCards';
 import { AREAS } from '../src/engine/board';
@@ -126,7 +126,7 @@ async function atreidesMove(page: Page) {
 
 /** Claim prescience on the marker furthest below its goal (max 2 per round). */
 async function claimPrescience(page: Page, times: number) {
-  await page.getByRole('button', { name: 'Atreides', exact: true }).click();
+  await openSheet(page, 'Atreides');
   for (let i = 0; i < times; i++) {
     const s = await saved(page);
     const goals = s.atreidesObjective!;
@@ -455,7 +455,7 @@ test('leader specials: the Baron takes the first House roll, then his card is sp
   await expect(card.getByTestId('leader-note')).toContainText('already spent');
   await card.getByRole('button', { name: 'Dismiss' }).click();
   // The ⓘ explains when the bot uses specials.
-  await page.getByRole('button', { name: 'Harkonnen', exact: true }).click();
+  await openSheet(page, 'Harkonnen');
   await expect(page.getByTestId('hk-leaders')).toContainText('card spent this round');
 });
 

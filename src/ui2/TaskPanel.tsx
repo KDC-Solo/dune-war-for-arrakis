@@ -3,6 +3,8 @@
 // strip (title + the one action) so the board keeps the room. Its colour says whose turn it is.
 // On wide screens the docked panel can be tucked away to a slim rail on the right edge (the map
 // takes the room); the rail keeps the current step's title and nudges when the step changes.
+// The docked panel also carries the sheets menu (SideMenu), so wide screens need no bottom dock;
+// when the panel is tucked away to the rail the dock comes back.
 
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -40,6 +42,7 @@ export function TaskPanel({
   compact,
   wakeKey,
   glance,
+  menu,
   children,
 }: {
   tone: PanelTone;
@@ -53,6 +56,9 @@ export function TaskPanel({
   wakeKey: string;
   /** Standing context for the room below the step — docked (wide) panel only. */
   glance?: ReactNode;
+  /** The sheets menu (Harkonnen · Atreides · Log · More) between the step and the glance —
+   *  docked (wide) panel only; it stands in for the bottom dock there. */
+  menu?: ReactNode;
   children: ReactNode;
 }) {
   const narrow = useNarrow();
@@ -93,7 +99,7 @@ export function TaskPanel({
   }
 
   return (
-    <aside className={`task-panel tone-${tone}${showFolded ? ' folded' : ''}`} data-testid="task-panel" aria-label="Current step">
+    <aside className={`task-panel tone-${tone}${showFolded ? ' folded' : ''}${!narrow && menu ? ' has-menu' : ''}`} data-testid="task-panel" aria-label="Current step">
       {narrow && (
         showFolded ? (
           <div className="tp-strip" data-testid="turn-strip">
@@ -115,6 +121,7 @@ export function TaskPanel({
         </button>
       )}
       {!showFolded && <div className="guide">{children}</div>}
+      {!narrow && menu}
       {!narrow && glance}
     </aside>
   );
