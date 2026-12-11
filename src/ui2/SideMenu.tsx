@@ -13,6 +13,7 @@ import { NAMED_LEADERS } from '../engine/leaders';
 import { leaderStatus } from '../engine/leaderEntry';
 import { Icon, type IconName } from './icons';
 import { RuleInfo } from './RuleInfo';
+import { prescienceRow, prescienceStatus, prescienceCard } from '../engine/prescienceCards';
 import type { Game } from './useGame';
 
 export type MenuKey = 'hk' | 'at' | 'log' | 'more';
@@ -49,6 +50,7 @@ export function SideMenu({
   const atLeft = Math.max(0, pool - (s.atreidesDiceUsed ?? 0));
   const bg = atreidesBgHeld(s);
   const last = log.at(-1);
+  const pcReady = prescienceRow(s).filter((id) => prescienceStatus(s, id).state === 'met').length;
 
   const row = (key: MenuKey, icon: IconName, label: string, summary: string, tone?: 'hk' | 'at') => (
     <button
@@ -81,7 +83,7 @@ export function SideMenu({
         </div>
       )}
 
-      {row('at', 'prescience', 'Atreides', `${atLeft} of ${pool} dice${s.atreidesBgSlotted ? ' · BG placed' : bg > 0 ? ` · ${bg} BG` : ''}`, 'at')}
+      {row('at', 'prescience', 'Atreides', `${atLeft} of ${pool} dice${s.atreidesBgSlotted ? ' · BG placed' : bg > 0 ? ` · ${bg} BG` : ''}${pcReady > 0 ? ` · ${pcReady} prescience ready` : ''}`, 'at')}
       {open === 'at' && (
         <div className="sm-body" id="menu-at-body">
           <AtreidesGlance game={game} />
@@ -214,6 +216,17 @@ function AtreidesGlance({ game }: { game: Game }) {
         </span>
         <RuleInfo id="bene-gesserit-atreides" />
       </div>
+      {prescienceRow(s).length > 0 && (
+        <div className="sm-line">
+          <span className="sm-k">Prescience</span>
+          <span>
+            {prescienceRow(s)
+              .map((id) => `${prescienceStatus(s, id).state === 'met' ? '✓ ' : prescienceStatus(s, id).state === 'claimed' ? '★ ' : ''}${prescienceCard(id)!.title}`)
+              .join(' · ')}
+          </span>
+          <RuleInfo id="prescience-claims" />
+        </div>
+      )}
     </>
   );
 }

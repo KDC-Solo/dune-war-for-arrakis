@@ -69,6 +69,9 @@ test('v2: a full round plays through the guide bar', async ({ page }) => {
   const target = await page.getByTestId('target-reticle').getAttribute('data-target');
   expect(target).toBeTruthy();
   await expect(tactical.locator('.loc-chip').first()).toBeVisible();
+  // The revealed prescience cards are entered at the start of the round.
+  await page.getByTestId('pc-select-0').selectOption('stunted_worms');
+  await page.getByTestId('pc-select-1').selectOption('new_sayyadina');
   await page.getByRole('button', { name: /Vehicles placed/ }).click();
 
   // The action phase opens on your turn: one primary action, no Harkonnen dice yet.
@@ -110,12 +113,45 @@ test('v2: a full round plays through the guide bar', async ({ page }) => {
   // Round end: the End of the Round prescience claim reminder, with its rule and a way to the dials.
   const reminder = page.getByTestId('prescience-reminder');
   await expect(reminder).toContainText('End of the Round prescience cards');
+  // Each revealed card with its live check; unclaimed ones can be removed from the game.
+  await expect(reminder.getByTestId('pc-stunted_worms')).toContainText('Legions in 0 of 2 Minor Erg areas');
+  await expect(reminder.getByTestId('pc-new_sayyadina')).toContainText('Claimed only during the Action Resolution phase');
+  await reminder.getByTestId('pc-stunted_worms').getByRole('checkbox').check();
   await expect(reminder.getByRole('button', { name: 'Rule: Claiming prescience cards' })).toBeVisible();
   await page.getByTestId('prescience-reminder-open').click();
   await expect(page.locator('.sheet')).toContainText('Kwisatz Haderach');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Start round 2/ }).click();
   await expect(page.locator('.rb-round')).toHaveText('R2');
+  // Stunted Worms left the game; the other card went back into the deck.
+  const options = await page.getByTestId('pc-select-0').locator('option').allTextContents();
+  expect(options.some((o) => o.startsWith('Stunted Worms'))).toBe(false);
+  expect(options.some((o) => o.startsWith('Our New Sayyadina'))).toBe(true);
+});
+
+test('v2: Our New Sayyadina is checked live and claimed from your turn', async ({ page }) => {
+  page.on('dialog', (d) => d.accept());
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.atreidesObjective = [5, 5, 5];
+  s.actionTurn = 'atreides';
+  s.prescienceRow = ['new_sayyadina', 'desert_war'];
+  // Lady Jessica with the Naib at Gara Kulon (sector 1, no Harkonnen legion there).
+  const gk = s.legions.find((l) => l.faction === 'atreides' && l.area === 'gara_kulon')!;
+  gk.leaders.push({ kind: 'named', faction: 'atreides', name: 'Lady Jessica' });
+  await seed(page, s);
+  await page.goto('/');
+
+  const panel = page.getByTestId('task-panel');
+  const card = panel.getByTestId('pc-new_sayyadina');
+  await expect(card).toContainText("no Harkonnen legion in that sector");
+  // End-of-round cards are not listed in your turn.
+  await expect(panel.getByTestId('pc-desert_war')).toHaveCount(0);
+  await card.getByTestId('pc-claim-new_sayyadina').click();
+  await expect(page.locator('.rb-tracks')).toContainText('0·3·0');
+  await expect(panel).toContainText('Harkonnen turn');
+  await openSheet(page, 'Atreides');
+  await expect(page.locator('.sheet').getByTestId('pc-new_sayyadina')).toContainText('Claimed this round');
 });
 
 test('v2: an adjacent battle advances the victor into the taken sietch', async ({ page }) => {

@@ -3,6 +3,29 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.23.0] — 2026-12-11
+
+### Added
+- **Prescience cards.** All 16 cards are in the app, read from your photos of the cards.
+  - **Start of the round:** the vehicles step asks which 2 prescience cards you revealed. You can
+    add a 3rd one kept in play by Eyes of Ibad. The Atreides sheet can change them at any time.
+  - **Live checks:** the app checks each revealed card's requirements against the board, such as
+    legions in 3 Mountain areas, Paul and Jessica in the same sietch, or Jessica in a sector with
+    no Harkonnen legion. It says what is met or what is missing.
+  - **Your turn:** Action Resolution cards are listed in your turn step. When one can be claimed,
+    the step opens fully, even on phones. Cards that need an event (an attack, a sandride, 2
+    destroyed Harvesters) are claimed when it happens.
+  - **Claiming** applies the card: it spends the action die and passes the turn (Paul Drinks the
+    Water of Life, The Tahaddi Challenge, Our New Sayyadina), moves Paul or Jessica off the board
+    to the Regeneration Tank, removes a Naib or a deployment token, or reveals a sietch or 2 of
+    your tokens. A voluntary reveal adds a Harkonnen reinforcements card, unless the Spacing Guild
+    ban is active. Then it advances the markers.
+  - **Limits:** 2 claims per round, from either phase. Each card is claimed only in its phase and,
+    for cards that cost a die or act on the board, on your turn.
+  - **Round end:** the reminder lists the revealed cards with their checks and Claim buttons. You
+    tick which unclaimed cards leave the game; claimed and ticked cards are not offered again.
+  - The Atreides row of the side menu shows how many cards are ready to claim.
+
 ## [1.22.0] — 2026-12-11
 
 ### Added

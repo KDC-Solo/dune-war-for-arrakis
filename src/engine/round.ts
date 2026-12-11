@@ -18,6 +18,7 @@ import { atreidesDicePool, returnUnusedBeneGesserit } from "./beneGesserit";
 import { availability, harkonnenDiceAvailable } from "./spiceMustFlow";
 import { placeVehicles } from "./vehiclePlacement";
 import { takeAlternating } from "./effectSteps";
+import { endRoundPrescience } from "./prescienceCards";
 
 // ---------------------------------------------------------------------------
 // Sectors: the 4 sectors adjacent to the North Pole are "central" and a tactical
@@ -264,7 +265,8 @@ export function startNextRound(
     s.tracks.supremacy + SUPREMACY_PER_ROUND,
   );
   const ended: GameState = {
-    ...s,
+    // Claimed and chosen prescience cards leave the game; the rest are reshuffled (p28).
+    ...endRoundPrescience(s),
     round: s.round + 1,
     tracks: { ...s.tracks, supremacy },
     // Ornithopters and carryalls are removed at end of round (rulebook end-of-round step 2).

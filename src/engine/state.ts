@@ -335,6 +335,15 @@ export interface GameState {
   /** Atreides leader cards whose special action was used this round — flipped facedown until the
    *  round ends (p19). Reset by setupRound. Optional for save-compatibility. */
   atreidesSpentLeaders?: string[];
+  /** Prescience cards revealed this round (ids from prescienceCards.ts; the player enters them —
+   *  the deck is physical). Cleared at the round end. Optional for save-compatibility. */
+  prescienceRow?: string[];
+  /** Revealed cards claimed this round (max 2, p28). Cleared at the round end. */
+  prescienceClaimed?: string[];
+  /** Unclaimed revealed cards the player chose to remove from the game at this round end (p28). */
+  prescienceDiscard?: string[];
+  /** Prescience cards out of the game (claimed, or removed at a round end). */
+  prescienceGone?: string[];
 }
 
 /** Total Harkonnen action dice (component list). */

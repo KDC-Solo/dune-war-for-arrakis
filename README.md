@@ -109,6 +109,12 @@ install it to your phone/tablet home screen and it works offline at the table.
   objective, sietch reveals (with the voluntary‑reveal reinforcement rule), testing stations,
   settlement destruction, the solo Bene Gesserit rule, and a full **36‑card planning‑deck
   reference**.
+- **Prescience cards** — all 16 cards. Enter the 2 you reveal at the start of the round; the app
+  checks each card's requirements against the board, shows when one can be claimed (your turn for
+  Action Resolution cards, the round end for End of the Round cards), enforces 2 claims a round,
+  and carries out the claim: the action die, Paul or Jessica to the Regeneration Tank, the
+  sietch or token reveal, the markers. At the round end you choose which unclaimed cards leave the
+  game.
 - **Round‑by‑round battle resolver, both directions** — the AI's attacks hand off straight into the
   battle screen, and you can attack adjacent Harkonnen legions yourself (cease any round; taking a
   settlement destroys it and advances your prescience). Deployment tokens flip to units, then each

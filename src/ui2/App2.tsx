@@ -18,6 +18,8 @@ import { RuleInfo } from './RuleInfo';
 import { TaskPanel, type PanelTone } from './TaskPanel';
 import { RoundGlance } from './RoundGlance';
 import { SideMenu, type MenuKey } from './SideMenu';
+import { PrescienceList, PrescienceRowPicker } from './PrescienceCards';
+import { prescienceRow, prescienceCard, prescienceStatus } from '../engine/prescienceCards';
 import { setupRound, startNextRound, nextPhase, SUPREMACY_WIN, PHASE_ORDER, desertPowerStatus } from '../engine/round';
 import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { gameOutcome, PRESCIENCE_MARKERS } from '../engine/victory';
@@ -720,11 +722,13 @@ export function App2() {
       // The Bene Gesserit offer is only open before your first action: show the whole panel then
       // (a phone otherwise folds your turn to the strip and the offer would go unseen).
       const bgOffer = canPlaceBeneGesserit(s);
+      // A revealed action-phase prescience card you can claim now opens the whole step too.
+      const pcReady = prescienceRow(s).some((id) => prescienceCard(id)?.phase === 'action' && prescienceStatus(s, id).state === 'met');
       return {
-        key: bgOffer ? 'turn-atreides-bg' : 'turn-atreides',
+        key: bgOffer ? 'turn-atreides-bg' : pcReady ? 'turn-atreides-pc' : 'turn-atreides',
         tone: 'atreides',
         title: guide.now,
-        compact: !bgOffer,
+        compact: !bgOffer && !pcReady,
         strip: takeAction(true),
         body: (
           <>
@@ -773,6 +777,7 @@ export function App2() {
                 {guideButton(true)}
               </div>
             )}
+            <PrescienceList game={game} phase="action" compact />
           </>
         ),
       };
@@ -820,18 +825,23 @@ export function App2() {
           {s.phase === 'end' && !outcome.winner && (
             <div className="bg-offer" data-testid="prescience-reminder">
               <span className="g-detail">
-                <b>End of the Round prescience cards</b> — check the revealed ones now: claim any whose
-                requirements are met (max 2 claims this round, counting any made during the actions).
-                Advance your markers on the Atreides sheet before you start the next round — your
-                Secret Objective is checked then. Afterwards remove the claimed cards, plus any
-                unclaimed ones you choose, and shuffle the rest back. <RuleInfo id="prescience-claims" />
+                <b>End of the Round prescience cards</b> — claim any whose requirements are met now
+                (max 2 claims a round, counting the action phase). Your Secret Objective is checked right
+                after. Claimed cards and any you remove leave the game; the rest are shuffled back.{' '}
+                {prescienceRow(s).length === 0 && <RuleInfo id="prescience-claims" />}
               </span>
+              {prescienceRow(s).length > 0 ? (
+                <PrescienceList game={game} discard compact />
+              ) : (
+                <PrescienceRowPicker game={game} title="Enter this round's prescience cards to check them." />
+              )}
               <button type="button" className="as-btn" data-testid="prescience-reminder-open" onClick={() => setSheet('you')}>
                 Advance prescience markers →
               </button>
             </div>
           )}
           {s.phase === 'vehicle_placement' && <VehiclesPanel game={game} />}
+          {s.phase === 'vehicle_placement' && <PrescienceRowPicker game={game} />}
           {s.phase === 'desert_hazards' && <HazardsPanel game={game} onReady={setPanelReady} onMarks={onHazardMarks} />}
           {s.phase === 'spice_harvesting' && <SpicePanel game={game} onReady={setPanelReady} />}
           {guideButton(quiet)}

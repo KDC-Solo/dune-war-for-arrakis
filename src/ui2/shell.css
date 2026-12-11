@@ -1322,3 +1322,51 @@ html[data-ui='v2'] body {
 
 /* Die faces in the docked panel (~380px): full labels at a tighter size. */
 .task-panel .g-dice:not(.compact) .g-die { font-size: 0.62rem; letter-spacing: 0; }
+
+/* --- prescience cards (start-of-round pick, live status, claims) ---------------------- */
+.pc-picker, .pc-list { display: flex; flex-direction: column; gap: 0.45rem; align-self: stretch; flex: none; }
+.task-panel > .guide > .pp { flex: none; }
+.pc-selects { display: flex; flex-direction: column; gap: 0.35rem; }
+.pc-select { display: flex; align-items: center; gap: 0.45rem; }
+.pc-select-n { flex: none; width: 4.6rem; font-size: 0.78rem; color: var(--ink-soft); }
+.pc-select select {
+  flex: 1; min-width: 0; min-height: 2.3rem; padding: 0.2rem 0.4rem; font: inherit; font-size: 0.88rem;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--sand-0); color: var(--ink);
+}
+.pc-link { align-self: flex-start; border: none; background: none; padding: 0.2rem 0; font: inherit; font-size: 0.82rem; color: var(--atreides); text-decoration: underline; cursor: pointer; }
+.pc-picked { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.pc-group { display: flex; flex-direction: column; gap: 0.3rem; }
+.pc-group-h { font-family: var(--font-display); font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+.pc-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.pc-chip {
+  display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.2rem; padding: 0.25rem 0.6rem;
+  border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--sand-0); color: var(--ink);
+  font: inherit; font-size: 0.82rem; text-align: left; cursor: pointer;
+}
+.pc-chip.on { border-color: var(--atreides); background: color-mix(in srgb, var(--atreides) 16%, var(--sand-0)); font-weight: 600; }
+.pc-adv { display: inline-flex; gap: 0.2rem; flex: none; }
+.pc-adv b {
+  display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 0.2rem;
+  border-radius: 4px; font-size: 0.72rem; color: #fff;
+}
+.pc-adv b.k { background: #3f8a5a; }
+.pc-adv b.s { background: #c98a1c; }
+.pc-adv b.j { background: #b8323e; }
+.pc-count { font-size: var(--fs-small); color: var(--ink-soft); }
+.pc-card {
+  display: flex; flex-direction: column; gap: 0.25rem; padding: 0.45rem 0.55rem;
+  border: 1px solid var(--line); border-radius: var(--r-card); background: var(--sand-0);
+}
+.pc-card.met { border-color: var(--atreides); box-shadow: inset 3px 0 0 var(--atreides); }
+.pc-card.claimed { opacity: 0.7; }
+.pc-head { display: flex; align-items: center; gap: 0.4rem; }
+.pc-mark { flex: none; width: 1rem; text-align: center; font-weight: 700; color: var(--ink-soft); }
+.pc-card.met .pc-mark { color: var(--atreides); }
+.pc-title { flex: 1; min-width: 0; font-weight: 600; font-size: 0.9rem; }
+.pc-text { font-size: 0.82rem; }
+.pc-text em { color: var(--ink-soft); }
+.pc-why { font-size: 0.8rem; color: var(--ink-soft); }
+.pc-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.pc-claim { border-color: var(--atreides); color: var(--atreides); font-weight: 600; }
+.pc-discard { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--ink-soft); }
+.pc-list.compact .pc-card { padding: 0.35rem 0.5rem; }
