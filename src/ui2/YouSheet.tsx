@@ -184,7 +184,8 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
       </div>
       <p className="sheet-hint">
         Advance a marker when you claim a prescience card (max 2/round). Enter your Secret
-        Objective's targets — the app announces your victory when all three are met.
+        Objective's targets — the app announces your victory when all three are met.{' '}
+        <RuleInfo id="prescience-claims" />
       </p>
 
       <h3 className="ys-h"><Icon name="spice" size={15} /> Testing stations <RuleInfo id="testing-station" /></h3>

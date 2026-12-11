@@ -107,6 +107,13 @@ test('v2: a full round plays through the guide bar', async ({ page }) => {
   // Spice, then the next round.
   await page.getByRole('button', { name: /Apply harvest/ }).click();
   await page.getByRole('button', { name: /Continue to round end/ }).click();
+  // Round end: the End of the Round prescience claim reminder, with its rule and a way to the dials.
+  const reminder = page.getByTestId('prescience-reminder');
+  await expect(reminder).toContainText('End of the Round prescience cards');
+  await expect(reminder.getByRole('button', { name: 'Rule: Claiming prescience cards' })).toBeVisible();
+  await page.getByTestId('prescience-reminder-open').click();
+  await expect(page.locator('.sheet')).toContainText('Kwisatz Haderach');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Start round 2/ }).click();
   await expect(page.locator('.rb-round')).toHaveText('R2');
 });

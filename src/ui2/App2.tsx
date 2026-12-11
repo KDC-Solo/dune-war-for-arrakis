@@ -812,11 +812,25 @@ export function App2() {
       key: `phase-${s.phase}-${turn ?? ''}`,
       tone: outcome.winner ? 'won' : 'neutral',
       title: guide.now,
-      compact: !panelPhase && s.phase !== 'vehicle_placement',
+      compact: !panelPhase && s.phase !== 'vehicle_placement' && s.phase !== 'end',
       strip: quiet ? undefined : guideButton(false),
       body: (
         <>
           {head}
+          {s.phase === 'end' && !outcome.winner && (
+            <div className="bg-offer" data-testid="prescience-reminder">
+              <span className="g-detail">
+                <b>End of the Round prescience cards</b> — check the revealed ones now: claim any whose
+                requirements are met (max 2 claims this round, counting any made during the actions).
+                Advance your markers on the Atreides sheet before you start the next round — your
+                Secret Objective is checked then. Afterwards remove the claimed cards, plus any
+                unclaimed ones you choose, and shuffle the rest back. <RuleInfo id="prescience-claims" />
+              </span>
+              <button type="button" className="as-btn" data-testid="prescience-reminder-open" onClick={() => setSheet('you')}>
+                Advance prescience markers →
+              </button>
+            </div>
+          )}
           {s.phase === 'vehicle_placement' && <VehiclesPanel game={game} />}
           {s.phase === 'desert_hazards' && <HazardsPanel game={game} onReady={setPanelReady} onMarks={onHazardMarks} />}
           {s.phase === 'spice_harvesting' && <SpicePanel game={game} onReady={setPanelReady} />}

@@ -246,6 +246,12 @@ export const RULES = {
       'Two things must be known before the first round. Setup step 6: the Harkonnen Starting Deployment tokens in each of the 6 settlements are flipped faceup and replaced with the figures they show, so the bot plans with its real units. Setup step 14: you draw 1 of the 6 Secret Objective cards; its 3 prescience scores are your win condition.',
     source: 'Rulebook p14 — Setup step 6 (solo: flip the tokens faceup); p15 — Setup step 14',
   },
+  'prescience-claims': {
+    title: 'Claiming prescience cards',
+    body:
+      'Each prescience card names the phase it is claimed in. Action Resolution cards: claim one the moment its requirements are met, on your turn or a Harkonnen turn (a card that says "spend 1 Action die" takes your action for that turn). End of the Round cards: check them only at the start of the round end — if the requirements are not met right then, the card cannot be claimed. At most 2 claims per round, from either phase, and claiming is optional. Your Secret Objective is checked straight after. Then claimed cards leave the game; choose which unclaimed ones to remove too and shuffle the rest back into the deck.',
+    source: 'Rulebook p28 — Prescience Cards (Claim Timing, Discard or Reshuffle); p16 — End of the Round; FAQ 3.1 p3',
+  },
   victory: {
     title: 'How the game ends',
     body:

@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.22.0] — 2026-12-11
+
+### Added
+- **The round-end step reminds you to check your End of the Round prescience cards** before you
+  start the next round: claim any whose requirements are met (max 2 claims per round, counting any
+  from the action phase). Then advance your markers, since your Secret Objective is checked right
+  after. A button opens the Atreides sheet with the prescience dials, and an ⓘ explains the claim
+  timing (rulebook p28 and p16, FAQ 3.1). The same ⓘ sits next to the prescience dials. On phones
+  the round-end step now opens in full so the reminder is not folded away.
+
 ## [1.21.0] — 2026-12-11
 
 ### Changed
