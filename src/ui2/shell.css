@@ -1388,3 +1388,13 @@ html[data-ui='v2'] body {
   flex: 1; min-width: 0; min-height: 2.3rem; padding: 0.2rem 0.4rem; font: inherit; font-size: 0.86rem;
   border: 1px solid var(--line); border-radius: 8px; background: var(--sand-0); color: var(--ink);
 }
+
+/* Beating the Harkonnen tips (More sheet) */
+.tips { display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 0.8rem; }
+.tip { border: 1px solid var(--line); border-radius: var(--r-card); background: color-mix(in srgb, var(--sand-0) 60%, var(--sand-1)); padding: 0.1rem 0.75rem; }
+.tip > summary { cursor: pointer; font-weight: 700; padding: 0.5rem 0; min-height: 2.2rem; display: flex; align-items: center; }
+.tip > summary::before { content: '▸'; margin-right: 0.45rem; transition: transform var(--t-drift, 150ms); }
+.tip[open] > summary::before { transform: rotate(90deg); }
+.tip > summary::-webkit-details-marker { display: none; }
+.tip ul { margin: 0 0 0.4rem; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.9rem; line-height: 1.4; }
+.tip-rules { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; font-size: 0.8rem; opacity: 0.85; padding-bottom: 0.5rem; }

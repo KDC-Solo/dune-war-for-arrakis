@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.25.0] — 2026-12-16
+
+### Added
+- **Beating the Harkonnen** tips in the More sheet: seven collapsible tips for the Mahdi solo
+  game (sietch defence, starving their spice, reveals, settlement raids, counter-attacks, the
+  Supremacy clock, Named Leaders). Each tip names its rulebook pages and opens the ⓘ of its rules.
+- Two new ⓘ rules: "When the Harkonnen attack" (p39) and "Where Harkonnen harvesters go" (p38).
+
 ## [1.24.0] — 2026-12-16
 
 ### Added

@@ -270,6 +270,18 @@ export const RULES = {
       'The first copy played waits beside the board with no effect. When a second is played, discard both and apply the effect: Thufir Hawat leaves the game and Gaius Helen Mohiam enters play.',
     source: 'Rulebook p42 — Hawat\'s Scheming',
   },
+  'harkonnen-attacks': {
+    title: 'When the Harkonnen attack',
+    body:
+      'A Leadership or Strategy result attacks a sietch first (any sietch, with the nearest legion), else an adjacent Atreides legion; otherwise the legions move. The attacker needs a Combat Power greater than the defender: 1 per unit, 2 per deployment token, 1 per leader. Among sietches it takes the highest rank, even unrevealed; among your legions, the one with the highest Combat Power, then one with a Named Leader. On a tie, individual units count instead: Generic Leader 1, Regular Unit or Named Leader 2, Elite 3, Sardaukar or Fedaykin 4.',
+    source: 'Rulebook p39 — Leadership and Strategy Actions; Combat Power',
+  },
+  'harvester-placement': {
+    title: 'Where Harkonnen harvesters go',
+    body:
+      'At the start of each round, harvesters go into the Harvesting Sector in this order: empty Deep Desert areas not adjacent to an Atreides legion or sietch, then such Desert areas, then any free Deep Desert, then any free Desert. Any left over go to an adjacent sector (never the Target Sietch\'s). Carryalls then guard the most harvesters.',
+    source: 'Rulebook p38 — Mahdi Solo Mode, Place Vehicles',
+  },
 } satisfies Record<string, RuleRef>;
 
 export type RuleId = keyof typeof RULES;

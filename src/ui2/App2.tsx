@@ -58,6 +58,7 @@ import { spendAtreidesDie } from '../engine/atreidesTurn';
 import { sampleState } from '../ui/sampleState';
 import { useAtreidesTurn } from './AtreidesTurn';
 import { MoveSplit } from './MoveSplit';
+import { HarkonnenTips } from './HarkonnenTips';
 import { exportState, importState, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
 import { setSoundEnabled, soundEnabled } from '../ui/sound';
 
@@ -1163,6 +1164,8 @@ export function App2() {
                     </div>
                   ))}
                 </div>
+                <h3 className="ys-h"><Icon name="supremacy" size={15} /> Beating the Harkonnen</h3>
+                <HarkonnenTips />
                 <p className="sheet-hint">
                   Unofficial fan companion — not affiliated with CMON, Gale Force Nine, or Herbert
                   Properties LLC. v{__APP_VERSION__}.

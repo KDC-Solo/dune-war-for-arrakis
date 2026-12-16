@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { RULES } from './ruleRefs';
+import { HARKONNEN_TIPS } from './harkonnenTips';
 
 const UI = join(__dirname, '..', 'ui2');
 const uiSource = readdirSync(UI)
@@ -19,7 +20,8 @@ describe('rule explanations (ⓘ buttons)', () => {
   });
 
   it('every rule entry is reachable from at least one ⓘ button in the UI', () => {
-    const unused = Object.keys(RULES).filter((id) => !uiSource.includes(`id="${id}"`));
+    const tipRules = new Set(HARKONNEN_TIPS.flatMap((t) => t.rules as string[]));
+    const unused = Object.keys(RULES).filter((id) => !uiSource.includes(`id="${id}"`) && !tipRules.has(id));
     expect(unused).toEqual([]);
   });
 

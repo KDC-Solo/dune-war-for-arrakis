@@ -419,6 +419,22 @@ test('v2: a difficulty brain can be selected and resolves dice into directives',
   await expect(page.locator('.more-brain select')).toHaveValue('baron');
 });
 
+test('v2: the More sheet lists tips for beating the Harkonnen, each with its rules', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  await seed(page, s);
+  await page.goto('/');
+  await openSheet(page, 'More');
+  const tips = page.getByTestId('hk-tips');
+  await expect(tips.locator('details')).toHaveCount(7);
+  const first = page.getByTestId('hk-tip-1');
+  await expect(first.locator('li').first()).toBeHidden();
+  await first.locator('summary').click();
+  await expect(first).toContainText('2 per deployment token');
+  await first.getByRole('button', { name: 'Rule: When the Harkonnen attack' }).click();
+  await expect(page.locator('.rule-card')).toContainText('p39');
+});
+
 test('v2: deploy-from-reserve places units via the stage pick and the drift meter stays balanced', async ({ page }) => {
   const s = newGameState();
   s.phase = 'action_resolution';
