@@ -52,7 +52,8 @@ import { TurnSheet, type ReserveDeployPick } from './TurnSheet';
 import { play } from '../ui/sound';
 import { VehiclesPanel, HazardsPanel, SpicePanel } from './PhasePanels';
 import { SetupFlow } from './SetupFlow';
-import { turnOwner, endAtreidesTurn, endHarkonnenTurn } from '../engine/actionTurns';
+import { turnOwner, endAtreidesTurn, endHarkonnenTurn, finishHarkonnenTurn } from '../engine/actionTurns';
+import { harkonnenTankOwed, tankSlots, tankReturned, tankSummary } from '../engine/regenTank';
 import { spendAtreidesDie } from '../engine/atreidesTurn';
 import { sampleState } from '../ui/sampleState';
 import { useAtreidesTurn } from './AtreidesTurn';
@@ -249,8 +250,10 @@ export function App2() {
     // Refresh the brain's multi-round plan alongside the die spend so it rides the same
     // quiet commit (and therefore save/undo) as the dice accounting.
     // Rolling the die IS the Harkonnen turn: once it's resolved, it's the Atreides' turn again.
+    // The previous Harkonnen turn's tank step, if its end wasn't recorded (p27).
+    const base = harkonnenTankOwed(s) ? finishHarkonnenTurn(s) : s;
     const next = ensureBrainPlan(
-      endHarkonnenTurn({ ...s, harkonnenDiceUsed: diceUsed + 1, harkonnenSpentFaces: [...(s.harkonnenSpentFaces ?? []), face] }),
+      endHarkonnenTurn({ ...base, harkonnenDiceUsed: diceUsed + 1, harkonnenSpentFaces: [...(s.harkonnenSpentFaces ?? []), face] }),
       brain,
     );
     commit(next, { headline: `Harkonnen die ${diceUsed + 1}/${diceAvail}: ${face}`, quiet: true });
@@ -290,6 +293,7 @@ export function App2() {
       setToast(res.note ?? 'Nothing to apply');
     }
     setDirective(null);
+    setHkTurnOver(true);
   };
 
   // An attack directive: battles are fought from the attacker's area (rulebook) — no pre-move.
@@ -321,6 +325,25 @@ export function App2() {
     if (s.phase === 'action_resolution' && turnOwner(s) === 'atreides') commit(endAtreidesTurn(s), { headline: 'Harkonnen turn', quiet: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnHandoff]);
+  // The Harkonnen action is fully resolved (applied, fought, dismissed): their Regeneration Tank
+  // moves for the die (p27, FAQ: at the end of the Action turn). Only worth a step when a tank
+  // holds someone; otherwise the next roll catches the bookkeeping up.
+  const [hkTurnOver, setHkTurnOver] = useState(false);
+  useEffect(() => {
+    if (!hkTurnOver) return;
+    setHkTurnOver(false);
+    const busy = tankSlots(s, 'harkonnen').some(Boolean) || tankSlots(s, 'atreides').some(Boolean);
+    if (!busy || !harkonnenTankOwed(s)) return;
+    const next = finishHarkonnenTurn(s);
+    // The tank just moved, so its "returned" list is this step's leavers.
+    const back = tankReturned(next, 'harkonnen');
+    commit(next, {
+      headline: 'Harkonnen Regeneration Tank',
+      text: back.length > 0 ? `${back.join(' and ')} leave${back.length === 1 ? 's' : ''} the tank — back in the Harkonnen pool.` : 'Leaders in the tank move 1 step.',
+      quiet: back.length === 0,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hkTurnOver]);
   // An area sheet opened by a card's "place" shortcut starts with the Atreides editor open.
   const [areaEdit, setAreaEdit] = useState<'atreides' | null>(null);
   const atTurn = useAtreidesTurn(game, {
@@ -458,7 +481,9 @@ export function App2() {
     else if (guide.action === 'next-phase') {
       const n = nextPhase(s.phase);
       // A quiet commit (not a silent edit): the step lands in the chronicle and undoes cleanly.
-      if (n) commit({ ...s, phase: n }, { headline: guide.actionLabel?.replace(/\s*→$/, '') ?? 'Next phase', quiet: true });
+      // Leaving the Action phase: the last Harkonnen die's tank step, if not taken yet (p27).
+      const base = s.phase === 'action_resolution' && harkonnenTankOwed(s) ? finishHarkonnenTurn(s) : s;
+      if (n) commit({ ...base, phase: n }, { headline: guide.actionLabel?.replace(/\s*→$/, '') ?? 'Next phase', quiet: true });
     } else if (guide.action === 'next-round') {
       commit(startNextRound(s).state, { headline: `Round ${s.round + 1} begun` });
     }
@@ -600,7 +625,7 @@ export function App2() {
             {directiveNote} <RuleInfo id="leader-special" />
           </p>
         )}
-        {directive.kind === 'mentat' && <MentatPlay game={game} onDone={() => setDirective(null)} />}
+        {directive.kind === 'mentat' && <MentatPlay game={game} onDone={() => { setDirective(null); setHkTurnOver(true); }} />}
         <div className="dc-actions">
           {directive.kind === 'attack_sietch' || directive.kind === 'attack_legion' ? (
             <button className="g-primary dc-battle" onClick={directiveToBattle}>⚔ To battle</button>
@@ -609,7 +634,7 @@ export function App2() {
           ) : directive.kind === 'none' || directive.kind === 'mentat' ? null : (
             <span className="dc-manual">Resolve this on the board, then record any changes.</span>
           )}
-          <button className="as-btn" onClick={() => setDirective(null)}>Dismiss</button>
+          <button className="as-btn" onClick={() => { setDirective(null); setHkTurnOver(true); }}>Dismiss</button>
         </div>
       </div>
           </>
@@ -633,11 +658,11 @@ export function App2() {
           key={leaderTurn.leader}
           game={game}
           leader={leaderTurn.leader}
-          onDone={() => setLeaderTurn(null)}
+          onDone={() => { setLeaderTurn(null); setHkTurnOver(true); }}
           onRegular={leaderToRegular}
         />
         <div className="dc-actions">
-          <button className="as-btn" onClick={() => setLeaderTurn(null)}>Dismiss</button>
+          <button className="as-btn" onClick={() => { setLeaderTurn(null); setHkTurnOver(true); }}>Dismiss</button>
         </div>
       </div>
           </>
@@ -776,6 +801,13 @@ export function App2() {
                 </button>
                 {guideButton(true)}
               </div>
+            )}
+            {(tankSummary(s, 'atreides').length > 0 || tankReturned(s, 'atreides').length > 0) && (
+              <span className="g-detail" data-testid="turn-tank">
+                {tankReturned(s, 'atreides').length > 0 && <b>Back from the Regeneration Tank: {tankReturned(s, 'atreides').join(', ')}. </b>}
+                {tankSummary(s, 'atreides').length > 0 && <>In the tank: {tankSummary(s, 'atreides').join(', ')}. It moves when this turn spends a die. </>}
+                <RuleInfo id="regeneration-tank" />
+              </span>
             )}
             <PrescienceList game={game} phase="action" compact />
           </>
@@ -1148,7 +1180,10 @@ export function App2() {
           attackerFaction={battlePair.faction}
           initialSurprise={battlePair.surprise}
           initialBattleLanguage={battlePair.battleLanguage}
-          onClose={() => setBattlePair(null)}
+          onClose={() => {
+            if (battlePair.faction === 'harkonnen') setHkTurnOver(true);
+            setBattlePair(null);
+          }}
         />
       )}
 

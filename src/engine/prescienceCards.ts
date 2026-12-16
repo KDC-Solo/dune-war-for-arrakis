@@ -18,6 +18,7 @@ import { unitCount } from './state';
 import { advancePrescience, voluntaryRevealBonus, type PrescienceTriple } from './victory';
 import { spendAtreidesDie, atreidesDiceLeft } from './atreidesTurn';
 import { endAtreidesTurn } from './actionTurns';
+import { sendToTank } from './regenTank';
 
 export type PrescienceId =
   | 'fremen_call_mahdi'
@@ -262,13 +263,10 @@ export function prescienceDeck(s: GameState): PrescienceCardDef[] {
   return PRESCIENCE_CARDS.filter((c) => !gone.has(c.id));
 }
 
+/** Paul or Jessica (whichever version is on the board) goes to the Regeneration Tank. */
 function removeLeader(s: GameState, names: readonly string[]): GameState {
-  return {
-    ...s,
-    legions: s.legions
-      .map((l) => (l.faction === 'atreides' ? { ...l, leaders: l.leaders.filter((ld) => !(ld.kind === 'named' && ld.name && names.includes(ld.name))) } : l))
-      .filter((l) => l.faction !== 'atreides' || hasPieces(l)),
-  };
+  const onBoard = names.filter((n) => s.legions.some((l) => l.faction === 'atreides' && l.leaders.some((ld) => ld.kind === 'named' && ld.name === n)));
+  return onBoard.reduce((acc, n) => sendToTank(acc, 'atreides', n), s);
 }
 
 export interface ClaimInput {

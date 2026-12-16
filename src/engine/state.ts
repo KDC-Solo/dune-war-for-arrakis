@@ -226,6 +226,9 @@ export interface HarkonnenReserve {
    * pool) until regenerated back into play. Optional for back-compat with older saves.
    */
   regenerationTank?: string[];
+  /** Slot (0 = leftmost of 5) of each leader in the tank; a name without one has just arrived
+   *  and takes the leftmost slot when the tank is next settled (regenTank.ts). */
+  regenerationSlots?: Record<string, number>;
   /** Named leaders permanently removed from the game (e.g. Rabban once Feyd-Rautha enters). */
   removedLeaders?: string[];
 }
@@ -344,6 +347,14 @@ export interface GameState {
   prescienceDiscard?: string[];
   /** Prescience cards out of the game (claimed, or removed at a round end). */
   prescienceGone?: string[];
+  /** Atreides Named Leaders in the Regeneration Tank (Sietch Tabr, 3 slots), in arrival order,
+   *  and their slots (regenTank.ts). Optional for save-compatibility. */
+  atreidesTank?: string[];
+  atreidesTankSlots?: Record<string, number>;
+  /** Dice per faction that have already moved its tank this round (reset by setupRound). */
+  tankTicks?: { atreides: number; harkonnen: number };
+  /** Leaders that came out of each tank when it last moved. */
+  tankReturned?: { atreides: string[]; harkonnen: string[] };
 }
 
 /** Total Harkonnen action dice (component list). */

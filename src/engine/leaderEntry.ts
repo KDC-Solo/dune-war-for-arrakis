@@ -62,6 +62,7 @@ export function removeFromGame(s: GameState, name: string): GameState {
       ...r,
       namedLeaders: r.namedLeaders.filter((n) => n !== name),
       regenerationTank: (r.regenerationTank ?? []).filter((n) => n !== name),
+      regenerationSlots: Object.fromEntries(Object.entries(r.regenerationSlots ?? {}).filter(([n]) => n !== name)),
       removedLeaders: [...(r.removedLeaders ?? []), name],
     },
   };

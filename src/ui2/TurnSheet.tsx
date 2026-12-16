@@ -27,6 +27,8 @@ import { CardSteps, RAGE } from './CardSteps';
 import { CardQueue } from './MentatPlay';
 import { leaderCardReady } from '../engine/leaderEffects';
 import { LeaderSpecialPlay } from './LeaderSpecialPlay';
+import { RegenTank } from './RegenTank';
+import { tankSlots, TANK_SIZE } from '../engine/regenTank';
 
 const IMPERIUM: { key: ImperiumPower; label: string }[] = [
   { key: 'choam', label: 'CHOAM' },
@@ -180,6 +182,10 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
               <span>{l.name} <span className="sheet-hint">· {l.slot}</span></span>
               <span className="sheet-hint">
                 {LEADER_STATUS[st]}
+                {st === 'tank' && (() => {
+                  const i = tankSlots(s, 'harkonnen').indexOf(l.name);
+                  return i >= 0 ? ` · slot ${i + 1} of ${TANK_SIZE.harkonnen}` : '';
+                })()}
                 {spent ? ' · card spent this round' : ''}
               </span>
               {st === 'out' && (
@@ -195,6 +201,8 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
           );
         })}
       </ul>
+      <h3 className="ys-h"><Icon name="leader" size={15} /> Regeneration Tank</h3>
+      <RegenTank game={game} faction="harkonnen" />
       <p className={`ts-budget${tally.over.length > 0 ? ' over' : ''}`}>
         Figures (board + reserve): Reg {tally.total.regular}/{tally.max.regular} · Elite {tally.total.elite}/{tally.max.elite} · Sardaukar {tally.total.special_elite}/{tally.max.special_elite}
         {tally.over.length > 0

@@ -8,6 +8,7 @@ import type { GameState, Legion } from './state';
 import { emptyLegion } from './state';
 import { battleReserveDelta, type BattleSession } from './combat';
 import { applyReserveDelta } from './reserve';
+import { lostNamedLeaders, sendToTank } from './regenTank';
 import { upsertLegion, tokenPoolShortNote } from './applyAction';
 import { syncTokenPool } from './revealTokens';
 import { areaLabel } from './describeArea';
@@ -152,9 +153,16 @@ export function commitBattle(s: GameState, session: BattleSession): CommitBattle
   if (session.reinforcementsUsed > 0) notes.push(`${session.reinforcementsUsed} reinforcement card(s) spent.`);
   notes.push(...advanceNotes);
 
-  return {
-    // The token pool is derived from the board (tokens revealed in battle return, garrisons leave).
-    state: syncTokenPool({
+  // Atreides Named Leaders lost in the battle go to the Regeneration Tank (p26–27); the Harkonnen
+  // ones already went there through the reserve delta.
+  const atreidesLost = lostNamedLeaders(s.legions, legions, 'atreides');
+  if (atreidesLost.length > 0) notes.push(`${atreidesLost.join(' and ')} to the Regeneration Tank.`);
+  const hkLost = battleReserveDelta(session).namedLeaders;
+  if (hkLost.length > 0) notes.push(`${hkLost.join(' and ')} to the Harkonnen Regeneration Tank.`);
+
+  const settled = atreidesLost.reduce(
+    (acc, n) => sendToTank(acc, 'atreides', n),
+    {
       ...s,
       legions,
       sietches,
@@ -164,7 +172,11 @@ export function commitBattle(s: GameState, session: BattleSession): CommitBattle
       targetSietchId,
       decks: { ...s.decks, reinforcements: reservedReinforcements },
       harkonnenReserve,
-    }),
+    } as GameState,
+  );
+  return {
+    // The token pool is derived from the board (tokens revealed in battle return, garrisons leave).
+    state: syncTokenPool(settled),
     note: notes.join(' '),
   };
 }

@@ -11,6 +11,7 @@ import type { GameState } from './state';
 import type { CardTool } from './atreidesTurn';
 import { harkonnenDiceAvailable } from './spiceMustFlow';
 import { atreidesDicePool } from './beneGesserit';
+import { inTank } from './regenTank';
 
 export type LeaderFace = 'leadership' | 'strategy' | 'deployment' | 'mentat' | 'house' | 'desert_power';
 
@@ -74,7 +75,7 @@ export function leaderSpecialStatus(s: GameState, leader: string): { available: 
   if ((s.atreidesSpentLeaders ?? []).includes(leader)) return { available: false, reason: 'Spent this round' };
   if (leader === WILD_MAKER) return { available: true };
   const figures = s.legions.filter((l) => l.faction === 'atreides').flatMap((l) => l.leaders).filter((x) => x.name === leader);
-  if (figures.length === 0) return { available: false, reason: 'Not on the board' };
+  if (figures.length === 0) return { available: false, reason: inTank(s, 'atreides', leader) ? 'In the Regeneration Tank' : 'Not on the board' };
   if (figures.every((x) => x.inRegenerationTank)) return { available: false, reason: 'In the Regeneration Tank' };
   return { available: true };
 }

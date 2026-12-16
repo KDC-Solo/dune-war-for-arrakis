@@ -5,6 +5,7 @@
 // bottom dock instead.
 
 import type { GameState } from '../engine/state';
+import { tankSummary, tankReturned } from '../engine/regenTank';
 import { DASHBOARD_SLOTS } from '../engine/state';
 import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { atreidesDicePool, atreidesBgHeld } from '../engine/beneGesserit';
@@ -216,6 +217,15 @@ function AtreidesGlance({ game }: { game: Game }) {
         </span>
         <RuleInfo id="bene-gesserit-atreides" />
       </div>
+      {(tankSummary(s, 'atreides').length > 0 || tankReturned(s, 'atreides').length > 0) && (
+        <div className="sm-line" data-testid="glance-tank">
+          <span className="sm-k">Regen. Tank</span>
+          <span>
+            {[...tankSummary(s, 'atreides'), ...tankReturned(s, 'atreides').map((n) => `${n} is back`)].join(' · ')}
+          </span>
+          <RuleInfo id="regeneration-tank" />
+        </div>
+      )}
       {prescienceRow(s).length > 0 && (
         <div className="sm-line">
           <span className="sm-k">Prescience</span>

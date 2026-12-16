@@ -9,9 +9,10 @@ import { loadState, saveState } from '../ui/persistence';
 import { syncTokenPool } from '../engine/revealTokens';
 import { syncLeaderEntries } from '../engine/leaderEntry';
 import { withTrackAlerts } from '../engine/trackTriggers';
+import { syncTankReplacements } from '../engine/regenTank';
 
 /** Rule invariants re-derived after every change (token pool p42, leader entries p32). */
-const normalize = (g: GameState) => syncLeaderEntries(syncTokenPool(g));
+const normalize = (g: GameState) => syncTankReplacements(syncLeaderEntries(syncTokenPool(g)));
 import { sampleState } from '../ui/sampleState';
 import { play } from '../ui/sound';
 

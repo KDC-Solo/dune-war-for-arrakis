@@ -1370,3 +1370,21 @@ html[data-ui='v2'] body {
 .pc-claim { border-color: var(--atreides); color: var(--atreides); font-weight: 600; }
 .pc-discard { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--ink-soft); }
 .pc-list.compact .pc-card { padding: 0.35rem 0.5rem; }
+
+/* Regeneration Tank (RegenTank.tsx) */
+.rt { display: flex; flex-direction: column; gap: 0.4rem; }
+.rt-slots { display: flex; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.rt-slot {
+  flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 0.3rem; min-height: 2.3rem; padding: 0.25rem 0.4rem;
+  border: 1px dashed var(--line); border-radius: 8px; background: var(--sand-0); font-size: 0.8rem; color: var(--ink-soft);
+}
+.rt-slot.on { border-style: solid; color: var(--ink); font-weight: 600; }
+.rt-n { flex: none; font-size: 0.7rem; color: var(--ink-soft); font-weight: 400; }
+.rt-name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.15; }
+.rt-out { flex: none; border: none; background: none; padding: 0 0.15rem; font: inherit; color: var(--ink-soft); cursor: pointer; }
+.rt-back { font-size: 0.82rem; font-weight: 600; color: var(--atreides); }
+.rt-send { display: flex; gap: 0.35rem; align-items: center; }
+.rt-send select {
+  flex: 1; min-width: 0; min-height: 2.3rem; padding: 0.2rem 0.4rem; font: inherit; font-size: 0.86rem;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--sand-0); color: var(--ink);
+}

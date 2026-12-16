@@ -84,6 +84,12 @@ export const RULES = {
       'A named leader that enters play joins the Harkonnen pool and is deployed by Deploy actions (Rabban / Feyd-Rautha first). Thufir Hawat enters at Supremacy 1 and Feyd-Rautha at Supremacy 6 or via Beloved Feyd-Rautha — the app does this automatically. When Feyd-Rautha enters, Beast Rabban is removed from the game for good (card and figure). Two Hawat\'s Scheming cards remove Thufir and bring in Gaius Helen Mohiam. Use “Enters play” only to catch up a card resolved by hand.',
     source: 'Rulebook p10 — Supremacy Track; p32 — Thufir Hawat and Gaius Helen Mohiam, Beast Rabban and Feyd-Rautha',
   },
+  'regeneration-tank': {
+    title: 'The Regeneration Tank',
+    body:
+      'A Named Leader removed from the board as a casualty or by a card goes to the leftmost slot of its tank: 3 slots on Sietch Tabr, 5 on Giedi Prime. If that slot is taken, the figure there moves 1 step right, and may push the next one. Each time a player spends 1 Action die (or a Bene Gesserit token) for their turn, every figure already in their tank moves 1 step right, at the end of that turn. A leader who arrived during the turn stays put (the app\'s reading of "already in"). Desert Power actions don\'t move the tank. A figure moved off the rightmost slot leaves the tank and can be placed or deployed again from the following turn. While in the tank a leader is inactive: no special action. The app moves both tanks for you; use the buttons only to fix a mistake or for a card you resolved by hand.',
+    source: 'Rulebook p27 — The Regeneration Tank; p38 — Action Resolution (solo); FAQ 3.1 p3 — "When do Named Leaders in the Regeneration Tank advance, exactly?"',
+  },
   'leader-special': {
     title: 'Harkonnen leader special actions',
     body:

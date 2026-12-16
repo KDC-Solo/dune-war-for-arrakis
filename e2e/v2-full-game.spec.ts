@@ -152,6 +152,11 @@ test('v2: Our New Sayyadina is checked live and claimed from your turn', async (
   await expect(panel).toContainText('Harkonnen turn');
   await openSheet(page, 'Atreides');
   await expect(page.locator('.sheet').getByTestId('pc-new_sayyadina')).toContainText('Claimed this round');
+  // Jessica went to the leftmost slot of your Regeneration Tank (she doesn't move on the turn she
+  // arrived) — and Sand Dwellers at 3 brings Reverend Mother Jessica in her place, tank included.
+  await expect(page.locator('.sheet').getByTestId('tank-atreides-slot-1')).toContainText('Reverend Mother Jessica');
+  await page.locator('.sheet').getByTestId('tank-atreides').getByRole('button', { name: 'Rule: The Regeneration Tank' }).click();
+  await expect(page.getByRole('dialog', { name: 'The Regeneration Tank' })).toContainText('FAQ 3.1');
 });
 
 test('v2: an adjacent battle advances the victor into the taken sietch', async ({ page }) => {
@@ -799,6 +804,45 @@ test('v2: the action phase alternates turns, and the phase advance leads only wh
   await page.reload();
   await expect(panel).toContainText('Action phase over');
   await expect(panel.getByRole('button', { name: /Actions done/ })).toHaveClass(/g-primary/);
+});
+
+test('v2: both Regeneration Tanks move at the end of each turn that spends a die', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.atreidesObjective = [9, 9, 9];
+  s.targetSietchId = 'gara_kulon';
+  s.harvestingSector = 's3';
+  // Stilgar on slot 2 of 3; Captain Aramsham on the last of 5 Harkonnen slots.
+  s.legions = s.legions.map((l) => ({ ...l, leaders: l.leaders.filter((ld) => ld.name !== 'Stilgar' && ld.name !== 'Captain Aramsham') }));
+  s.atreidesTank = ['Stilgar'];
+  s.atreidesTankSlots = { Stilgar: 1 };
+  s.harkonnenReserve = {
+    ...s.harkonnenReserve,
+    namedLeaders: s.harkonnenReserve.namedLeaders.filter((n) => n !== 'Captain Aramsham'),
+    regenerationTank: ['Captain Aramsham'],
+    regenerationSlots: { 'Captain Aramsham': 4 },
+  };
+  await seed(page, s);
+  await page.goto('/');
+  const panel = page.getByTestId('task-panel');
+  await expect(panel.getByTestId('turn-tank')).toContainText('Stilgar (slot 2 of 3)');
+  // Your die: Stilgar moves to the last slot.
+  await page.getByTestId('at-pass').click();
+  await page.getByTestId('at-pass-die').click();
+  await expect(panel).toContainText('Harkonnen turn · Roll one action die');
+  // The Harkonnen die: once the action is dealt with, Aramsham leaves their tank for the pool.
+  await page.locator('.g-dice').getByRole('button', { name: 'Mentat' }).click();
+  await page.locator('.directive-card').getByRole('button', { name: 'Dismiss' }).click();
+  await expect(panel).toContainText('Your turn · Atreides');
+  await expect.poll(async () => (await readState(page)).harkonnenReserve.namedLeaders).toContain('Captain Aramsham');
+  expect((await readState(page)).harkonnenReserve.regenerationTank).toEqual([]);
+  await expect(panel.getByTestId('turn-tank')).toContainText('Stilgar (slot 3 of 3)');
+  // Your next die: Stilgar is back.
+  await page.getByTestId('at-pass').click();
+  await page.getByTestId('at-pass-die').click();
+  await expect.poll(async () => (await readState(page)).atreidesTank).toEqual([]);
+  await openSheet(page, 'Atreides');
+  await expect(page.locator('.sheet').getByTestId('tank-atreides-back')).toContainText('Stilgar');
 });
 
 test('v2: the docked task panel tucks away to a rail and comes back (remembered)', async ({ page }) => {

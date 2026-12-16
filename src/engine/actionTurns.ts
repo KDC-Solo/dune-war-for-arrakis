@@ -4,6 +4,7 @@
 
 import type { GameState } from './state';
 import { harkonnenDiceAvailable } from './spiceMustFlow';
+import { endTurnTanks } from './regenTank';
 
 /** Whose turn it is now; 'over' once the Harkonnen have spent their last die. */
 export type TurnOwner = 'atreides' | 'harkonnen' | 'over';
@@ -17,8 +18,12 @@ export function turnOwner(s: GameState): TurnOwner {
   return s.actionTurn ?? 'atreides';
 }
 
-/** The Atreides turn is done (an action recorded, or a pass): the Harkonnen roll next. */
-export const endAtreidesTurn = (s: GameState): GameState => ({ ...s, actionTurn: 'harkonnen' });
+/** The Atreides turn is done (an action recorded, or a pass): the Harkonnen roll next. Your
+ *  Regeneration Tank moves if the turn spent a die (p27). */
+export const endAtreidesTurn = (s: GameState): GameState => ({ ...endTurnTanks(s, 'atreides'), actionTurn: 'harkonnen' });
+
+/** The Harkonnen action is fully resolved: their Regeneration Tank moves for the die (p27, p38). */
+export const finishHarkonnenTurn = (s: GameState): GameState => endTurnTanks(s, 'harkonnen');
 
 /** The Harkonnen die is resolved: back to the Atreides. */
 export const endHarkonnenTurn = (s: GameState): GameState => ({ ...s, actionTurn: 'atreides' });

@@ -22,6 +22,7 @@ import { useConfirm } from './Confirm';
 import { Icon } from './icons';
 import { RuleInfo } from './RuleInfo';
 import { PrescienceList, PrescienceRowPicker } from './PrescienceCards';
+import { RegenTank } from './RegenTank';
 import { canTroopTransport } from '../engine/movement';
 import { AREAS } from '../engine/board';
 import type { Game } from './useGame';
@@ -188,6 +189,9 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
         Objective's targets — the app announces your victory when all three are met.{' '}
         <RuleInfo id="prescience-claims" />
       </p>
+
+      <h3 className="ys-h"><Icon name="leader" size={15} /> Regeneration Tank</h3>
+      <RegenTank game={game} faction="atreides" />
 
       <h3 className="ys-h"><Icon name="prescience" size={15} /> Prescience cards <RuleInfo id="prescience-claims" /></h3>
       <PrescienceRowPicker game={game} title="Which prescience cards are revealed?" />

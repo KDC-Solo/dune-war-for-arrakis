@@ -29,6 +29,7 @@ import { ADJACENCY } from '../engine/board';
 import { harkonnenNeighbors } from '../engine/movement';
 import { NAMED_LEADERS } from '../engine/leaders';
 import { ATREIDES_LEADERS } from '../engine/atreidesLeaders';
+import { inTank } from '../engine/regenTank';
 import { areaLabel } from '../ui/describeAction';
 import { Sheet } from './Sheet';
 import { Icon } from './icons';
@@ -198,17 +199,23 @@ export function AreaSheet({
     const have = new Set(l?.leaders.filter((x) => x.kind === 'named').map((x) => x.name));
     return (
       <div className="as-chips" role="group" aria-label="Named leaders">
-        {NAMED_BY_FACTION[faction].map((n) => (
-          <button
-            key={n.name}
-            type="button"
-            title={n.hint}
-            className={`as-chip${have.has(n.name) ? ' on' : ''}`}
-            onClick={() => toggleNamed(faction, n.name)}
-          >
-            {n.name}
-          </button>
-        ))}
+        {NAMED_BY_FACTION[faction].map((n) => {
+          // A leader in the Regeneration Tank can't be on the board until it comes out (p27).
+          const tanked = !have.has(n.name) && inTank(s, faction, n.name);
+          return (
+            <button
+              key={n.name}
+              type="button"
+              title={tanked ? `${n.name} is in the Regeneration Tank` : n.hint}
+              className={`as-chip${have.has(n.name) ? ' on' : ''}`}
+              disabled={tanked}
+              onClick={() => toggleNamed(faction, n.name)}
+            >
+              {n.name}
+              {tanked && ' · tank'}
+            </button>
+          );
+        })}
       </div>
     );
   };

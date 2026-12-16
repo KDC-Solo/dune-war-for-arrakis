@@ -3,6 +3,31 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.24.0] — 2026-12-16
+
+### Added
+- **Regeneration Tanks for both factions** (rulebook p27, FAQ 3.1).
+  - Sietch Tabr has 3 slots and Giedi Prime 5. A Named Leader removed from the board goes to the
+    leftmost slot. If it is taken, that leader moves 1 step right and can push the next one.
+  - The app moves each tank at the end of its owner's Action turn when that turn spent a die or a
+    Bene Gesserit token. Desert Power turns don't move it, and neither do leaders who arrived
+    during the turn. Arrivals during the opponent's turn count as already in.
+  - A leader moved off the last slot is back. Harkonnen leaders return to the pool the AI deploys
+    from, and your leaders show as "Back from the Regeneration Tank".
+  - Leaders reach the tank automatically from battles (both sides), Hunter-Seeker, Shigawire,
+    and Paul Drinks the Water of Life or Our New Sayyadina.
+  - Paul-Muad'Dib and Reverend Mother Jessica replace Paul Atreides and Lady Jessica in the tank,
+    keeping the same slot.
+  - The tank shows in your turn step, the side menu (Atreides), the Atreides sheet and the
+    Harkonnen sheet. Each slot shows its leader, and the Harkonnen leader list shows the slot. Both
+    sheets can send a leader in or take one out to fix a mistake. ⓘ explains the rule.
+  - The area editor won't put a leader on the board while they're in the tank, and a leader
+    there has no special action.
+
+### Fixed
+- Harkonnen Named Leaders who went to the tank never came back. They now return to the pool when
+  they leave the last slot.
+
 ## [1.23.0] — 2026-12-11
 
 ### Added

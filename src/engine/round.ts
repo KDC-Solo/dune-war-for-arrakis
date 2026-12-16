@@ -19,6 +19,7 @@ import { availability, harkonnenDiceAvailable } from "./spiceMustFlow";
 import { placeVehicles } from "./vehiclePlacement";
 import { takeAlternating } from "./effectSteps";
 import { endRoundPrescience } from "./prescienceCards";
+import { placeTankArrivals } from "./regenTank";
 
 // ---------------------------------------------------------------------------
 // Sectors: the 4 sectors adjacent to the North Pole are "central" and a tactical
@@ -225,6 +226,7 @@ export function setupRound(
     harkonnenBonusDice: 0,
     atreidesDiceUsed: 0,
     actionTurn: "atreides",
+    tankTicks: { atreides: 0, harkonnen: 0 },
   };
 
   // Auto-place vehicles for this round so s.vehicles is the single source of truth.
@@ -266,7 +268,7 @@ export function startNextRound(
   );
   const ended: GameState = {
     // Claimed and chosen prescience cards leave the game; the rest are reshuffled (p28).
-    ...endRoundPrescience(s),
+    ...endRoundPrescience(placeTankArrivals(s)),
     round: s.round + 1,
     tracks: { ...s.tracks, supremacy },
     // Ornithopters and carryalls are removed at end of round (rulebook end-of-round step 2).

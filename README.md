@@ -115,6 +115,13 @@ install it to your phone/tablet home screen and it works offline at the table.
   and carries out the claim: the action die, Paul or Jessica to the Regeneration Tank, the
   sietch or token reveal, the markers. At the round end you choose which unclaimed cards leave the
   game.
+- **Regeneration Tanks** — both tanks are tracked: 3 slots for the Atreides, 5 for the Harkonnen.
+  Named Leaders killed in battle, hit by Hunter-Seeker or Shigawire, or sent by a prescience card
+  go to the leftmost slot, pushing others right. Each tank moves 1 step at the end of its owner's
+  turn when that turn spent a die. Leaders who arrived during the turn and Desert Power don't move.
+  Off the last slot a leader is back: Harkonnen leaders return to the AI's pool. Your turn step,
+  the side menu and both sheets show the tank; the sheets can also send a leader in or take one
+  out by hand.
 - **Round‑by‑round battle resolver, both directions** — the AI's attacks hand off straight into the
   battle screen, and you can attack adjacent Harkonnen legions yourself (cease any round; taking a
   settlement destroys it and advances your prescience). Deployment tokens flip to units, then each

@@ -53,6 +53,7 @@ import {
 } from "./cardChoices";
 import { enterPlay, removeFromGame, inPlay, leaderStatus, FEYD, RABBAN, THUFIR, GAIUS } from "./leaderEntry";
 import { smfDieSetAside, harkonnenGainsBeneGesserit } from "./victory";
+import { sendToTank } from "./regenTank";
 
 const SHADDAM = "Emperor Shaddam IV";
 
@@ -69,6 +70,14 @@ const NORTH_POLE = "north_pole";
 const VILLAGES = ["arsunt", "hagga_basin", "imperial_basin", "north_pole"];
 
 const PICK = " (Mahdi's pick)";
+
+/** An enemy Named Leader goes to the Atreides Regeneration Tank (auto: the app tracks the tank). */
+const tankStep = (text: string, leader: string, area: string): EffectStep => ({
+  text,
+  auto: true,
+  groundLocations: [area],
+  apply: (st) => sendToTank(st, "atreides", leader),
+});
 const TOKEN_HINT =
   "A facedown Deployment token may hide a Sardaukar — tap the area → Reveal tokens to flip it.";
 
@@ -409,10 +418,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     const t = chooseHunterSeekerTarget(s);
     return [
       t
-        ? manual(
-            `Place ${t.leader} (in ${areaLabel(t.area)}) in the Regeneration Tank${PICK}.`,
-            { ground: [t.area] },
-          )
+        ? tankStep(`Place ${t.leader} (in ${areaLabel(t.area)}) in the Regeneration Tank${PICK}.`, t.leader, t.area)
         : manual(
             "No enemy Named Leader shares a Sector with a Harkonnen Legion — no effect.",
           ),
@@ -537,10 +543,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
               `The Sardaukar legion in ${areaLabel(pick.legion)} is already adjacent to ${pick.leader} — no move needed.`,
               { ground: [pick.legion] },
             ),
-        manual(
-          `Then place ${pick.leader} (in ${areaLabel(pick.leaderArea)}) in the Regeneration Tank${PICK}.`,
-          { ground: [pick.leaderArea] },
-        ),
+        tankStep(`Then place ${pick.leader} (in ${areaLabel(pick.leaderArea)}) in the Regeneration Tank${PICK}.`, pick.leader, pick.leaderArea),
       ];
     }
     return [
