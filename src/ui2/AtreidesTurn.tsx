@@ -64,6 +64,8 @@ interface CardState {
   used: number[];
   /** A Named Leader's special action (its card's shortcuts) rather than a Planning card. */
   leader?: string;
+  /** The leader whose special asks for this card (Lady Jessica: "Draw 1 Planning card. Then, play 1"). */
+  via?: string;
 }
 
 interface Turn {
@@ -120,8 +122,13 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
    *  the card for the round, and show its shortcuts. */
   const takeLeader = (leader: string, die: boolean) => {
     const next = spendLeaderSpecial(die ? spendAtreidesDie(s) : s, leader);
-    commit(next, { headline: `${leader} — special action`, text: leaderSpecial(leader)?.text ?? '' });
-    setTurn({ mode: { kind: 'card' }, dieOwed: false, acted: true, card: { id: '', played: true, free: false, used: [], leader } });
+    const sp = leaderSpecial(leader);
+    commit(next, { headline: `${leader} — special action`, text: sp?.text ?? '' });
+    // A special that is only "draw, then play 1 Planning card" (Lady Jessica, Reverend Mother
+    // Jessica) goes straight to picking the card to play.
+    if (sp && sp.tools.length === 1 && sp.tools[0].kind === 'play-card')
+      setTurn({ mode: { kind: 'card' }, dieOwed: false, acted: true, card: { id: '', played: false, free: true, used: [], via: leader } });
+    else setTurn({ mode: { kind: 'card' }, dieOwed: false, acted: true, card: { id: '', played: true, free: false, used: [], leader } });
   };
 
   // --- board wiring --------------------------------------------------------------------------
@@ -490,7 +497,12 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         const def = ALL_CARDS.find((c) => c.id === card.id);
         panel = (
           <>
-            {head(card.free ? 'Play 1 more Planning card' : 'Play a Planning card', card.free ? 'Free — no die for this one.' : 'Spends 1 die of any result.')}
+            {head(
+              card.via ? `${card.via} — play 1 Planning card` : card.free ? 'Play 1 more Planning card' : 'Play a Planning card',
+              card.via
+                ? <>{leaderSpecial(card.via)?.text.split('. Then')[0]} first, then pick the card you play (no extra die). <RuleInfo id="leader-specials" /></>
+                : card.free ? 'Free — no die for this one.' : 'Spends 1 die of any result.',
+            )}
             {!card.played && (
               <select
                 className="ts-select"

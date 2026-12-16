@@ -774,9 +774,9 @@ test('v2: Lady Jessica\'s special (Mentat): draw 1, then play a card for free; t
   let st = await readState(page);
   expect(st.atreidesDiceUsed).toBe(1);
   expect(st.atreidesSpentLeaders).toEqual(['Lady Jessica']);
-  const tools = page.getByTestId('at-card-tools');
-  await expect(page.getByTestId('at-turn')).toContainText('Draw 1 Planning card. Then, play 1 Planning card.');
-  await tools.getByRole('button', { name: /play 1 Planning card/ }).click();
+  // The card picker opens straight away: draw 1, then pick the card you play.
+  await expect(page.getByTestId('at-turn')).toContainText('Lady Jessica — play 1 Planning card');
+  await expect(page.getByTestId('at-turn')).toContainText('Draw 1 Planning card first');
   await page.getByTestId('at-card-pick').selectOption('battle_language');
   await page.getByTestId('at-card-play').click();
   st = await readState(page);

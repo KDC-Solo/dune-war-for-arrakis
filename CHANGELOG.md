@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.28.0] — 2026-12-16
+
+### Changed
+- **Lady Jessica / Reverend Mother Jessica special:** after the special is taken, the card picker
+  opens straight away ("draw first, then pick the card you play"; no extra die). Before, it waited
+  behind a "play 1 Planning card" button that was easy to miss.
+
 ## [1.27.0] — 2026-12-16
 
 ### Fixed
