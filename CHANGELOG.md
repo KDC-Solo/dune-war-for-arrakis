@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.26.0] — 2026-12-16
+
+### Added
+- **Text size** setting in the More sheet: Small, Normal, Large or Larger. It scales the text in
+  the panels, sheets and rule popups, and is remembered on the device (an iPad home-screen app
+  has no Safari text-size menu).
+
+### Changed
+- The ⓘ rule popups now follow the text size (their fixed pixel sizes became rem).
+
 ## [1.25.0] — 2026-12-16
 
 ### Added

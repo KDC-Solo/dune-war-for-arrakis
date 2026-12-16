@@ -59,6 +59,7 @@ import { sampleState } from '../ui/sampleState';
 import { useAtreidesTurn } from './AtreidesTurn';
 import { MoveSplit } from './MoveSplit';
 import { HarkonnenTips } from './HarkonnenTips';
+import { TEXT_SIZES, applyTextSize, readTextSize, type TextSize } from './textSize';
 import { exportState, importState, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
 import { setSoundEnabled, soundEnabled } from '../ui/sound';
 
@@ -140,6 +141,8 @@ export function App2() {
       return true;
     }
   });
+  const [textSize, setTextSize] = useState<TextSize>(readTextSize);
+  useEffect(() => applyTextSize(textSize), [textSize]);
   const [sound, setSound] = useState(soundEnabled());
   const fullscreen = useFullscreen();
   const flipFullscreen = async () => {
@@ -1042,6 +1045,24 @@ export function App2() {
                   <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
                     <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} /> {theme === 'dark' ? 'Day theme' : 'Night on Arrakis'}
                   </button>
+                  <div className="more-brain">
+                    <span className="more-brain-lbl" id="text-size-lbl"><Icon name="log" size={16} /> Text size</span>
+                    <div className="seg" role="radiogroup" aria-labelledby="text-size-lbl" data-testid="text-size">
+                      {TEXT_SIZES.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={textSize === t.id}
+                          className={textSize === t.id ? 'on' : ''}
+                          style={{ fontSize: `${t.scale}em` }}
+                          onClick={() => setTextSize(t.id)}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <button onClick={() => { setSoundEnabled(!sound); setSound(!sound); }}>
                     <Icon name="sound" size={16} /> Sound {sound ? 'on' : 'off'}
                   </button>

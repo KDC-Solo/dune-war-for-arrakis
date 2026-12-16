@@ -435,6 +435,26 @@ test('v2: the More sheet lists tips for beating the Harkonnen, each with its rul
   await expect(page.locator('.rule-card')).toContainText('p39');
 });
 
+test('v2: the text size setting scales the app text and is remembered', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  await seed(page, s);
+  await page.goto('/');
+  const rootSize = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+  expect(await rootSize()).toBe(16);
+  await openSheet(page, 'More');
+  const picker = page.getByTestId('text-size');
+  await expect(picker.getByRole('radio', { name: 'Normal' })).toHaveAttribute('aria-checked', 'true');
+  await picker.getByRole('radio', { name: 'Larger' }).click();
+  expect(await rootSize()).toBe(20);
+  await page.reload();
+  expect(await rootSize()).toBe(20);
+  await openSheet(page, 'More');
+  await expect(page.getByTestId('text-size').getByRole('radio', { name: 'Larger' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('text-size').getByRole('radio', { name: 'Small' }).click();
+  expect(await rootSize()).toBeCloseTo(14.4);
+});
+
 test('v2: deploy-from-reserve places units via the stage pick and the drift meter stays balanced', async ({ page }) => {
   const s = newGameState();
   s.phase = 'action_resolution';

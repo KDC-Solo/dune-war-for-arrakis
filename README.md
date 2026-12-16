@@ -123,6 +123,7 @@ install it to your phone/tablet home screen and it works offline at the table.
   the side menu and both sheets show the tank; the sheets can also send a leader in or take one
   out by hand.
 - **Beating the Harkonnen** — strategy tips in the More sheet, each grounded in the rules the AI follows, with the ⓘ for those rules.
+- **Text size** — Small, Normal, Large or Larger in the More sheet, remembered on the device.
 - **Round‑by‑round battle resolver, both directions** — the AI's attacks hand off straight into the
   battle screen, and you can attack adjacent Harkonnen legions yourself (cease any round; taking a
   settlement destroys it and advances your prescience). Deployment tokens flip to units, then each
