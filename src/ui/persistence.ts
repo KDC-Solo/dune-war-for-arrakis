@@ -1,6 +1,7 @@
 // Local persistence for the game state (localStorage). Survives page refreshes.
 // Functions take an optional Storage so they're unit-testable without a browser.
 
+import { fillHarkonnenPool } from '../engine/figureBudget';
 import { PHASE_ORDER } from '../engine/round';
 import type { GameState } from '../engine/state';
 
@@ -35,7 +36,7 @@ export function repairState(s: GameState): GameState {
   if (out.actionTurn !== undefined && out.actionTurn !== 'atreides' && out.actionTurn !== 'harkonnen') out.actionTurn = 'atreides';
   if (out.atreidesBgSlotted !== undefined && typeof out.atreidesBgSlotted !== 'boolean') out.atreidesBgSlotted = false;
   if (out.atreidesSpentLeaders !== undefined && !Array.isArray(out.atreidesSpentLeaders)) out.atreidesSpentLeaders = [];
-  return out;
+  return fillHarkonnenPool(out);
 }
 
 function looksLikeState(x: unknown): x is GameState {
@@ -158,11 +159,13 @@ interface ExportEnvelope {
   version: number;
   exportedAt: string;
   state: GameState;
+  /** The game log (chronicle) when exported from the app; older files have none. */
+  log?: unknown[];
 }
 
 /** Serialize a game to a pretty JSON string wrapped in a recognizable envelope. */
-export function exportState(s: GameState): string {
-  const env: ExportEnvelope = { app: 'dwfa', version: EXPORT_VERSION, exportedAt: new Date().toISOString(), state: s };
+export function exportState(s: GameState, log?: readonly unknown[]): string {
+  const env: ExportEnvelope = { app: 'dwfa', version: EXPORT_VERSION, exportedAt: new Date().toISOString(), state: s, ...(log ? { log: [...log] } : {}) };
   return JSON.stringify(env, null, 2);
 }
 
@@ -182,5 +185,16 @@ export function importState(text: string): GameState | null {
     return null;
   } catch {
     return null;
+  }
+}
+
+/** The log carried by an exported file ([] for older files or a bare state). Entries are checked on load. */
+export function importLog(text: string): unknown[] {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const log = parsed && typeof parsed === 'object' ? (parsed as { log?: unknown }).log : undefined;
+    return Array.isArray(log) ? log : [];
+  } catch {
+    return [];
   }
 }

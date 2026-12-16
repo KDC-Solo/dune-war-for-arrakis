@@ -20,6 +20,7 @@ import { resolveLeaderSpecial, CARD_DRAW_LEADERS } from '../src/engine/leaderEff
 import { applyEffectSteps } from '../src/engine/effectSteps';
 import { syncTokenPool } from '../src/engine/revealTokens';
 import { syncLeaderEntries } from '../src/engine/leaderEntry';
+import { fillHarkonnenPool } from '../src/engine/figureBudget';
 import { openSheet } from './helpers';
 
 /** A busy mid-game board so every card has something to act on. */
@@ -50,7 +51,8 @@ function richState(): GameState {
     bashars: 2,
     namedLeaders: ['Thufir Hawat', 'Baron Harkonnen', 'Captain Aramsham'],
   };
-  return s;
+  // As the app loads it: the reserve holds every figure not on the board.
+  return fillHarkonnenPool(s);
 }
 
 async function seed(page: Page, state: GameState) {

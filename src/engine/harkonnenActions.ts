@@ -15,7 +15,6 @@ import {
   withinAttackReach,
   canTroopTransport,
   harkonnenDistance,
-  nearestByDistance,
 } from "./movement";
 import { AREAS } from "./board";
 import { stackingLimit } from "./imperiumBans";
@@ -268,11 +267,19 @@ function pickNextStep(
   if (!isFinite(d) || d <= 0) return null;
   const worms = new Set(s.wormsigns.map((w) => w.area));
   const hByArea = new Map(harkonnenLegions(s).map((l) => [l.area, l] as const));
+  const limit = stackingLimit(s.spice.activeBans);
+  // A Harkonnen legion already at the stacking limit takes no more units (p13), so its area is
+  // no step at all: moving there would move nothing.
+  const full = (n: string) => {
+    const here = hByArea.get(n);
+    return !!here && unitCount(here) >= limit;
+  };
 
   const cands = harkonnenNeighbors(from).filter(
     (n) =>
       n !== target && // entering the target is an attack, not a move
       !blocked(n) &&
+      !full(n) &&
       harkonnenDistance(n, target, { blocked, allowBlockedTarget: true }) ===
         d - 1,
   );
@@ -280,7 +287,6 @@ function pickNextStep(
 
   // Tie-break key: 1. merge w/ a non-full Harkonnen legion · 2. closest to a sietch ·
   // 3. mountain · 4. plateau/minor_erg · 5. desert without wormsign.
-  const limit = stackingLimit(s.spice.activeBans);
   const key = (n: string): number[] => {
     const here = hByArea.get(n);
     const merge = here && unitCount(here) < limit ? 0 : 1;
@@ -332,39 +338,28 @@ export function selectMove(s: GameState): HarkonnenAction | null {
   });
   if (movable.length === 0) return null;
 
-  const { sources } = nearestByDistance(
-    movable.map((l) => l.area),
-    target,
-    {
-      blocked,
-      allowBlockedTarget: true,
-    },
+  // Legions move one at a time, starting from the one closest to the target (highest Combat
+  // Power first at the same distance, p40). A legion whose way on is full (the next area holds a
+  // Harkonnen legion at the stacking limit) can't move, so the next legion in that order moves.
+  const dist = (a: string) => harkonnenDistance(a, target, { blocked, allowBlockedTarget: true });
+  const ordered = [...movable].sort(
+    (a, b) => dist(a.area) - dist(b.area) || combatPower(b) - combatPower(a) || a.area.localeCompare(b.area),
   );
-  const chosen = sources
-    .map((a) => legionAt(s, a, "harkonnen")!)
-    .reduce((m, l) => (combatPower(l) > combatPower(m) ? l : m));
-
-  // Merge case: a legion adjacent to the target moves into the adjacent Harkonnen legion
-  // (nearest the target) to combine forces.
-  if (harkonnenAreAdjacent(chosen.area, target)) {
-    const mergeInto = harkonnenNeighbors(chosen.area)
-      .filter((n) => hAreas.has(n) && n !== target)
-      .sort(
-        (a, b) =>
-          harkonnenDistance(a, target, { blocked, allowBlockedTarget: true }) -
-          harkonnenDistance(b, target, { blocked, allowBlockedTarget: true }),
-      );
-    if (mergeInto.length === 0) return null;
-    return {
-      kind: "move",
-      legion: chosen.area,
-      path: [chosen.area, mergeInto[0]],
-    };
+  const limit = stackingLimit(s.spice.activeBans);
+  for (const chosen of ordered) {
+    // Merge case: a legion adjacent to the target moves into the adjacent Harkonnen legion
+    // (nearest the target) that still has room, to combine forces.
+    if (harkonnenAreAdjacent(chosen.area, target)) {
+      const mergeInto = harkonnenNeighbors(chosen.area)
+        .filter((n) => hAreas.has(n) && n !== target && unitCount(legionAt(s, n, "harkonnen")!) < limit)
+        .sort((a, b) => dist(a) - dist(b));
+      if (mergeInto.length === 0) continue;
+      return { kind: "move", legion: chosen.area, path: [chosen.area, mergeInto[0]] };
+    }
+    const next = pickNextStep(s, chosen.area, target);
+    if (next) return { kind: "move", legion: chosen.area, path: [chosen.area, next] };
   }
-
-  const next = pickNextStep(s, chosen.area, target);
-  if (!next) return null;
-  return { kind: "move", legion: chosen.area, path: [chosen.area, next] };
+  return null;
 }
 
 // ---------------------------------------------------------------------------

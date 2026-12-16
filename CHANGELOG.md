@@ -3,6 +3,25 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.27.0] — 2026-12-16
+
+### Fixed
+- **Harkonnen moves into a full legion.** A legion's next step could be an area whose Harkonnen
+  legion was already at the stacking limit; the move was shown but moved nothing. Full areas are
+  no longer a step, and when the legion closest to the target can't move, the next one in the
+  movement order moves instead (p13, p40–41).
+- **Sardaukar Disguised and Sardaukar Pogrom** pick the legions to move by the movement criteria
+  (closest to the Target Sietch first), skipping any that can't move, instead of the first ones
+  in the list. Before, Sardaukar Disguised could send the Arrakeen and Carthag legions into a
+  full Broken Land and nothing happened.
+- **Harkonnen figure counts match the box** (rulebook p4): 24 Regular, 12 Elite, 8 Sardaukar and
+  6 Bashar Leaders, not 16 / 8 / 8 and 2. Saved games are topped up when they load (the reserve
+  holds every figure not on the board). A revealed token no longer adds a Bashar the reserve
+  doesn't have.
+
+### Added
+- **Exported games include the log**, and importing a file brings its log back.
+
 ## [1.26.0] — 2026-12-16
 
 ### Added

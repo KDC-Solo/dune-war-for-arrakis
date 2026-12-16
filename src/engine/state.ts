@@ -379,7 +379,8 @@ export function mustReroll(s: GameState, face: ActionResult): boolean {
 
 export const COMPONENTS = {
   vehicles: { harvester: 8, carryall: 3, ornithopter: 6 },
-  harkonnenUnits: { regular: 16, elite: 8, sardaukar: 8 },
+  harkonnenUnits: { regular: 24, elite: 12, sardaukar: 8 },
+  harkonnenBashars: 6,
   atreidesUnits: { regular: 16, elite: 8, fedaykin: 6 },
   wormsignTokens: 16,
   imperiumMarkers: 3,

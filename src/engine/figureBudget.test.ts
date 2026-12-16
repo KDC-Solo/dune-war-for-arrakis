@@ -12,7 +12,7 @@ describe('harkonnenFigureTally', () => {
   });
 
   it('counts only Harkonnen legions on the board', () => {
-    const s = newGameState(); // starts with Atreides naibs on sietches (0 units) + reserve 16/8/8
+    const s = newGameState(); // starts with Atreides naibs on sietches (0 units) + reserve 24/12/8
     const withHark: GameState = {
       ...s,
       legions: [...s.legions, { ...emptyLegion('harkonnen', 'carthag'), units: { regular: 3, elite: 1, special_elite: 0 } }],
@@ -20,7 +20,7 @@ describe('harkonnenFigureTally', () => {
     const t = harkonnenFigureTally(withHark);
     expect(t.board).toEqual({ regular: 3, elite: 1, special_elite: 0 });
     // board + reserve now exceeds the totals because the raw edit didn't draw from reserve
-    expect(t.total.regular).toBe(19);
+    expect(t.total.regular).toBe(27);
     expect(t.over).toEqual(['regular', 'elite']);
   });
 
@@ -29,11 +29,30 @@ describe('harkonnenFigureTally', () => {
     const balanced: GameState = {
       ...s,
       legions: [...s.legions, { ...emptyLegion('harkonnen', 'carthag'), units: { regular: 4, elite: 0, special_elite: 0 } }],
-      harkonnenReserve: { ...s.harkonnenReserve, units: { regular: 12, elite: 8, special_elite: 8 } },
+      harkonnenReserve: { ...s.harkonnenReserve, units: { regular: 20, elite: 12, special_elite: 8 } },
     };
     const t = harkonnenFigureTally(balanced);
     expect(t.total).toEqual(HARKONNEN_UNIT_TOTALS);
     expect(t.over).toEqual([]);
+  });
+});
+
+describe('fillHarkonnenPool', () => {
+  it('tops an old save up to the box counts (24/12/8, 6 Bashars) minus the board, never lowering', async () => {
+    const { fillHarkonnenPool } = await import('./figureBudget');
+    const s = newGameState();
+    const old: GameState = {
+      ...s,
+      legions: [
+        ...s.legions,
+        { ...emptyLegion('harkonnen', 'carthag'), units: { regular: 14, elite: 6, special_elite: 6 }, leaders: [{ kind: 'generic', faction: 'harkonnen' }, { kind: 'generic', faction: 'harkonnen' }, { kind: 'generic', faction: 'harkonnen' }] },
+      ],
+      harkonnenReserve: { ...s.harkonnenReserve, units: { regular: 2, elite: 2, special_elite: 2 }, bashars: 0 },
+    };
+    const r = fillHarkonnenPool(old).harkonnenReserve;
+    expect(r.units).toEqual({ regular: 10, elite: 6, special_elite: 2 });
+    expect(r.bashars).toBe(3);
+    expect(fillHarkonnenPool(fillHarkonnenPool(old))).toEqual(fillHarkonnenPool(old));
   });
 });
 

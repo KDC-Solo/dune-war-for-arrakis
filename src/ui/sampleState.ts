@@ -1,6 +1,7 @@
 // A plausible mid-game GameState used to drive the UI scaffold before a full board-state editor
 // exists. Lets every action-die result produce a meaningful Harkonnen directive.
 
+import { fillHarkonnenPool } from '../engine/figureBudget';
 import type { GameState, Legion, Leader } from '../engine/state';
 import { emptyLegion } from '../engine/state';
 import { AREAS } from '../engine/board';
@@ -19,7 +20,8 @@ function legion(
 }
 
 export function sampleState(): GameState {
-  return {
+  // The reserve holds every Harkonnen figure not on the board (box counts, rulebook p4).
+  return fillHarkonnenPool({
     round: 3,
     phase: 'action_resolution',
     settlements: [
@@ -73,5 +75,5 @@ export function sampleState(): GameState {
     beneGesserit: { atreides: 1, reserve: 4 },
     harkonnenUnusedDice: 4,
     atreidesUnusedDice: 2,
-  };
+  });
 }

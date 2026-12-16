@@ -40,7 +40,7 @@ export function syncTokenPool(s: GameState): GameState {
  *
  * Harkonnen tokens can also show a Bashar Leader on their hidden side (rulebook p15 token
  * symbols) — pass `bashars` to add that many generic leaders; they come out of the reserve's
- * Bashar figures when any are there.
+ * Bashar figures (no more than the reserve holds).
  */
 export function revealDeploymentTokens(
   s: GameState,
@@ -52,9 +52,9 @@ export function revealDeploymentTokens(
   const target = s.legions.find((l) => l.faction === faction && l.area === area);
   if (!target || target.deploymentTokens === 0) return s;
 
-  const newLeaders = faction === 'harkonnen' && bashars > 0
-    ? Array.from({ length: bashars }, () => ({ kind: 'generic' as const, faction }))
-    : [];
+  // A Bashar comes out of the reserve's figures, so never more than are there.
+  const basharCount = faction === 'harkonnen' ? Math.min(bashars, s.harkonnenReserve.bashars) : 0;
+  const newLeaders = Array.from({ length: basharCount }, () => ({ kind: 'generic' as const, faction }));
   const legions = s.legions.map((l) =>
     l === target
       ? {
@@ -78,7 +78,7 @@ export function revealDeploymentTokens(
         HARKONNEN_TOKEN_POOL,
         harkonnenReserve.deploymentTokens + target.deploymentTokens,
       ),
-      bashars: Math.max(0, harkonnenReserve.bashars - newLeaders.length),
+      bashars: harkonnenReserve.bashars - newLeaders.length,
       // The figures that replace the tokens come out of the off-board supply.
       units: {
         regular: Math.max(0, harkonnenReserve.units.regular - revealed.regular),

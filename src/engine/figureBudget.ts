@@ -9,8 +9,10 @@
 
 import type { GameState, UnitType } from './state';
 
-/** Total Harkonnen unit figures in the game (the physical component counts). */
-export const HARKONNEN_UNIT_TOTALS: Record<UnitType, number> = { regular: 16, elite: 8, special_elite: 8 };
+/** Total Harkonnen unit figures in the game (component list, rulebook p4: 24 Regular, 12 Elite, 8 Sardaukar). */
+export const HARKONNEN_UNIT_TOTALS: Record<UnitType, number> = { regular: 24, elite: 12, special_elite: 8 };
+/** Bashar Leader figures in the game (rulebook p4: x6). */
+export const HARKONNEN_BASHARS = 6;
 
 const UNIT_TYPES: readonly UnitType[] = ['regular', 'elite', 'special_elite'];
 
@@ -64,4 +66,22 @@ export function atreidesFigureTally(s: GameState): { board: Record<UnitType, num
   }
   const over = UNIT_TYPES.filter((t) => board[t] > ATREIDES_UNIT_TOTALS[t]);
   return { board, max: ATREIDES_UNIT_TOTALS, over };
+}
+
+/**
+ * Older saves started the Harkonnen with too few figures (16/8/8 units, 2 Bashars). Every
+ * Harkonnen unit or Bashar is either on the board or in the reserve (casualties go back to it), so
+ * top the reserve up to the box count minus what is on the board. Never lowers a count.
+ */
+export function fillHarkonnenPool(s: GameState): GameState {
+  const { board } = harkonnenFigureTally(s);
+  const r = s.harkonnenReserve;
+  const units = { ...r.units };
+  for (const t of UNIT_TYPES) units[t] = Math.max(units[t], HARKONNEN_UNIT_TOTALS[t] - board[t]);
+  const basharsOnBoard = s.legions
+    .filter((l) => l.faction === 'harkonnen')
+    .reduce((n, l) => n + l.leaders.filter((ld) => ld.kind === 'generic').length, 0);
+  const bashars = Math.max(r.bashars, HARKONNEN_BASHARS - basharsOnBoard);
+  if (bashars === r.bashars && UNIT_TYPES.every((t) => units[t] === r.units[t])) return s;
+  return { ...s, harkonnenReserve: { ...r, units, bashars } };
 }

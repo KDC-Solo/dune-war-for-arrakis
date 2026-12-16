@@ -149,3 +149,14 @@ describe('named saves', () => {
     expect(listSaves(st).map((x) => x.name)).toEqual(['b', 'a']);
   });
 });
+
+describe('export carries the log', () => {
+  it('exports the log with the game and reads it back on import', async () => {
+    const { exportState, importState, importLog } = await import('./persistence');
+    const log = [{ id: 1, round: 1, time: 1, headline: 'Mentat card', text: 'Sardaukar Disguised' }];
+    const text = exportState(sampleState(), log);
+    expect(importState(text)).not.toBeNull();
+    expect(importLog(text)).toEqual(log);
+    expect(importLog(exportState(sampleState()))).toEqual([]);
+  });
+});

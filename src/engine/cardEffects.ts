@@ -198,18 +198,23 @@ export function playMoreCount(res: EffectResolution | null): number {
 /** Leader is in play but not on the board (its figure waits in the pool). */
 const inPool = (s: GameState, name: string) => leaderStatus(s, name) === "pool";
 
-/** Move each listed legion in turn, each from the board as the previous move left it. */
-function sequentialMoves(s: GameState, areas: string[]): EffectStep[] {
+/**
+ * "Move N Legions each containing …": the movement criteria pick each legion in turn (closest to
+ * the target first, p40), skipping any that can't move; a legion moves at most once.
+ */
+function moveLegionsWith(s: GameState, n: number, pred: (l: Legion) => boolean, what: string): EffectStep[] {
   const steps: EffectStep[] = [];
+  const moved = new Set<string>();
   let cur = s;
-  for (const area of areas) {
-    const mv = recommendMove(cur, (l) => l.area === area);
+  for (let i = 0; i < n; i++) {
+    const mv = recommendMove(cur, (l) => pred(l) && !moved.has(l.area));
     if (!mv) {
-      steps.push(manual(`The Sardaukar legion in ${areaLabel(area)} has no useful move — it holds.`));
-      continue;
+      steps.push(manual(`${i === 0 ? "Move" : "Then move"} a ${what} — none can move closer to the Target Sietch (the way on is full or blocked); skip.`));
+      break;
     }
     steps.push(autoMove(cur, mv));
     cur = applyHarkonnenAction(cur, mv).state;
+    moved.add(mv.path[mv.path.length - 1]);
   }
   return steps;
 }
@@ -569,14 +574,13 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     manual("Discard 1 of your opponent's unused Action dice showing a House result."),
   ],
   sardaukar_pogrom: (s) => {
-    const areas = sardaukarLegionAreas(s).slice(0, 3);
-    if (areas.length === 0)
+    if (sardaukarLegionAreas(s).length === 0)
       return [
         manual(
           `Move 3 Legions each containing a Sardaukar — none visible on the board. ${TOKEN_HINT} Legions without a Sardaukar don't move.`,
         ),
       ];
-    const steps = sequentialMoves(s, areas);
+    const steps = moveLegionsWith(s, 3, hasSardaukar, "Legion containing a Sardaukar");
     steps.push(manual(`Up to 3 Sardaukar legions move. ${TOKEN_HINT}`));
     return steps;
   },
@@ -648,7 +652,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
       replaceUnits(sw.area, "elite", "special_elite", sw.count),
     );
     const after = applyEffectSteps(s, steps);
-    steps.push(...sequentialMoves(after, sardaukarLegionAreas(after).slice(0, 2)));
+    steps.push(...moveLegionsWith(after, 2, hasSardaukar, "Legion containing a Sardaukar"));
     return steps;
   },
   i_decide_what_best_serves_his_majesty: (s) => {

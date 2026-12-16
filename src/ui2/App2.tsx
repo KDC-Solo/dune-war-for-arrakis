@@ -60,7 +60,7 @@ import { useAtreidesTurn } from './AtreidesTurn';
 import { MoveSplit } from './MoveSplit';
 import { HarkonnenTips } from './HarkonnenTips';
 import { TEXT_SIZES, applyTextSize, readTextSize, type TextSize } from './textSize';
-import { exportState, importState, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
+import { exportState, importState, importLog, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
 import { setSoundEnabled, soundEnabled } from '../ui/sound';
 
 // Order mirrors the physical Harkonnen player board (…deployment before mentat).
@@ -96,7 +96,7 @@ export function App2() {
   };
   const { ask, askText } = useConfirm();
   const exportGame = () => {
-    const blob = new Blob([exportState(s)], { type: 'application/json' });
+    const blob = new Blob([exportState(s, game.log)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1137,9 +1137,10 @@ export function App2() {
                         const f = e.target.files?.[0];
                         e.target.value = '';
                         if (!f) return;
-                        const next = importState(await f.text());
+                        const text = await f.text();
+                        const next = importState(text);
                         if (next) {
-                          game.loadGame(next);
+                          game.loadGame(next, importLog(text));
                           clearOverlays();
                         } else setToast('Not a valid saved game file');
                       }}

@@ -65,14 +65,14 @@ describe('revealDeploymentTokens', () => {
     expect(next.harkonnenReserve.bashars).toBe(1);
   });
 
-  it('an empty Bashar reserve still reveals the leader (physical figures exist) without going negative', () => {
+  it('a Bashar comes out of the reserve: none is added when all 6 are already on the board', () => {
     const area = 'carthag';
     const s = stateWith({
       legions: [leg('harkonnen', area, { deploymentTokens: 1 })],
       harkonnenReserve: { ...sampleState().harkonnenReserve, bashars: 0 },
     });
     const next = revealDeploymentTokens(s, area, 'harkonnen', { regular: 0, elite: 0, special_elite: 0 }, 1);
-    expect(next.legions[0].leaders).toHaveLength(1);
+    expect(next.legions[0].leaders).toHaveLength(0);
     expect(next.harkonnenReserve.bashars).toBe(0);
   });
 

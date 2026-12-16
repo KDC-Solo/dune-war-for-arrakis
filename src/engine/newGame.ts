@@ -28,6 +28,7 @@ import {
   CORRINO_ALLY_CARDS,
 } from "./planningCards";
 import { emptyLegion, type GameState, type Legion } from "./state";
+import { HARKONNEN_UNIT_TOTALS, HARKONNEN_BASHARS } from "./figureBudget";
 
 export function newGameState(): GameState {
   const settlementAreas = AREA_IDS.filter((id) => AREAS[id].settlement != null);
@@ -103,9 +104,9 @@ export function newGameState(): GameState {
     },
 
     harkonnenReserve: {
-      units: { regular: 16, elite: 8, special_elite: 8 },
+      units: { ...HARKONNEN_UNIT_TOTALS },
       deploymentTokens: 0, // pool starts empty — all 12 tokens are the on-board starting garrisons (2/settlement); refills as tokens are revealed in battle
-      bashars: 2,
+      bashars: HARKONNEN_BASHARS,
       namedLeaders: startLeaders,
       regenerationTank: [],
     },

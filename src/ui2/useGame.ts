@@ -128,11 +128,13 @@ export function useGame() {
     setToast('Undone');
   };
 
-  /** Load/import/new game: fresh undo history. */
-  const loadGame = (next: GameState) => {
+  /** Load/import/new game: fresh undo history; an imported file may bring its log along. */
+  const loadGame = (next: GameState, withLog: readonly unknown[] = []) => {
     editBurst.current = null;
     setPast([]);
-    setLog([]);
+    const entries = withLog.filter(isEntry).slice(-LOG_LIMIT);
+    nextId.current = entries.reduce((m, e) => Math.max(m, e.id), 0) + 1;
+    setLog(entries);
     setS(normalize(next));
   };
   const startNew = () => {

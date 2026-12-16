@@ -71,10 +71,11 @@ describe("newGameState", () => {
       .reduce((n, l) => n + l.deploymentTokens, 0);
     expect(onBoard).toBe(12);
     expect(s.harkonnenReserve.units).toEqual({
-      regular: 16,
-      elite: 8,
+      regular: 24,
+      elite: 12,
       special_elite: 8,
     });
+    expect(s.harkonnenReserve.bashars).toBe(6);
     expect(s.harkonnenReserve.namedLeaders).toEqual(
       expect.arrayContaining([
         "Beast Rabban",
