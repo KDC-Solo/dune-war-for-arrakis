@@ -1205,9 +1205,11 @@ export function App2() {
           attackerFaction={battlePair.faction}
           initialSurprise={battlePair.surprise}
           initialBattleLanguage={battlePair.battleLanguage}
-          onClose={() => {
+          onClose={(revealAt) => {
             if (battlePair.faction === 'harkonnen') setHkTurnOver(true);
             setBattlePair(null);
+            // The victors advanced onto a wormsign: open the area so it is flipped now (p30).
+            if (revealAt) setAreaOpen(revealAt);
           }}
         />
       )}

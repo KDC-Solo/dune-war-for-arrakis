@@ -183,6 +183,27 @@ test('v2: an adjacent battle advances the victor into the taken sietch', async (
   await expect(page.locator('.area-sheet')).toContainText('destroyed');
 });
 
+test('v2: a Harkonnen victory that advances onto a wormsign opens its reveal at once (p30)', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  // Your legion stands on a wormsign in Desert by Wind Pass (s8_4); the Harkonnen attack from s8_2.
+  s.wormsigns = [{ area: 's8_4' }];
+  s.legions = [
+    ...s.legions,
+    { faction: 'atreides', area: 's8_4', units: { regular: 0, elite: 0, special_elite: 0 }, deploymentTokens: 1, leaders: [{ kind: 'named', faction: 'atreides', name: 'Gurney Halleck' }] },
+    { faction: 'harkonnen', area: 's8_2', units: { regular: 4, elite: 0, special_elite: 1 }, deploymentTokens: 0, leaders: [{ kind: 'generic', faction: 'harkonnen' }] },
+  ];
+  await seed(page, s);
+  await page.goto('/');
+  await page.locator('path[data-area="s8_4"]').dispatchEvent('click');
+  await page.getByRole('button', { name: /Battle — Harkonnen attack from/ }).click();
+  await runBattle(page);
+  // The area opens with the wormsign reveal; the battle note says why.
+  const sheet = page.locator('.area-sheet');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('group', { name: 'Reveal the wormsign' })).toBeVisible();
+});
+
 test('v2: a ceased attack leaves both legions where they started', async ({ page }) => {
   const s = newGameState();
   s.phase = 'action_resolution';

@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.30.0] — 2026-12-16
+
+### Fixed
+- **A Harkonnen victory that advances onto a wormsign** now opens that area at once so the token
+  is revealed and resolved (rulebook p30, "even if it advances after a victorious battle"); a
+  Sandworm then makes the legion retreat or attacks it. Before, the reveal was only mentioned.
+- **Battle results show their notes** (and keep them in the log): who takes the area, Supremacy
+  from a destroyed sietch, a new Target Sietch, garrison tokens, testing stations, leaders sent
+  to the Regeneration Tank. The battle screen had been dropping them.
+
 ## [1.29.0] — 2026-12-16
 
 ### Fixed

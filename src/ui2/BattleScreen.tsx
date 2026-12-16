@@ -85,7 +85,9 @@ export function BattleScreen({
   initialSurprise?: boolean;
   /** Pre-tick Battle Language (the attack came from that card): Harkonnen max 4 dice in round 1. */
   initialBattleLanguage?: boolean;
-  onClose: () => void;
+  /** `revealAt`: a victorious Harkonnen legion advanced onto a wormsign there — open that area
+   *  so the token is revealed at once (p30, "even if it advances after a victorious battle"). */
+  onClose: (revealAt?: string) => void;
 }) {
   const { s, commit } = game;
   const defenderFaction: Legion['faction'] = attackerFaction === 'harkonnen' ? 'atreides' : 'harkonnen';
@@ -186,7 +188,7 @@ export function BattleScreen({
 
   const finish = () => {
     if (!session) return;
-    const { state } = commitBattle(s, session);
+    const { state, note } = commitBattle(s, session);
     const who = NAME[attackerFaction];
     const outcomes: Record<Exclude<BattleSession['status'], 'ongoing'>, string> = {
       attacker_won: `${who} victory — defender eliminated`,
@@ -196,8 +198,14 @@ export function BattleScreen({
     commit(state, {
       headline: 'Battle',
       text: `${areaLabel(area)} — ${outcomes[session.status as Exclude<BattleSession['status'], 'ongoing'>] ?? 'resolved'}`,
+      note,
     });
-    onClose();
+    const intoWormsign =
+      attackerFaction === 'harkonnen' &&
+      session.status === 'attacker_won' &&
+      state.wormsigns.some((w) => w.area === area) &&
+      state.legions.some((l) => l.faction === 'harkonnen' && l.area === area);
+    onClose(intoWormsign ? area : undefined);
   };
 
   const setup = session && session.status === 'ongoing' ? battleRoundSetup(session) : null;
@@ -212,7 +220,7 @@ export function BattleScreen({
           Battle — {areaLabel(area)}
           {attackerArea !== area && <span className="bs-from"> ⚔ {atkName} from {areaLabel(attackerArea)}</span>}
         </h2>
-        <button className="ap-close bs-close" onClick={onClose} aria-label="Close">✕</button>
+        <button className="ap-close bs-close" onClick={() => onClose()} aria-label="Close">✕</button>
       </header>
 
       {!attacker || !defender ? (
