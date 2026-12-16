@@ -283,7 +283,7 @@ describe('Battle Language: the Harkonnen roll at most 4 dice in the first round'
     expect(setup.defenderDice).toBe(4);
     expect(setup.discards).toBe(1);
     expect(setup.harkonnenCap).toBe(4);
-    expect(setup.attackerDice).toBe(5); // 4 units + surprise — the Atreides are not capped
+    expect(setup.attackerDice).toBe(4); // 4 units; Surprise adds a Special result, not a die (p24)
   });
 
   it('caps units and settlement rank too, with no discards', () => {

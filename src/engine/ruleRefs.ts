@@ -153,7 +153,7 @@ export const RULES = {
   surprise: {
     title: 'Surprise attack',
     body:
-      'Some actions and cards allow a Surprise Attack: the attacker adds 1 die to the first combat round only.',
+      'Some actions and cards allow a Surprise Attack: in the first battle round only, the attacker adds 1 Special result to their Combat roll. It is a result, not a die, so it counts even at 6 dice. Like any Special it needs a Leader in the legion to become hits or shields, and an opposing Sardaukar or Fedaykin can cancel it.',
     source: 'Rulebook p24 — Battle Sequence, "Surprise attack"',
   },
   undefended: {

@@ -56,3 +56,16 @@ describe('netHits', () => {
     expect(netHits({ hits: 3, shields: 0 }, { hits: 0, shields: 1 })).toEqual({ onDefender: 2, onAttacker: 0 });
   });
 });
+
+describe('Surprise Attack (p24): +1 Special result in the first round, not a die', () => {
+  it('adds a Special that a Leader turns into its combat strip', async () => {
+    const { withSurprise, resolveCombatRoll } = await import('./combatRoll');
+    const naib = [{ kind: 'generic' as const, faction: 'atreides' as const }];
+    const raw = { hits: 1, shields: 0, specials: 0 };
+    expect(withSurprise(raw, false)).toEqual(raw);
+    expect(resolveCombatRoll(withSurprise(raw, true), naib, 0)).toEqual({ hits: 2, shields: 0 });
+    // No Leader: the extra Special does nothing; an opposing Sardaukar cancels it.
+    expect(resolveCombatRoll(withSurprise(raw, true), [], 0)).toEqual({ hits: 1, shields: 0 });
+    expect(resolveCombatRoll(withSurprise(raw, true), naib, 1)).toEqual({ hits: 1, shields: 0 });
+  });
+});

@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.29.0] — 2026-12-16
+
+### Fixed
+- **Surprise Attack** adds 1 Special result to the attacker's first-round roll (rulebook p24), not
+  an extra Combat die. The battle screen adds that Special for you (enter only the dice), a Leader
+  turns it into hits/shields, and an opposing Sardaukar or Fedaykin can cancel it. The ⓘ explains it.
+
 ## [1.28.0] — 2026-12-16
 
 ### Changed

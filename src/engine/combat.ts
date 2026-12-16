@@ -189,7 +189,7 @@ export interface BattleContext {
   defender: Legion;
   /** Rank of the settlement/sietch the defender occupies (extra defender dice + continue cost). */
   defenderSettlementRank?: number;
-  /** First-round surprise attack (+1 attacker die round 1). */
+  /** First-round Surprise Attack: the attacker adds 1 Special result to that roll (p24) — not a die. */
   surprise?: boolean;
   /** Harkonnen reinforcement cards available to discard for extra dice. */
   reinforcements?: number;
@@ -304,8 +304,8 @@ export function battleRoundSetup(session: BattleSession): RoundSetup {
     discards = Math.max(0, Math.min(session.reinforcements, harkonnenCap - harkBase));
   }
   const surprise = !!ctx.surprise && session.rounds === 0;
+  // A Surprise Attack adds a Special *result*, not a die (p24): see withSurprise in combatRoll.
   let attackerDice = combatDiceCount(attUnits, { discards: harkAttacking ? discards : 0 });
-  if (surprise) attackerDice = Math.min(MAX_COMBAT_DICE, attackerDice + 1);
   let defenderDice = combatDiceCount(defUnits, {
     defendingSettlementRank: ctx.defenderSettlementRank,
     discards: harkAttacking ? 0 : discards,

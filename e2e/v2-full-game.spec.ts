@@ -752,12 +752,13 @@ test('v2: a Battle Language surprise attack caps the Harkonnen at 4 dice in the 
   const bs = page.locator('.battle-screen');
   await bs.getByRole('button', { name: /Begin battle/ }).click();
   await expect(bs.getByTestId('bs-battle-language').locator('input')).toBeChecked();
-  // 3 Elite + 1 card = 4 (not 5); the Atreides roll 3 units + 1 surprise.
+  // 3 Elite + 1 card = 4 (not 5); the Atreides roll 3 units (Surprise adds a Special result, not a die).
   await expect(bs).toContainText('discards 1 this round to reach 4 dice');
-  await expect(bs).toContainText('Roll 4 Atreides and 4 Harkonnen dice');
+  await expect(bs).toContainText('Roll 3 Atreides and 4 Harkonnen dice');
+  await expect(bs).toContainText('1 extra ✴ Special');
   // Unticking restores the usual top-up toward 6.
   await bs.getByTestId('bs-battle-language').locator('input').uncheck();
-  await expect(bs).toContainText('Roll 4 Atreides and 5 Harkonnen dice');
+  await expect(bs).toContainText('Roll 3 Atreides and 5 Harkonnen dice');
 });
 
 test('v2: Lady Jessica\'s special (Mentat): draw 1, then play a card for free; the card is spent', async ({ page }) => {

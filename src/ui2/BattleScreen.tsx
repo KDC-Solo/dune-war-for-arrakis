@@ -18,7 +18,7 @@ import {
   type BattleContext,
   type BattleSession,
 } from '../engine/combat';
-import { resolveCombatRoll, type RawRoll } from '../engine/combatRoll';
+import { resolveCombatRoll, withSurprise, type RawRoll } from '../engine/combatRoll';
 import { commitBattle } from '../engine/battleApply';
 import { revealDeploymentTokens } from '../engine/revealTokens';
 import { combatDiceDiscardBanned } from '../engine/imperiumBans';
@@ -176,7 +176,7 @@ export function BattleScreen({
 
   const applyRound = () => {
     if (!session) return;
-    const aRoll = resolveCombatRoll(att, session.attacker.leaders, session.defender.units.special_elite);
+    const aRoll = resolveCombatRoll(withSurprise(att, battleRoundSetup(session).surprise), session.attacker.leaders, session.defender.units.special_elite);
     const dRoll = resolveCombatRoll(def, session.defender.leaders, session.attacker.units.special_elite);
     setSession(resolveBattleRound(session, { attacker: aRoll, defender: dRoll }));
     setAtt(emptyRaw());
@@ -342,7 +342,7 @@ export function BattleScreen({
                 Dice = units in the legion + discarded cards, max 6. Leaders add no dice — each converts 1 ✴ Special
                 you roll into its combat strip (a generic Naib/Bashar = 1 hit).
                 {defenseRank ? ` The defender rolls +${defenseRank} for the ${defenderFaction === 'atreides' ? 'sietch' : 'settlement'} rank.` : ''}
-                {setup.surprise ? ' Surprise attack: +1 attacker die this round.' : ''}
+                {setup.surprise ? ' Surprise attack: the attacker gets 1 extra ✴ Special this round — the app adds it, so enter only the dice.' : ''}
                 {setup.harkonnenCap < 6 ? ` Battle Language: the Harkonnen roll at most ${setup.harkonnenCap} this round.` : ''}
                 <RuleInfo id="battle-dice" />
                 <RuleInfo id="harkonnen-hits" label="bot casualties" />

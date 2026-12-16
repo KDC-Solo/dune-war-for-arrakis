@@ -30,6 +30,16 @@ function leaderAbility(leader: Leader): { hits: number; shields: number } {
 }
 
 /**
+ * Surprise Attack (rulebook p24): in the first battle round the attacker adds 1 Special result to
+ * their Combat roll. It is a result, not an extra die, so it counts even at 6 dice, and like any
+ * Special it needs a Leader to turn it into hits/shields (and an opposing Sardaukar or Fedaykin can
+ * cancel it).
+ */
+export function withSurprise(raw: RawRoll, surprise: boolean): RawRoll {
+  return surprise ? { ...raw, specials: raw.specials + 1 } : raw;
+}
+
+/**
  * Resolve one side's raw roll into final {hits, shields}:
  *   1. The opponent's Sardaukar/Fedaykin units each cancel 1 of this side's Special results.
  *   2. Each Leader converts 1 remaining Special via its combat ability (named → its strip,
