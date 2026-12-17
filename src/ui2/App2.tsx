@@ -622,7 +622,12 @@ export function App2() {
               <span key={i}>{i > 0 ? ';' : ''} in <AreaRef id={pl.settlement} /></span>
             ))} — {describeAction(directive)}</>
           ) : directive.kind === 'house_replace' ? (
-            <>House: upgrade {directive.count} regular{directive.count === 1 ? '' : 's'} to elite in <AreaRef id={directive.legion} />.</>
+            <>
+              House: upgrade {directive.count} regular{directive.count === 1 ? '' : 's'} to elite in <AreaRef id={directive.legion} />.{' '}
+              <span data-testid="upgrade-reserve">
+                The app counts {s.harkonnenReserve.units.elite} Elite{s.harkonnenReserve.units.elite === 1 ? '' : 's'} in the Harkonnen reserve — if you have fewer figures, upgrade only as many as you have (then a legion on the table holds Elites the app doesn't show: tap its area to fix it).
+              </span>
+            </>
           ) : (
             describeAction(directive)
           )}

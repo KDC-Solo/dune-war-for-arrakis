@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.33.0] — 2026-12-17
+
+### Changed
+- **House upgrade directive** shows how many Elites the app counts in the Harkonnen reserve, and
+  what to do if your box has fewer: upgrade only as many as you have, then fix the legion on the
+  board that holds the Elites the app doesn't show.
+
 ## [1.32.0] — 2026-12-17
 
 ### Added
