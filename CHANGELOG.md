@@ -3,6 +3,36 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.37.0] — 2026-12-17
+
+Atreides Planning cards checked against their printed text (batch 1 of the card audit). A new
+test suite (e2e/atreides-cards.spec.ts) plays each card and checks the board against the card.
+
+### Fixed
+- **"Move OR attack" cards** (War Plan, Battle Language, Voice from the Outer World): using one
+  option now closes the other.
+- **Voice from the Outer World**: the move / Surprise Attack is limited to Paul's legion ("this
+  Legion").
+- **Smugglers (A/B/C)** and **Alia**: only the branch that applies is offered — "Gurney enters
+  play" or "If Gurney is already in play", Alia entering or already in play. The branch is fixed
+  when the card is played.
+- **Wild Maker**: its Desert Power special is offered only once a Shai-Hulud card brought it into
+  play.
+
+### Added — tap-to-apply card shortcuts
+- **Shai-Hulud**: places the Wild Maker (it enters play, spent); once in play, move / attack with it.
+- **Wall of Sandworms**: only empty Desert areas next to another Sandworm glow.
+- **Thumpers**: 2 Sandworms in empty Desert areas next to your legions.
+- **Death Commandos**: tap legions to turn 2 Elites into 2 Fedaykin.
+- **Crysknife** / **Alia** (in play): send an enemy Named Leader to the Regeneration Tank
+  (Crysknife: only next to your Fedaykin legion).
+- **Smugglers (C)** (Gurney in play): remove 2 Harvesters in Gurney's Sector.
+- **Dust Chasms**: remove 2 Deep Desert Harvesters in one Sector.
+- **Sandtides**: move an enemy legion in a Desert area to an empty adjacent area.
+- **Bill of Particulars**: move 1 Imperium marker 1 step down (no Ban).
+- **Stillsuits**: swap all Deployment tokens between 2 Sietches.
+- **Cielago's Piping Message**: only Sietches within 2 areas of a Harkonnen legion glow.
+
 ## [1.36.0] — 2026-12-17
 
 ### Fixed

@@ -606,6 +606,7 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
             return cell ? (
               <path
                 key={`glow-${id}`}
+                data-glow={id}
                 d={cell.d}
                 fill="rgba(224, 115, 29, 0.18)"
                 stroke="#e0731d"

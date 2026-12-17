@@ -73,7 +73,8 @@ export const leaderSpecial = (leader: string) => ATREIDES_LEADER_SPECIALS.find((
  *  legion, so only "spent" is checked for it. */
 export function leaderSpecialStatus(s: GameState, leader: string): { available: boolean; reason?: string } {
   if ((s.atreidesSpentLeaders ?? []).includes(leader)) return { available: false, reason: 'Spent this round' };
-  if (leader === WILD_MAKER) return { available: true };
+  if (leader === WILD_MAKER)
+    return s.wildMakerInPlay ? { available: true } : { available: false, reason: 'Not in play — a Shai-Hulud card brings it in' };
   const figures = s.legions.filter((l) => l.faction === 'atreides').flatMap((l) => l.leaders).filter((x) => x.name === leader);
   if (figures.length === 0) return { available: false, reason: inTank(s, 'atreides', leader) ? 'In the Regeneration Tank' : 'Not on the board' };
   if (figures.every((x) => x.inRegenerationTank)) return { available: false, reason: 'In the Regeneration Tank' };

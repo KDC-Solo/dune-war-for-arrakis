@@ -1,0 +1,251 @@
+// Every Atreides Planning card with a board shortcut, checked against its printed text
+// (src/engine/atreidesCards.ts): the card is played through "Your action", its shortcuts are
+// tapped on the board, and the saved game must show what the card says — not just whatever the
+// app computed. Glowing areas are read from the map (data-glow) to check where each card may act.
+
+import { test, expect, type Page } from '@playwright/test';
+import { newGameState } from '../src/engine/newGame';
+import type { GameState, Legion } from '../src/engine/state';
+import { STORAGE_KEY } from '../src/ui/persistence';
+
+const seed = (page: Page, s: GameState) =>
+  page.addInitScript(([k, json]) => localStorage.setItem(k, json), [STORAGE_KEY, JSON.stringify(s)] as const);
+const saved = async (page: Page): Promise<GameState> =>
+  JSON.parse((await page.evaluate((k) => localStorage.getItem(k), STORAGE_KEY))!) as GameState;
+const glowing = async (page: Page): Promise<string[]> =>
+  (await page.locator('[data-glow]').evaluateAll((els) => els.map((e) => e.getAttribute('data-glow')!))).sort();
+const tap = (page: Page, area: string) => page.locator(`path[data-area="${area}"]`).first().dispatchEvent('click');
+
+const at = (area: string, units: Partial<Legion['units']>, leaders: string[] = [], tokens = 0): Legion => ({
+  faction: 'atreides',
+  area,
+  units: { regular: 0, elite: 0, special_elite: 0, ...units },
+  deploymentTokens: tokens,
+  leaders: leaders.map((n) => (n === 'naib' ? { kind: 'generic', faction: 'atreides' } : { kind: 'named', faction: 'atreides', name: n })),
+});
+const hk = (area: string, units: Partial<Legion['units']>, leaders: string[] = []): Legion => ({
+  faction: 'harkonnen',
+  area,
+  units: { regular: 0, elite: 0, special_elite: 0, ...units },
+  deploymentTokens: 0,
+  leaders: leaders.map((n) => (n === 'bashar' ? { kind: 'generic', faction: 'harkonnen' } : { kind: 'named', faction: 'harkonnen', name: n })),
+});
+
+/** Sector 1 and its neighbours, cleared: your legion at s1_11, a Harkonnen legion next door. */
+function board(edit: (s: GameState) => void = () => {}): GameState {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.actionTurn = 'atreides';
+  s.atreidesObjective = [9, 9, 9];
+  s.testingStations = [];
+  s.wormsigns = [];
+  s.sandworms = [];
+  s.vehicles = [];
+  const far = new Set(['s1_11', 's1_8', 's1_12', 's1_7', 's1_13', 's1_14', 's1_4', 's1_1', 's1_2', 's2_2']);
+  s.legions = s.legions.filter((l) => !far.has(l.area));
+  s.legions.push(at('s1_11', { regular: 2, elite: 2, special_elite: 1 }, ['naib']), hk('s1_8', { regular: 2 }, ['Beast Rabban']));
+  s.harkonnenReserve = { ...s.harkonnenReserve, namedLeaders: s.harkonnenReserve.namedLeaders.filter((n) => n !== 'Beast Rabban') };
+  edit(s);
+  return s;
+}
+
+async function play(page: Page, s: GameState, card: string) {
+  await seed(page, s);
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-card').click();
+  await page.getByTestId('at-card-pick').selectOption(card);
+  await page.getByTestId('at-card-play').click();
+  return page.getByTestId('at-card-tools');
+}
+const atreidesAt = (s: GameState, a: string) => s.legions.find((l) => l.faction === 'atreides' && l.area === a);
+const harkonnenAt = (s: GameState, a: string) => s.legions.find((l) => l.faction === 'harkonnen' && l.area === a);
+
+test.describe('Atreides cards do what they say', () => {
+  test('War Plan — "Move OR attack": using one closes the other', async ({ page }) => {
+    const tools = await play(page, board(), 'war_plan');
+    await tools.getByRole('button', { name: /Move a legion/ }).click();
+    await tap(page, 's1_11');
+    await tap(page, 's1_7');
+    await expect(page.getByTestId('at-card-tools').getByRole('button', { name: /^Attack/ })).toBeDisabled();
+    expect(atreidesAt(await saved(page), 's1_7')).toBeTruthy();
+  });
+
+  test('Battle Language — "Move OR make a Surprise Attack" with a Leader', async ({ page }) => {
+    const tools = await play(page, board(), 'battle_language');
+    await tools.getByRole('button', { name: /Surprise attack/ }).click();
+    await expect(page.getByTestId('at-turn')).toContainText('Surprise attack');
+  });
+
+  test('Smugglers — Gurney not in play: only "Gurney enters play"; in play: the other branch', async ({ page }) => {
+    let tools = await play(page, board(), 'smugglers_a');
+    await expect(tools.getByRole('button')).toHaveCount(1);
+    await expect(tools).toContainText('Place Gurney Halleck + 2 Elites');
+    tools = await play(page, board((s) => atreidesAt(s, 's1_11')!.leaders.push({ kind: 'named', faction: 'atreides', name: 'Gurney Halleck' })), 'smugglers_a');
+    await expect(tools).not.toContainText('Place Gurney Halleck');
+    await expect(tools).toContainText('Place 2 wormsigns');
+    await expect(tools).toContainText('Move a legion');
+  });
+
+  test('Smugglers (C) — remove 2 Harvesters from Gurney\'s Sector only', async ({ page }) => {
+    const s = board((st) => {
+      atreidesAt(st, 's1_11')!.leaders.push({ kind: 'named', faction: 'atreides', name: 'Gurney Halleck' });
+      st.vehicles = ['s1_13', 's1_14', 's1_4', 's2_2'].map((location) => ({ type: 'harvester' as const, location }));
+    });
+    const tools = await play(page, s, 'smugglers_c');
+    await tools.getByRole('button', { name: /Remove 2 Harvesters/ }).click();
+    expect(await glowing(page)).toEqual(['s1_13', 's1_14', 's1_4']);
+    await tap(page, 's1_13');
+    await tap(page, 's1_4');
+    const after = await saved(page);
+    expect(after.vehicles.map((v) => v.location).sort()).toEqual(['s1_14', 's2_2']);
+  });
+
+  test('Death Commandos — 2 Elites become 2 Fedaykin, then legions with a Fedaykin move', async ({ page }) => {
+    const tools = await play(page, board(), 'death_commandos');
+    await tools.getByRole('button', { name: /Replace 2 Elites/ }).click();
+    expect(await glowing(page)).toContain('s1_11');
+    await tap(page, 's1_11');
+    await tap(page, 's1_11');
+    expect(atreidesAt(await saved(page), 's1_11')!.units).toEqual({ regular: 2, elite: 0, special_elite: 3 });
+    await expect(page.getByTestId('at-card-tools')).toContainText('Move 2 legions with a Fedaykin');
+  });
+
+  test('Crysknife — an enemy Named Leader next to the Fedaykin legion goes to the Regeneration Tank', async ({ page }) => {
+    const tools = await play(page, board(), 'crysknife');
+    await tools.getByRole('button', { name: /Regeneration Tank/ }).click();
+    expect(await glowing(page)).toEqual(['s1_8']);
+    await tap(page, 's1_8');
+    const after = await saved(page);
+    expect(harkonnenAt(after, 's1_8')!.leaders).toEqual([]);
+    expect(after.harkonnenReserve.regenerationTank).toContain('Beast Rabban');
+  });
+
+  test('Alia — not in play: play 1 card; in play: an enemy Named Leader to the Tank', async ({ page }) => {
+    let tools = await play(page, board(), 'alia_the_abomination');
+    await expect(tools).toContainText('Then, play 1 Planning card');
+    await expect(tools).not.toContainText('Regeneration Tank');
+    tools = await play(page, board((s) => atreidesAt(s, 's1_11')!.leaders.push({ kind: 'named', faction: 'atreides', name: 'Alia' })), 'alia_the_abomination');
+    await tools.getByRole('button', { name: /Regeneration Tank/ }).click();
+    await tap(page, 's1_8');
+    expect((await saved(page)).harkonnenReserve.regenerationTank).toContain('Beast Rabban');
+  });
+
+  test('Wall of Sandworms — the Sandworm goes in an empty Desert area next to another Sandworm', async ({ page }) => {
+    const s = board((st) => {
+      st.sandworms = [{ area: 's1_1' }];
+      st.vehicles = [{ type: 'harvester', location: 's1_4' }];
+    });
+    const tools = await play(page, s, 'wall_of_sandworms');
+    await tools.getByRole('button', { name: /next to another Sandworm/ }).click();
+    // s1_1 borders s1_2, s1_3, s1_4 (a Harvester: not empty) and s4_3.
+    const g = await glowing(page);
+    expect(g).toContain('s1_2');
+    expect(g).not.toContain('s1_4');
+    expect(g).not.toContain('s1_13');
+    await tap(page, 's1_2');
+    expect((await saved(page)).sandworms.map((w) => w.area).sort()).toEqual(['s1_1', 's1_2']);
+    await expect(page.getByTestId('at-card-tools')).toContainText('Take a Desert Power action');
+  });
+
+  test('Thumpers — 2 Sandworms, each next to one of your legions', async ({ page }) => {
+    const tools = await play(page, board(), 'thumpers');
+    await tools.getByRole('button', { name: /2 Sandworms/ }).click();
+    const g = await glowing(page);
+    expect(g).toContain('s1_7'); // next to your legion at s1_11
+    expect(g).not.toContain('s1_4'); // nothing of yours next to it
+    await tap(page, 's1_7');
+    await tap(page, 's1_12');
+    expect((await saved(page)).sandworms.map((w) => w.area).sort()).toEqual(['s1_12', 's1_7']);
+  });
+
+  test('Shai-Hulud — the Wild Maker enters play, spent; once in play, the card moves / attacks with it', async ({ page }) => {
+    let tools = await play(page, board(), 'shai_hulud');
+    await tools.getByRole('button', { name: /Place the Wild Maker/ }).click();
+    await tap(page, 's1_2');
+    const after = await saved(page);
+    expect(after.wildMakerInPlay).toBe(true);
+    expect(after.sandworms).toEqual([{ area: 's1_2', wild: true }]);
+    expect(after.atreidesSpentLeaders).toContain('Wild Maker');
+    tools = await play(page, after, 'shai_hulud');
+    await expect(tools).toContainText('Move the Wild Maker');
+    await expect(tools).toContainText('Attack with the Wild Maker');
+    await expect(tools).not.toContainText('Place the Wild Maker');
+  });
+
+  test('Dust Chasms — 2 Deep Desert Harvesters in the same Sector', async ({ page }) => {
+    const s = board((st) => {
+      st.vehicles = ['s1_13', 's1_14', 's1_4', 's2_2'].map((location) => ({ type: 'harvester' as const, location }));
+    });
+    const tools = await play(page, s, 'dust_chasms');
+    await tools.getByRole('button', { name: /Deep Desert Harvesters/ }).click();
+    expect(await glowing(page)).toEqual(['s1_13', 's1_14', 's2_2']); // s1_4 is not Deep Desert
+    await tap(page, 's1_13');
+    expect(await glowing(page)).toEqual(['s1_14']); // same Sector as the first
+    await tap(page, 's1_14');
+    expect((await saved(page)).vehicles.map((v) => v.location).sort()).toEqual(['s1_4', 's2_2']);
+  });
+
+  test('Sandtides — an enemy legion in a Desert area moves to an empty adjacent area', async ({ page }) => {
+    const tools = await play(page, board(), 'sandtides');
+    await tools.getByRole('button', { name: /Move an enemy legion/ }).click();
+    expect(await glowing(page)).toContain('s1_8');
+    await tap(page, 's1_8');
+    const g = await glowing(page);
+    expect(g).not.toContain('s1_11'); // your legion: not empty
+    await tap(page, 's1_6');
+    const after = await saved(page);
+    expect(harkonnenAt(after, 's1_6')!.units.regular).toBe(2);
+    expect(harkonnenAt(after, 's1_8')).toBeUndefined();
+  });
+
+  test('Bill of Particulars — 1 Imperium marker 1 step down, its Ban not activated', async ({ page }) => {
+    const s = board((st) => {
+      st.spice.markers = { choam: 4, spacing_guild: 1, landsraad: 1 };
+      st.spice.activeBans = [];
+    });
+    const tools = await play(page, s, 'bill_of_particulars');
+    await tools.getByRole('button', { name: /Imperium marker/ }).click();
+    await page.getByTestId('at-imperium').getByRole('button', { name: /CHOAM/ }).click();
+    const after = await saved(page);
+    expect(after.spice.markers.choam).toBe(5);
+    expect(after.spice.activeBans).toEqual([]);
+  });
+
+  test('Stillsuits — swap all Deployment tokens between 2 Sietches', async ({ page }) => {
+    const s = board((st) => {
+      st.legions = st.legions.filter((l) => l.area !== 'gara_kulon' && l.area !== 'sihaya_ridge');
+      st.legions.push(at('gara_kulon', {}, [], 2), at('sihaya_ridge', { regular: 1 }, [], 0));
+    });
+    const tools = await play(page, s, 'stillsuits');
+    await tools.getByRole('button', { name: /Swap the Deployment tokens/ }).click();
+    await tap(page, 'gara_kulon');
+    await tap(page, 'sihaya_ridge');
+    const after = await saved(page);
+    expect(atreidesAt(after, 'sihaya_ridge')!.deploymentTokens).toBe(2);
+    expect(atreidesAt(after, 'sihaya_ridge')!.units.regular).toBe(1);
+    expect(atreidesAt(after, 'gara_kulon')).toBeUndefined(); // nothing left there
+  });
+
+  test("Cielago's Piping Message — only a Sietch within 2 Areas of a Harkonnen legion", async ({ page }) => {
+    const tools = await play(page, board(), 'cielagos_piping_message');
+    await tools.getByRole('button', { name: /Deployment token/ }).click();
+    const g = await glowing(page);
+    expect(g).toContain('gara_kulon'); // s1_8 → s1_11/s1_12 → Gara Kulon
+    expect(g).toContain('sihaya_ridge'); // s1_8 → s1_9/s1_6 → Sihaya Ridge
+    expect(g).not.toContain('windgap');
+    const before = atreidesAt(await saved(page), 'gara_kulon')?.deploymentTokens ?? 0;
+    await tap(page, 'gara_kulon');
+    expect(atreidesAt(await saved(page), 'gara_kulon')!.deploymentTokens).toBe(before + 1);
+  });
+
+  test('Voice from the Outer World — "this Legion": the move and the Surprise Attack are Paul\'s legion only', async ({ page }) => {
+    const s = board((st) => {
+      atreidesAt(st, 's1_11')!.leaders.push({ kind: 'named', faction: 'atreides', name: 'Paul Atreides' });
+      st.legions.push(at('s1_4', { regular: 1 }, ['naib']));
+    });
+    const tools = await play(page, s, 'voice_from_the_outer_world');
+    await tools.getByRole('button', { name: /Move a legion/ }).click();
+    expect(await glowing(page)).toEqual(['s1_11']);
+  });
+});

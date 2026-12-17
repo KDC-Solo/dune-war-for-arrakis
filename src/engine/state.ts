@@ -116,6 +116,8 @@ export interface Wormsign {
 /** A sandworm placed on an area. */
 export interface Sandworm {
   area: string;
+  /** The Wild Maker's figure (p32): a Sandworm for every rule, rolling 6 dice when it attacks. */
+  wild?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -267,6 +269,9 @@ export interface GameState {
   vehicles: Vehicle[];
   wormsigns: Wormsign[];
   sandworms: Sandworm[];
+  /** The Wild Maker has entered play (a Shai-Hulud card, p32) — its card stays by your dashboard
+   *  even when its figure is off the board. Optional for save-compatibility. */
+  wildMakerInPlay?: boolean;
 
   // This round's solo draws.
   harvestingSector: TacticalSector | null;

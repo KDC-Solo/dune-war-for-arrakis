@@ -25,6 +25,7 @@ import {
   type CardTool,
   type LegionFilter,
   type PlaceWhere,
+  type PickAction,
 } from '../engine/atreidesTurn';
 import { desertPowerStatus } from '../engine/round';
 import { ATREIDES_LEADER_NAMES } from '../engine/atreidesLeaders';
@@ -40,6 +41,32 @@ import {
 } from '../engine/atreidesLeaderSpecials';
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../engine/atreidesCards';
 import { areaLabel } from '../ui/describeAction';
+import type { ImperiumPower } from '../engine/state';
+import {
+  SANDWORM_FIGURES,
+  atreidesLeaderArea,
+  canLowerImperium,
+  cielagoSietches,
+  eliteLegionAreas,
+  eliteToFedaykin,
+  enemyDesertLegionAreas,
+  enemyLeaderAreas,
+  enemyLeadersAt,
+  enemyPushTargets,
+  harvesterAreas,
+  lowerImperium,
+  moveEnemyLegion,
+  placeSandworm,
+  removeHarvester,
+  sandwormPlaceAreas,
+  sectorOf,
+  standardSandworms,
+  standingSietches,
+  strandedLeaderAreas,
+  swapSietchTokens,
+  tankEnemyLeader,
+  wildMakerEnters,
+} from '../engine/atreidesCardActions';
 import { RuleInfo } from './RuleInfo';
 import type { MovePick } from './AreaSheet';
 import type { Game } from './useGame';
@@ -52,8 +79,10 @@ type Mode =
   | { kind: 'leader-pick' }
   | { kind: 'dp' }
   | { kind: 'wormsigns'; left: number }
-  | { kind: 'worm-move'; left: number; from: string | null; moved: string[] }
-  | { kind: 'worm-attack' }
+  | { kind: 'worm-move'; left: number; from: string | null; moved: string[]; wild?: boolean }
+  | { kind: 'worm-attack'; wild?: boolean }
+  | { kind: 'pick'; action: PickAction; label: string; left: number; picked: string[]; from: string | null }
+  | { kind: 'imperium' }
   | { kind: 'place'; where: PlaceWhere; what: string; left: number; done: string[] }
   | { kind: 'card' }
   | { kind: 'spend-any' };
@@ -68,6 +97,8 @@ interface CardState {
   leader?: string;
   /** The leader whose special asks for this card (Lady Jessica: "Draw 1 Planning card. Then, play 1"). */
   via?: string;
+  /** Indices of the card's tools that applied when it was played (its "If … in play" branch). */
+  tools?: number[];
 }
 
 interface Turn {
@@ -82,6 +113,7 @@ interface Turn {
 }
 
 const ALL_CARDS = [...HOUSE_ATREIDES_CARDS, ...FREMEN_ALLY_CARDS];
+const IMPERIUM_NAME: Record<ImperiumPower, string> = { choam: 'CHOAM', spacing_guild: 'Spacing Guild', landsraad: 'Landsraad' };
 /** Leader specials taken with a die (the Wild Maker's lives under Desert Power). */
 const figureSpecials = ATREIDES_LEADER_SPECIALS.filter((l) => l.leader !== WILD_MAKER);
 const cardName = (id: string) => ALL_CARDS.find((c) => c.id === id)?.name ?? id;
@@ -158,15 +190,92 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       case 'worm-move':
         return mode.from
           ? [...sandwormDestinations(s, mode.from)]
-          : s.sandworms.map((w) => w.area).filter((a) => !mode.moved.includes(a) && sandwormDestinations(s, a).size > 0);
+          : s.sandworms.filter((w) => !mode.wild || w.wild).map((w) => w.area).filter((a) => !mode.moved.includes(a) && sandwormDestinations(s, a).size > 0);
       case 'worm-attack':
-        return s.sandworms.map((w) => w.area);
+        return s.sandworms.filter((w) => !mode.wild || w.wild).map((w) => w.area);
+      case 'pick':
+        return pickTargets(mode);
       case 'place':
         return placeAreas(s, mode.where).filter((a) => !mode.done.includes(a));
       default:
         return null;
     }
   }, [mode, movers, attackers, s]);
+
+  /** Where a card's tap-to-apply action may go (atreidesCardActions.ts). */
+  function pickTargets(m: Extract<Mode, { kind: 'pick' }>): string[] {
+    switch (m.action) {
+      case 'tank-enemy':
+        return m.from ? [] : enemyLeaderAreas(s);
+      case 'tank-enemy-fedaykin':
+        return m.from ? [] : enemyLeaderAreas(s, true);
+      case 'elite-to-fedaykin':
+        return eliteLegionAreas(s);
+      case 'worm-next-to-worm':
+        return sandwormPlaceAreas(s, 'next-to-worm');
+      case 'worm-next-to-atreides':
+        return sandwormPlaceAreas(s, 'next-to-atreides');
+      case 'wild-maker':
+        return sandwormPlaceAreas(s, 'empty');
+      case 'harvester-gurney':
+        return harvesterAreas(s, { sector: sectorOf(atreidesLeaderArea(s, 'Gurney Halleck')) });
+      case 'harvester-deep':
+        return harvesterAreas(s, { deep: true, sector: m.picked[0] ? sectorOf(m.picked[0]) : null });
+      case 'push-enemy':
+        return m.from ? enemyPushTargets(s, m.from) : enemyDesertLegionAreas(s);
+      case 'swap-tokens':
+        return standingSietches(s).filter((a) => !m.picked.includes(a));
+      case 'deploy-cielago':
+        return cielagoSietches(s);
+    }
+  }
+
+  /** Record one tap of a card action; stay for the next, or back to the card. */
+  const pickDone = (m: Extract<Mode, { kind: 'pick' }>, next: GameState, text: string, id: string) => {
+    commit(charge(next), { headline: m.label, text });
+    if (m.left <= 1) finish();
+    else setMode({ ...m, left: m.left - 1, picked: [...m.picked, id], from: null });
+  };
+  const tankLeader = (m: Extract<Mode, { kind: 'pick' }>, name: string, id: string) =>
+    pickDone(m, tankEnemyLeader(s, name), `${name} → Harkonnen Regeneration Tank`, id);
+
+  function onPick(m: Extract<Mode, { kind: 'pick' }>, id: string) {
+    switch (m.action) {
+      case 'tank-enemy':
+      case 'tank-enemy-fedaykin': {
+        const names = enemyLeadersAt(s, id);
+        if (names.length === 1) tankLeader(m, names[0], id);
+        else setMode({ ...m, from: id });
+        return;
+      }
+      case 'elite-to-fedaykin':
+        return pickDone(m, eliteToFedaykin(s, id), `${areaLabel(id)}: 1 Elite → 1 Fedaykin`, id);
+      case 'worm-next-to-worm':
+      case 'worm-next-to-atreides':
+        if (standardSandworms(s) >= SANDWORM_FIGURES) {
+          host.toast(`All ${SANDWORM_FIGURES} Sandworms are on the board — take one from elsewhere with the area sheet`);
+          return;
+        }
+        return pickDone(m, placeSandworm(s, id), `Sandworm → ${areaLabel(id)}`, id);
+      case 'wild-maker':
+        return pickDone(m, wildMakerEnters(s, id), `The Wild Maker enters play (spent) → ${areaLabel(id)}`, id);
+      case 'harvester-gurney':
+      case 'harvester-deep':
+        return pickDone(m, removeHarvester(s, id), `Harvester removed — ${areaLabel(id)}`, id);
+      case 'push-enemy':
+        if (!m.from) return setMode({ ...m, from: id });
+        return pickDone(m, moveEnemyLegion(s, m.from, id), `Harkonnen legion ${areaLabel(m.from)} → ${areaLabel(id)}`, id);
+      case 'swap-tokens': {
+        if (m.picked.length === 0) return setMode({ ...m, left: 1, picked: [id] });
+        const next = swapSietchTokens(s, m.picked[0], id);
+        const stranded = strandedLeaderAreas(next);
+        if (stranded.length > 0) host.toast(`Leaders left with no Unit or token in ${stranded.map(areaLabel).join(', ')} — they are removed (p26); fix it in the area sheet`);
+        return pickDone(m, next, `Deployment tokens swapped: ${areaLabel(m.picked[0])} ↔ ${areaLabel(id)}`, id);
+      }
+      case 'deploy-cielago':
+        return pickDone(m, deployAtreides(s, id, null), `1 Deployment token → ${areaLabel(id)}`, id);
+    }
+  }
 
   /** Route a board tap; true when the turn consumed it. */
   const onSelect = (id: string): boolean => {
@@ -224,6 +333,9 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         finish();
         return true;
       }
+      case 'pick':
+        onPick(mode, id);
+        return true;
       case 'place': {
         host.openArea(id, 'atreides');
         setTurn((t) => (t ? { ...t, acted: true } : t));
@@ -249,6 +361,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
   // --- tool launcher (menu + card shortcuts) -------------------------------------------------
   const runTool = (t: CardTool, idx: number) => {
     setTurn((cur) => (cur?.card ? { ...cur, card: { ...cur.card, used: [...cur.card.used, idx] } } : cur));
+    if (t.hint) host.toast(t.hint);
     switch (t.kind) {
       case 'move':
         return setMode({ kind: 'move', n: t.n, done: [], filter: t.filter ?? {}, label: toolLabel(t) });
@@ -272,6 +385,14 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       case 'prescience':
         host.openPrescience();
         return;
+      case 'pick':
+        return setMode({ kind: 'pick', action: t.action, label: t.label, left: t.n, picked: [], from: null });
+      case 'imperium-down':
+        return setMode({ kind: 'imperium' });
+      case 'wild-move':
+        return setMode({ kind: 'worm-move', left: 1, from: null, moved: [], wild: true });
+      case 'wild-attack':
+        return setMode({ kind: 'worm-attack', wild: true });
     }
   };
 
@@ -505,6 +626,64 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
           </>
         );
         break;
+      case 'pick': {
+        const names = mode.from ? enemyLeadersAt(s, mode.from) : [];
+        const twoStep = mode.action === 'push-enemy' || mode.action === 'swap-tokens';
+        panel = (
+          <>
+            {head(
+              mode.label,
+              names.length > 1
+                ? `Which leader in ${areaLabel(mode.from!)}?`
+                : mode.from && mode.action === 'push-enemy'
+                  ? `Tap the empty area next to ${areaLabel(mode.from)} it moves to.`
+                  : twoStep && mode.picked.length === 1
+                    ? `Now tap the second Sietch (swapping with ${areaLabel(mode.picked[0])}).`
+                    : `Tap a glowing area${mode.left > 1 ? ` — ${mode.left} to go` : ''}.`,
+            )}
+            {names.length > 1 && (
+              <div className="at-tools">
+                {names.map((n) => (
+                  <button key={n} type="button" className="as-btn" onClick={() => tankLeader(mode, n, mode.from!)}>{n}</button>
+                ))}
+              </div>
+            )}
+            {(pickTargets(mode).length === 0 && names.length === 0) && <p className="sheet-hint" data-testid="at-pick-none">Nothing on the board fits — skip this part.</p>}
+            <div className="dc-actions">
+              <button type="button" className="as-btn" onClick={() => finish()}>{mode.picked.length > 0 ? 'Done' : 'Skip'}</button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
+      }
+      case 'imperium':
+        panel = (
+          <>
+            {head('Bill of Particulars', <>Move 1 Imperium marker 1 step down on The Spice Must Flow board — its Ban is not activated. <RuleInfo id="imperium-bans" /></>)}
+            <div className="at-tools" data-testid="at-imperium">
+              {(['choam', 'spacing_guild', 'landsraad'] as ImperiumPower[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  className="as-btn"
+                  disabled={!canLowerImperium(s, p)}
+                  onClick={() => {
+                    commit(charge(lowerImperium(s, p)), { headline: 'Bill of Particulars', text: `${IMPERIUM_NAME[p]} marker 1 step down (no Ban)` });
+                    finish();
+                  }}
+                >
+                  {IMPERIUM_NAME[p]} ↓
+                </button>
+              ))}
+            </div>
+            <div className="dc-actions">
+              <button type="button" className="as-btn" onClick={() => finish()}>Skip</button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
       case 'leader-pick':
         panel = (
           <>
@@ -552,7 +731,11 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
           );
           break;
         }
-        const tools = card.id ? ATREIDES_CARD_TOOLS[card.id] ?? [] : [];
+        const allTools = card.id ? ATREIDES_CARD_TOOLS[card.id] ?? [] : [];
+        // The branch that applied when the card was played (Smugglers: Gurney entering vs already in play).
+        const shown = card.tools ?? allTools.map((t, i) => (!t.show || t.show(s) ? i : -1)).filter((i) => i >= 0);
+        /** Closed: used, or an alternative ("move OR attack") to one already used. */
+        const closed = (i: number) => card.used.some((u) => u === i || (!!allTools[i].or && allTools[u]?.or === allTools[i].or));
         const def = ALL_CARDS.find((c) => c.id === card.id);
         panel = (
           <>
@@ -600,7 +783,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                   data-testid="at-card-play"
                   onClick={() => {
                     commit(card.free ? s : charge(s), { headline: 'Atreides card', text: def.name, quiet: card.free });
-                    setTurn((t) => (t ? { ...t, dieOwed: false, acted: true, card: { ...card, played: true } } : t));
+                    setTurn((t) => (t ? { ...t, dieOwed: false, acted: true, card: { ...card, played: true, tools: shown } } : t));
                   }}
                 >
                   Play {def.name}
@@ -610,13 +793,24 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
             )}
             {card.played && (
               <>
-                {tools.length > 0 ? (
+                {shown.length > 0 ? (
                   <div className="at-tools" data-testid="at-card-tools">
-                    {tools.map((t, i) => (
-                      <button key={i} type="button" className={`as-btn${card.used.includes(i) ? ' used' : ''}`} onClick={() => runTool(t, i)}>
-                        {card.used.includes(i) ? '✓ ' : ''}{toolLabel(t)}
-                      </button>
-                    ))}
+                    {shown.map((i) => {
+                      const t = allTools[i];
+                      const alt = !card.used.includes(i) && closed(i);
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          className={`as-btn${card.used.includes(i) ? ' used' : ''}`}
+                          disabled={alt}
+                          title={alt ? 'The card lets you do one or the other' : undefined}
+                          onClick={() => runTool(t, i)}
+                        >
+                          {card.used.includes(i) ? '✓ ' : ''}{toolLabel(t)}{t.or && !alt && !card.used.includes(i) ? ' (or)' : ''}
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="sheet-hint">Resolve this one on the table — nothing to tap on the board.</p>

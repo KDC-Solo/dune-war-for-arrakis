@@ -21,6 +21,8 @@ export interface LegionFilter {
   fedaykin?: boolean;
   /** "a Legion that is in a Desert Area". */
   desert?: boolean;
+  /** "the Legion containing Gurney Halleck" — any of these named leaders. */
+  named?: readonly string[];
 }
 
 export function legionMatches(l: Legion, f: LegionFilter = {}): boolean {
@@ -28,6 +30,7 @@ export function legionMatches(l: Legion, f: LegionFilter = {}): boolean {
   if (f.leader && l.leaders.length === 0) return false;
   if (f.fedaykin && l.units.special_elite === 0) return false;
   if (f.desert && !isDesertArea(l.area)) return false;
+  if (f.named && !l.leaders.some((x) => x.kind === 'named' && f.named!.includes(x.name!))) return false;
   return true;
 }
 
@@ -132,9 +135,23 @@ export const atreidesDiceLeft = (s: GameState): number => Math.max(0, atreidesDi
 // --- Planning-card shortcuts ---------------------------------------------------------------
 
 /** Where a "place" shortcut lets you tap. */
-export type PlaceWhere = 'empty-desert' | 'sietch' | 'free-plateau' | 'legion';
+export type PlaceWhere = 'empty-desert' | 'sietch' | 'free-plateau' | 'legion' | 'gurney-legion';
 
-export type CardTool =
+/** Tap-to-apply card actions that aren't a plain move / attack / place (atreidesCardActions.ts). */
+export type PickAction =
+  | 'tank-enemy' // Alia: an enemy Named Leader to the Regeneration Tank
+  | 'tank-enemy-fedaykin' // Crysknife: one adjacent to a Fedaykin legion
+  | 'elite-to-fedaykin' // Death Commandos
+  | 'worm-next-to-worm' // Wall of Sandworms
+  | 'worm-next-to-atreides' // Thumpers
+  | 'wild-maker' // Shai-Hulud: the Wild Maker enters play
+  | 'harvester-gurney' // Smugglers: Harvesters in Gurney's Sector
+  | 'harvester-deep' // Dust Chasms: Deep Desert Harvesters in one Sector
+  | 'push-enemy' // Sandtides
+  | 'swap-tokens' // Stillsuits
+  | 'deploy-cielago'; // Cielago's Piping Message
+
+type BaseTool =
   | { kind: 'move'; n: number; filter?: LegionFilter }
   | { kind: 'attack'; surprise?: boolean; filter?: LegionFilter }
   /** `n`: how many separate areas (default 1), e.g. Hieregs: 1 Regular in each of 2 areas. */
@@ -147,41 +164,89 @@ export type CardTool =
   | { kind: 'desert-power' }
   | { kind: 'wormsigns'; n: number }
   | { kind: 'play-card' }
-  | { kind: 'prescience' };
+  | { kind: 'prescience' }
+  | { kind: 'pick'; action: PickAction; n: number; label: string }
+  /** Bill of Particulars: 1 Imperium marker 1 step down, no Ban. */
+  | { kind: 'imperium-down' }
+  /** Shai-Hulud with the Wild Maker in play: move / attack with its figure. */
+  | { kind: 'wild-move' }
+  | { kind: 'wild-attack' };
+
+/** `or`: tools sharing a key are alternatives ("move OR attack") — using one closes the others.
+ *  `show`: the tool only applies in this state (a card's "If Gurney is already in play" branch). */
+export type CardTool = BaseTool & { or?: string; show?: (s: GameState) => boolean; hint?: string };
 
 const MOVE1: CardTool = { kind: 'move', n: 1 };
 const DP: CardTool = { kind: 'desert-power' };
 const PLAY: CardTool = { kind: 'play-card' };
 
+const named = (s: GameState, name: string) => s.legions.some((l) => l.faction === 'atreides' && l.leaders.some((x) => x.kind === 'named' && x.name === name));
+const gurneyIn = (s: GameState) => named(s, 'Gurney Halleck');
+const gurneyOut = (s: GameState) => !gurneyIn(s);
+const aliaIn = (s: GameState) => named(s, 'Alia');
+const PAUL = ['Paul Atreides', "Paul-Muad'Dib"] as const;
+const GURNEY_ENTERS: CardTool = { kind: 'place', where: 'empty-desert', what: 'Gurney Halleck + 2 Elites', show: gurneyOut, hint: 'Gurney Halleck enters play' };
+
 /** Board shortcuts each Atreides card offers (in printed order). Cards not listed are resolved by hand. */
 export const ATREIDES_CARD_TOOLS: Record<string, CardTool[]> = {
-  war_plan: [MOVE1, { kind: 'attack' }],
-  alia_the_abomination: [PLAY],
-  smugglers_a: [{ kind: 'place', where: 'empty-desert', what: 'Gurney Halleck + 2 Elites' }, { kind: 'wormsigns', n: 2 }, MOVE1],
-  smugglers_b: [{ kind: 'place', where: 'empty-desert', what: 'Gurney Halleck + 2 Elites' }, { kind: 'place', where: 'legion', what: '2 Elites with Gurney' }],
-  smugglers_c: [{ kind: 'place', where: 'empty-desert', what: 'Gurney Halleck + 2 Elites' }],
+  war_plan: [{ ...MOVE1, or: 'act' }, { kind: 'attack', or: 'act' }],
+  alia_the_abomination: [
+    { ...PLAY, show: (s) => !aliaIn(s), hint: 'If Reverend Mother Jessica is in play, Alia enters play first' },
+    { kind: 'pick', action: 'tank-enemy', n: 1, label: 'Send 1 enemy Named Leader to the Regeneration Tank', show: aliaIn, hint: 'Alia is in play — then draw 2 Planning cards' },
+  ],
+  smugglers_a: [
+    GURNEY_ENTERS,
+    { kind: 'wormsigns', n: 2, show: gurneyIn },
+    { kind: 'move', n: 1, filter: { named: ['Gurney Halleck'] }, show: gurneyIn },
+  ],
+  smugglers_b: [GURNEY_ENTERS, { kind: 'place', where: 'gurney-legion', what: '2 Elites with Gurney', show: gurneyIn }],
+  smugglers_c: [GURNEY_ENTERS, { kind: 'pick', action: 'harvester-gurney', n: 2, label: "Remove 2 Harvesters in Gurney's Sector", show: gurneyIn }],
   the_voice: [PLAY],
-  death_commandos: [{ kind: 'place', where: 'legion', what: 'swap 2 Elites for 2 Fedaykin' }, { kind: 'move', n: 2, filter: { fedaykin: true } }],
+  death_commandos: [
+    { kind: 'pick', action: 'elite-to-fedaykin', n: 2, label: 'Replace 2 Elites with 2 Fedaykin' },
+    { kind: 'move', n: 2, filter: { fedaykin: true } },
+  ],
   chatt_the_leaper: [{ kind: 'place', where: 'sietch', what: '2 Fedaykin + 1 Naib' }],
   truthtrance: [PLAY],
   adab_the_demanding_memory: [PLAY],
   alam_al_mithal: [{ kind: 'prescience' }],
   usul_the_base_of_the_pillar: [DP, PLAY],
-  voice_from_the_outer_world: [{ kind: 'place', where: 'legion', what: 'Paul + 1 Fedaykin' }, MOVE1, { kind: 'attack', surprise: true }],
+  voice_from_the_outer_world: [
+    { kind: 'place', where: 'legion', what: 'Paul + 1 Fedaykin' },
+    { kind: 'move', n: 1, filter: { named: PAUL }, or: 'act' },
+    { kind: 'attack', surprise: true, filter: { named: PAUL }, or: 'act' },
+  ],
   our_family_atomics: [PLAY, DP],
-  battle_language: [{ kind: 'move', n: 1, filter: { leader: true } }, { kind: 'attack', surprise: true, filter: { leader: true } }],
-  bill_of_particulars: [PLAY],
-  shai_hulud: [{ kind: 'place', where: 'empty-desert', what: 'the Wild Maker (sandworm)' }],
-  wall_of_sandworms: [{ kind: 'place', where: 'empty-desert', what: '1 Sandworm next to another' }, DP],
-  dust_chasms: [DP],
-  crysknife: [{ kind: 'move', n: 1, filter: { fedaykin: true } }],
-  cielagos_piping_message: [{ kind: 'deploy-token' }],
+  battle_language: [
+    { kind: 'move', n: 1, filter: { leader: true }, or: 'act' },
+    { kind: 'attack', surprise: true, filter: { leader: true }, or: 'act' },
+  ],
+  bill_of_particulars: [{ kind: 'imperium-down' }, PLAY],
+  shai_hulud: [
+    { kind: 'pick', action: 'wild-maker', n: 1, label: 'Place the Wild Maker in an empty Desert area', show: (s) => !s.wildMakerInPlay, hint: 'The Wild Maker enters play, spent' },
+    { kind: 'wild-move', show: (s) => !!s.wildMakerInPlay && s.sandworms.some((w) => w.wild) },
+    { kind: 'wild-attack', show: (s) => !!s.wildMakerInPlay && s.sandworms.some((w) => w.wild) },
+  ],
+  wall_of_sandworms: [{ kind: 'pick', action: 'worm-next-to-worm', n: 1, label: 'Place 1 Sandworm next to another Sandworm' }, DP],
+  dust_chasms: [{ kind: 'pick', action: 'harvester-deep', n: 2, label: 'Remove 2 Deep Desert Harvesters (same Sector)' }, DP],
+  crysknife: [
+    { kind: 'move', n: 1, filter: { fedaykin: true } },
+    { kind: 'pick', action: 'tank-enemy-fedaykin', n: 1, label: 'Send an adjacent enemy Named Leader to the Regeneration Tank' },
+  ],
+  cielagos_piping_message: [{ kind: 'pick', action: 'deploy-cielago', n: 1, label: 'Place 1 Deployment token in a Sietch within 2 Areas of a Harkonnen legion' }],
   jubba_cloaks: [{ kind: 'move', n: 1, filter: { leader: true, desert: true } }, PLAY],
   hieregs: [{ kind: 'place', where: 'empty-desert', what: '1 Regular', n: 2 }, DP],
-  stillsuits: [{ kind: 'move', n: 1, filter: { desert: true } }],
+  stillsuits: [
+    { kind: 'move', n: 1, filter: { desert: true } },
+    { kind: 'pick', action: 'swap-tokens', n: 2, label: 'Swap the Deployment tokens of 2 Sietches' },
+  ],
   i_am_stilgar_the_fremen: [{ kind: 'place', where: 'free-plateau', what: 'Stilgar + 2 Elites + 1 Regular' }],
-  sandtides: [DP],
+  thumpers: [{ kind: 'pick', action: 'worm-next-to-atreides', n: 2, label: 'Place 2 Sandworms next to your legions' }],
+  sandtides: [{ kind: 'pick', action: 'push-enemy', n: 1, label: 'Move an enemy legion in a Desert area to an empty adjacent area' }, DP],
 };
+
+/** The tools of a card that apply now (its "If … already in play" branch). */
+export const cardToolsFor = (s: GameState, id: string): CardTool[] => (ATREIDES_CARD_TOOLS[id] ?? []).filter((t) => !t.show || t.show(s));
 
 /** Candidate areas for a "place" shortcut. */
 export function placeAreas(s: GameState, where: PlaceWhere): string[] {
@@ -197,7 +262,10 @@ export function placeAreas(s: GameState, where: PlaceWhere): string[] {
         (a) => AREAS[a].terrain === 'plateau' && !occupied(a) && !s.settlements.some((st) => st.area === a && !st.destroyed) && !s.sandworms.some((w) => w.area === a),
       );
     case 'legion':
+      // Your legions only (legionMatches is Atreides-only).
       return s.legions.filter((l) => legionMatches(l)).map((l) => l.area);
+    case 'gurney-legion':
+      return s.legions.filter((l) => legionMatches(l, { named: ['Gurney Halleck'] })).map((l) => l.area);
   }
 }
 
@@ -225,5 +293,13 @@ export function toolLabel(t: CardTool): string {
       return 'Then, play 1 Planning card (no die)';
     case 'prescience':
       return 'Adjust prescience markers';
+    case 'pick':
+      return t.label;
+    case 'imperium-down':
+      return 'Move 1 Imperium marker 1 step down';
+    case 'wild-move':
+      return 'Move the Wild Maker';
+    case 'wild-attack':
+      return 'Attack with the Wild Maker';
   }
 }
