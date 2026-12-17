@@ -25,6 +25,34 @@ export interface EffectStep {
   groundLocations?: string[];
   /** Air-zone ids to render as clickable chips in the UI (carryall/ornithopter placement steps). */
   airLocations?: string[];
+  /** Units a placement step asks for from the reserve (see flagReserveShortages). */
+  wants?: Partial<Record<UnitType, number>>;
+}
+
+const UNIT_NAME: Record<UnitType, [string, string]> = {
+  regular: ['Regular', 'Regulars'],
+  elite: ['Elite', 'Elites'],
+  special_elite: ['Sardaukar', 'Sardaukar'],
+};
+
+/** A placement that asks for more units than the reserve holds at that point places only what is
+ *  there: say so in the step, so the table doesn't get figures the app never placed. */
+export function flagReserveShortages(s: GameState, steps: EffectStep[]): EffectStep[] {
+  let acc = s;
+  return steps.map((st) => {
+    let out = st;
+    if (st.wants) {
+      const short = (Object.keys(st.wants) as UnitType[])
+        .filter((t) => (st.wants![t] ?? 0) > acc.harkonnenReserve.units[t])
+        .map((t) => {
+          const have = acc.harkonnenReserve.units[t];
+          return `only ${have} ${UNIT_NAME[t][have === 1 ? 0 : 1]} left in the reserve`;
+        });
+      if (short.length > 0) out = { ...st, text: `${st.text} ⚠ The app counts ${short.join(' and ')}: place only those (if your box has more, a legion on the board is off — fix it).` };
+    }
+    if (st.auto && st.apply) acc = st.apply(acc);
+    return out;
+  });
 }
 
 export interface EffectResolution {
@@ -69,6 +97,7 @@ export function placeUnits(
     text: `Place ${fmtUnits(units)} in ${areaLabel(area)}${note ? ` ${note}` : ""}.`,
     auto: true,
     groundLocations: [area],
+    wants: units,
     apply: (s) => {
       const reserve = { ...s.harkonnenReserve.units };
       const add = emptyLegion("harkonnen", area);

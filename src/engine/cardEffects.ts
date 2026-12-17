@@ -23,6 +23,7 @@ import {
   draw,
   manual,
   applyEffectSteps,
+  flagReserveShortages,
 } from "./effectSteps";
 import {
   chooseDeployLeader,
@@ -717,7 +718,7 @@ export function resolveCardPlay(
   if (!card) return null;
   const build = CARD_STEPS[id];
   const steps = build ? build(s) : [manual(card.text)];
-  return { id, name: card.name, steps };
+  return { id, name: card.name, steps: flagReserveShortages(s, steps) };
 }
 
 /**

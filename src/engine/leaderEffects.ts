@@ -16,6 +16,7 @@ import {
   placeUnits,
   replaceUnits,
   applyEffectSteps,
+  flagReserveShortages,
 } from './effectSteps';
 import {
   chooseEliteSwaps,
@@ -96,7 +97,7 @@ export function resolveLeaderSpecial(name: string, s: GameState): EffectResoluti
   if (!def) return null;
   const build = LEADER_STEPS[name];
   const steps = build ? build(s) : [manual(def.special)];
-  return { id: name, name, steps };
+  return { id: name, name, steps: flagReserveShortages(s, steps) };
 }
 
 /** Whether a named leader has a structured (non-fallback) special-action encoding. */

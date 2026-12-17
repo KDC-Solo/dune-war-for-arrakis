@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.34.0] — 2026-12-17
+
+### Fixed
+- **Harkonnen card and leader placements never fall short silently.** When a step asks for more
+  units than the app's reserve holds (e.g. Baron's Personal Guard: 2 Elites with the Baron), the
+  step now says how many the app counts and to place only those — before, it quietly placed fewer
+  while the text still said 2, so the table could end up with figures the app never placed.
+
 ## [1.33.0] — 2026-12-17
 
 ### Changed

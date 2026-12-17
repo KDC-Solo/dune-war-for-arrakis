@@ -213,3 +213,14 @@ describe('applyCardSteps', () => {
     expect(next.harkonnenReserve.units.elite).toBe(0);
   });
 });
+
+describe('reserve shortages', () => {
+  it("Baron's Personal Guard warns when the reserve can't cover the 2 Elites", () => {
+    const s = sampleState();
+    const short = { ...s, harkonnenReserve: { ...s.harkonnenReserve, units: { ...s.harkonnenReserve.units, elite: 1 } } };
+    const r = resolveCardPlay('barons_personal_guard', short)!;
+    expect(r.steps[0].text).toMatch(/only 1 Elite left in the reserve/);
+    const ok = resolveCardPlay('barons_personal_guard', { ...s, harkonnenReserve: { ...s.harkonnenReserve, units: { ...s.harkonnenReserve.units, elite: 5 } } })!;
+    expect(ok.steps[0].text).not.toMatch(/⚠/);
+  });
+});
