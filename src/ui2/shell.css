@@ -1411,3 +1411,11 @@ html[data-ui='v2'] body {
 .roll-face { display: flex; align-items: center; gap: 0.4rem; }
 .roll-name { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 6.5rem; font-size: 0.9rem; }
 .ys-roll { display: flex; flex-direction: column; gap: 0.4rem; width: 100%; }
+
+/* Which die pays for a Planning card (AtreidesTurn) */
+.die-pick { border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.4rem 0.6rem 0.6rem; margin: 0.4rem 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.die-pick legend { font-weight: 700; padding: 0 0.3rem; }
+.die-pick label { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.45rem 0.7rem; min-height: 2.6rem; border: 1px solid var(--line); border-radius: var(--r-pill); cursor: pointer; }
+.die-pick label.on { background: var(--ink); color: var(--sand-0); border-color: var(--ink); }
+.die-pick input { accent-color: var(--ink); margin: 0; }
+.die-pick-n { opacity: 0.7; font-size: 0.85em; }

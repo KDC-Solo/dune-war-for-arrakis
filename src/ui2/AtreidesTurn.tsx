@@ -91,6 +91,7 @@ import {
 import { ObjectiveInputs, completeObjective } from './ObjectiveInputs';
 import { prescienceCard, prescienceRow } from '../engine/prescienceCards';
 import { RuleInfo } from './RuleInfo';
+import { Icon } from './icons';
 import type { MovePick } from './AreaSheet';
 import type { Game } from './useGame';
 
@@ -1043,15 +1044,6 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                 ? <>{leaderSpecial(card.via)?.text.split('. Then')[0]} first, then pick the card you play (no extra die). <RuleInfo id="leader-specials" /></>
                 : card.free ? 'Free — no die for this one.' : 'Spends 1 die of any result.',
             )}
-            {!card.played && !card.free && rollTracked(s) && facesLeft(s).length > 1 && (
-              <div className="seg" role="radiogroup" aria-label="Die to spend" data-testid="at-card-die">
-                {facesLeft(s).map((f) => (
-                  <button key={f} type="button" role="radio" aria-checked={turn?.face === f} className={turn?.face === f ? 'on' : ''} onClick={() => setTurn((t) => (t ? { ...t, face: f } : t))}>
-                    {FACE_NAME[f]}
-                  </button>
-                ))}
-              </div>
-            )}
             {!card.played && (
               <select
                 className="ts-select"
@@ -1073,6 +1065,26 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
               </select>
             )}
             {def && <p className="ys-cardtext">{card.played && <b>{def.name}: </b>}{def.text}</p>}
+            {!card.played && !card.free && rollTracked(s) && (
+              <fieldset className="die-pick" data-testid="at-card-die">
+                <legend>Pay with which die? <span className="sheet-hint">(a card takes any result)</span></legend>
+                {facesLeft(s).map((f) => (
+                  <label key={f} className={turn?.face === f ? 'on' : ''}>
+                    <input
+                      type="radio"
+                      name="card-die"
+                      value={f}
+                      checked={turn?.face === f}
+                      onChange={() => setTurn((t) => (t ? { ...t, face: f } : t))}
+                    />
+                    <Icon name={f} size={16} /> {FACE_NAME[f]} <span className="die-pick-n">×{rollCount(s.atreidesRoll, f)}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {!card.played && !card.free && !rollTracked(s) && (
+              <p className="sheet-hint">Spend any 1 of your dice for it — enter your roll (start of the action phase or the You sheet) and the app asks which.</p>
+            )}
             {def && !card.played && (
               <div className="dc-actions">
                 <button

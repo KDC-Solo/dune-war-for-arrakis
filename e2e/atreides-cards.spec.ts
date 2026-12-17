@@ -402,3 +402,18 @@ test.describe('Board changes: the Family Atomics and Kitab al-Ibar', () => {
     expect((await saved(page)).decks.reinforcements).toBe(2);
   });
 });
+
+test('Playing a card with your roll entered: a labelled radio list picks the die that pays', async ({ page }) => {
+  const s = board((st) => (st.atreidesRoll = { strategy: 2, mentat: 1, house: 1 }));
+  await seed(page, s);
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-card').click();
+  await page.getByTestId('at-card-pick').selectOption('war_plan');
+  const pick = page.getByTestId('at-card-die');
+  await expect(pick).toContainText('Pay with which die?');
+  await expect(pick.getByRole('radio', { name: /Strategy/ })).toBeChecked(); // most plentiful, House kept
+  await pick.getByRole('radio', { name: /Mentat/ }).check();
+  await page.getByTestId('at-card-play').click();
+  expect((await saved(page)).atreidesRoll).toEqual({ strategy: 2, mentat: 0, house: 1 });
+});

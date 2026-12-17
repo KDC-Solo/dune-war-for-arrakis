@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.41.0] — 2026-12-17
+
+### Changed
+- **Playing a Planning card: "Pay with which die?"** is now a labelled radio list under the card
+  text — each result you still hold, with how many (×2), the chosen one highlighted. It defaults
+  to your most plentiful result and keeps House for last. Without your roll entered, a line says
+  any die pays and how to enter the roll. (The old picker had no label and didn't show which die
+  was chosen.)
+
 ## [1.40.0] — 2026-12-17
 
 ### Added
