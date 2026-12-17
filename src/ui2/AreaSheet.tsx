@@ -2,6 +2,7 @@
 // (move a legion with rule-filtered destinations; worm tokens on desert). The board stays the
 // interface: actions that need a "where" hand back to the stage with glowing legal targets.
 
+import { terrainOf } from '../engine/boardChanges';
 import { useEffect, useState } from 'react';
 import type { GameState, Legion, UnitType } from '../engine/state';
 import { emptyLegion, unitCount, COMPONENTS } from '../engine/state';
@@ -121,7 +122,8 @@ export function AreaSheet({
   const worm = s.wormsigns.findIndex((w) => w.area === area);
   const sand = s.sandworms.findIndex((w) => w.area === area);
   const harvester = s.vehicles.findIndex((v) => v.type === 'harvester' && v.location === area);
-  const desert = a?.terrain === 'desert' || a?.terrain === 'minor_erg';
+  const terrain = terrainOf(area, s);
+  const desert = terrain === 'desert' || terrain === 'minor_erg';
   // A carryall in a connected air zone can rescue the harvester (Desert Hazards only).
   const carryallNearby = a ? hasCarryallForSector(s, a.sector) : false;
   // Worm-devours / carryall-rescue tools belong to the Desert Hazards phase only (p20, p31).
@@ -284,7 +286,7 @@ export function AreaSheet({
         <h2>
           <Icon name={sietch ? 'sietch' : settlement ? 'settlement' : desert ? 'spice' : 'map'} size={18} />
           {areaLabel(area)}
-          <span className="as-terrain">{a?.deep ? 'deep desert' : a?.terrain?.replace('_', ' ')}</span>
+          <span className="as-terrain">{a?.deep ? 'deep desert' : s.atomicsArea === area ? 'desert (Atomics)' : terrain?.replace('_', ' ')}</span>
         </h2>
 
         <div className="as-badges">
@@ -461,7 +463,7 @@ export function AreaSheet({
             const res = sandwormAttack(s, area, tgt, dice);
             commit(res.state, { headline: 'Sandworm attack', text: `${areaLabel(area)} → ${areaLabel(tgt)}`, note: res.note });
             setWormAttack(null);
-            const hits = (dice?.swords ?? 0) + (dice?.specials ?? 0) * specialHitValue(tgt);
+            const hits = (dice?.swords ?? 0) + (dice?.specials ?? 0) * specialHitValue(tgt, s);
             setWormResult({ title: `${hits} hit${hits === 1 ? '' : 's'} on ${areaLabel(tgt)}`, steps: res.tableSteps });
           };
           return (
@@ -506,7 +508,7 @@ export function AreaSheet({
               {tgt && legionTarget && legionTarget.deploymentTokens === 0 && (
                 <>
                   <p className="sheet-hint">
-                    Roll 4 combat dice (6 for the Wild Maker) at {areaLabel(tgt)}: 1 hit per sword, {specialHitValue(tgt)} per special here.
+                    Roll 4 combat dice (6 for the Wild Maker) at {areaLabel(tgt)}: 1 hit per sword, {specialHitValue(tgt, s)} per special here.
                   </p>
                   <div className="as-worm-actions">
                     {(['swords', 'specials'] as const).map((k) => (
@@ -520,7 +522,7 @@ export function AreaSheet({
                       </label>
                     ))}
                     <button type="button" className="g-primary" onClick={() => fire({ swords: wormAttack.swords, specials: wormAttack.specials })}>
-                      Apply {wormAttack.swords + wormAttack.specials * specialHitValue(tgt)} hit{wormAttack.swords + wormAttack.specials * specialHitValue(tgt) === 1 ? '' : 's'}
+                      Apply {wormAttack.swords + wormAttack.specials * specialHitValue(tgt, s)} hit{wormAttack.swords + wormAttack.specials * specialHitValue(tgt, s) === 1 ? '' : 's'}
                     </button>
                   </div>
                 </>

@@ -600,6 +600,18 @@ export function BoardMap({ highlight, focus, onSelect, onHover, state, picking, 
           ))}
           </g>
 
+          {/* The Family Atomics (p29): their Mountain area is Desert now — sand over it, and a mark. */}
+          {state?.atomicsArea && (() => {
+            const cell = GEO.cells.find((c) => c.id === state.atomicsArea);
+            const [x, y] = xy(state.atomicsArea);
+            return cell ? (
+              <g data-testid="atomics-mark" pointerEvents="none">
+                <path d={cell.d} fill={TERRAIN_FILL.desert} fillOpacity={0.85} stroke="#7a2e12" strokeWidth={1.6} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={14}>☢</text>
+              </g>
+            ) : null;
+          })()}
+
           {/* v2 glow: spice outline on directive-target / legal-pick areas. */}
           {glow?.map((id) => {
             const cell = GEO.cells.find((c) => c.id === id);

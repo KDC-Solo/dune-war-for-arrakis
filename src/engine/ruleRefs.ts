@@ -144,6 +144,18 @@ export const RULES = {
       'Each of your Named Leader cards sits on the dashboard box of one die result. When you spend a matching die (a House die counts as any result), you may take that leader\'s special action instead of a standard one — unless the leader is in the Regeneration Tank. Once it is fully executed, flip the card facedown: it is spent until the start of the next round. Gurney Halleck and the Naibs have none; the Wild Maker\'s sits on the Desert Power box.',
     source: 'Rulebook p18–19 — Named Leader Special Actions; Atreides Leader cards',
   },
+  atomics: {
+    title: 'The Family Atomics',
+    body:
+      'Once any Prescience marker is on step 8+, you may detonate them as a free action on one of your turns — or Our Family Atomics detonates them at once if a marker is on step 4+. Choose 1 of the 3 tokens and place it over its Mountain area: Splintered Rock, Hole in the Rock or Rimwall West. That area becomes Desert for the rest of the game (wormsigns, sandworms, storms). Splintered Rock exposes Hagga Basin; Hole in the Rock exposes Imperial Basin; Rimwall West exposes Imperial Basin and Arrakeen — Harkonnen legions there can be hit by storms and sandworms (the settlement is not conquered). A legion in the area moves to an adjacent free area chosen by its opponent, or is destroyed if there is none.',
+    source: 'Rulebook p28 — Step 8; p29–30 — The Family Atomics; House Atreides card "Our Family Atomics"',
+  },
+  'the-voice-solo': {
+    title: 'The Voice in solo',
+    body:
+      'The Voice forces your opponent to discard 1 Planning card. The solo Harkonnen never hold a hand (they play cards as they draw them), and the rulebook\'s solo changes (p42) don\'t mention The Voice — so as a house rule you discard the top card of the Reinforcements deck instead. Then play 1 Planning card as usual.',
+    source: 'House Atreides card "The Voice"; Rulebook p40 (Mentat), p42 (solo card changes) — house rule',
+  },
   'war-plan': {
     title: 'War Plan',
     body:

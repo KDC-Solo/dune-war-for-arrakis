@@ -6,6 +6,7 @@
 // and its supporting state accessors. MENTAT/DEPLOYMENT/HOUSE and the full movement tie-breakers
 // build on these primitives in later passes.
 
+import { terrainOf } from "./boardChanges";
 import type { GameState, Legion, UnitType, ActionResult } from "./state";
 import { combatPower } from "./combatPower";
 import { unitCount } from "./state";
@@ -291,7 +292,7 @@ function pickNextStep(
     const here = hByArea.get(n);
     const merge = here && unitCount(here) < limit ? 0 : 1;
     const sietchDist = distanceToNearestSietch(s, n).dist;
-    const terr = AREAS[n].terrain;
+    const terr = terrainOf(n, s);
     const terrainRank =
       terr === "mountain"
         ? 0

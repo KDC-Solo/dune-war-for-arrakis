@@ -84,6 +84,8 @@ export interface SietchState {
   rank: 1 | 2 | 3 | null;
   revealed: boolean;
   destroyed: boolean;
+  /** The sietch's own name (its Tactical card) when Kitab al-Ibar moved it to another area. */
+  home?: string;
 }
 
 /** Ecological testing station — 6 fixed areas (board.ts testingStation); hidden value is secret. */
@@ -275,6 +277,9 @@ export interface GameState {
   /** Seek Out the 'Mahdi' (Corrino Ally): in your next Action turn Paul can't be placed or
    *  deployed, and his legion can't move or attack. Cleared when that turn ends. */
   paulPinned?: boolean;
+  /** Where the Family Atomics token lies (p29): that Mountain area is a Desert area for the rest
+   *  of the game. Null/absent = not detonated. */
+  atomicsArea?: string | null;
 
   // This round's solo draws.
   harvestingSector: TacticalSector | null;

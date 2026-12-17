@@ -7,6 +7,7 @@
 // terrain-dependent hits — Deep Desert 2, Desert 1, Minor Erg / Plateau 0. Atreides legions are
 // immune. Casualties use the standard Harkonnen casualty priority (applyHarkonnenHits).
 
+import { atomicsExposed, terrainOf } from './boardChanges';
 import { AREAS, AREA_IDS } from './board';
 import { neighbors } from './graph';
 import type { GameState, Legion } from './state';
@@ -37,16 +38,20 @@ function deriveExemptPlateaus(): string[] {
 export const STORM_EXEMPT_PLATEAUS: ReadonlySet<string> = new Set(deriveExemptPlateaus());
 
 /** True if Coriolis Storms can hit a legion standing in this area. */
-export function isStormVulnerable(areaId: string): boolean {
+export function isStormVulnerable(areaId: string, s?: GameState | null): boolean {
   const a = AREAS[areaId];
-  if (!a || a.terrain === 'mountain') return false; // mountains are sheltered
+  if (!a) return false;
+  // The Family Atomics: their area is Desert now, and the settlements they name are exposed (p29–30).
+  if (s?.atomicsArea === areaId || atomicsExposed(areaId, s)) return true;
+  if (a.terrain === 'mountain') return false; // mountains are sheltered
   if (a.terrain === 'plateau' && STORM_EXEMPT_PLATEAUS.has(areaId)) return false;
   return true; // non-exempt plateau, minor erg, desert, deep desert
 }
 
 /** Hits scored per SPECIAL die result for a legion in this area. */
-export function specialHitValue(areaId: string): number {
+export function specialHitValue(areaId: string, s?: GameState | null): number {
   const a = AREAS[areaId];
+  if (s?.atomicsArea === areaId) return 1; // a (shallow) Desert area now
   if (!a || a.terrain !== 'desert') return 0; // minor erg / plateau take nothing from specials
   return a.deep ? 2 : 1; // deep desert 2, desert 1
 }
@@ -86,23 +91,23 @@ export interface StormOutcome extends StormTarget {
 }
 
 /** Hits a legion in `area` takes from a 2-die roll. */
-export function stormHits(area: string, dice: StormDice): number {
-  return dice.swords + dice.specials * specialHitValue(area);
+export function stormHits(area: string, dice: StormDice, s?: GameState | null): number {
+  return dice.swords + dice.specials * specialHitValue(area, s);
 }
 
 /** Every Harkonnen legion currently exposed to Coriolis Storms (in board order). */
 export function stormTargets(s: GameState): StormTarget[] {
   const out: StormTarget[] = [];
   s.legions.forEach((l, i) => {
-    if (l.faction !== 'harkonnen' || !isStormVulnerable(l.area)) return;
+    if (l.faction !== 'harkonnen' || !isStormVulnerable(l.area, s)) return;
     const a = AREAS[l.area];
     out.push({
       legionIndex: i,
       area: l.area,
       areaLabel: areaLabel(l.area),
-      terrain: a.terrain ?? 'unknown',
+      terrain: terrainOf(l.area, s) ?? 'unknown',
       deep: a.deep ?? false,
-      specialHitValue: specialHitValue(l.area),
+      specialHitValue: specialHitValue(l.area, s),
     });
   });
   return out;
@@ -130,7 +135,7 @@ export function resolveCoriolisStorms(
 
   for (const t of targets) {
     const dice = diceFor(t);
-    const hits = stormHits(t.area, dice);
+    const hits = stormHits(t.area, dice, s);
     const before = legions[t.legionIndex];
     const { legion, casualties, steps } = applyHarkonnenHits(before, hits);
     legions[t.legionIndex] = legion;

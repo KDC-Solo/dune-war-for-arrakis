@@ -6,6 +6,7 @@
 // off the physical board. Where several unnamed areas ring the same landmark and would collide, we
 // append the id as a disambiguator so dropdown options stay distinct.
 
+import type { GameState } from './state';
 import { AREAS, ADJACENCY, AIR_ZONES } from './board';
 import type { Area } from './board';
 import { AREA_POSITIONS, BOARD_ASPECT } from './boardPositions';
@@ -128,6 +129,8 @@ export function airZoneLabel(id: string): string {
  * wormsigns go "1 in each Desert Area"; sandworms move "up to 2 Desert Areas"). Deep Desert is a
  * Desert subtype, so `terrain === 'desert'` covers both; Mountain/Plateau/Minor Erg are excluded.
  */
-export function isDesertArea(id: string): boolean {
+export function isDesertArea(id: string, s?: GameState | null): boolean {
+  // The Family Atomics turn their Mountain area into Desert for the rest of the game (p29).
+  if (s?.atomicsArea === id) return true;
   return AREAS[id]?.terrain === 'desert';
 }

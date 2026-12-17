@@ -341,3 +341,64 @@ test("Seek Out the 'Mahdi' (Harkonnen card) — on your next turn Paul's legion 
   expect(await glowing(page)).not.toContain('s1_11');
   expect(await glowing(page)).toContain('s1_4');
 });
+
+test.describe('Board changes: the Family Atomics and Kitab al-Ibar', () => {
+  test('Atomics as a free action at step 8: the Harkonnen legion there is pushed where you tap; no die spent', async ({ page }) => {
+    const s = board((st) => {
+      st.tracks.prescience = [8, 0, 0];
+      st.legions.push(hk('splintered_rock', { regular: 2 }));
+    });
+    await seed(page, s);
+    await page.goto('/');
+    await page.getByTestId('at-open').click();
+    await page.getByTestId('at-atomics-free').click();
+    await page.getByTestId('at-atomics').getByRole('button', { name: /Splintered Rock/ }).click();
+    const g = await glowing(page);
+    expect(g).toContain('s8_2');
+    await tap(page, 's8_2');
+    const after = await saved(page);
+    expect(after.atomicsArea).toBe('splintered_rock');
+    expect(harkonnenAt(after, 's8_2')!.units.regular).toBe(2);
+    expect(after.atreidesDiceUsed ?? 0).toBe(0);
+    await expect(page.getByTestId('at-menu')).toBeVisible(); // still your turn
+    await expect(page.getByTestId('atomics-mark')).toHaveCount(1);
+  });
+
+  test('Our Family Atomics: detonates at step 4+; once detonated, 2 Desert Power actions instead', async ({ page }) => {
+    let tools = await play(page, board((st) => (st.tracks.prescience = [0, 4, 0])), 'our_family_atomics');
+    await tools.getByRole('button', { name: /Detonate/ }).click();
+    await page.getByTestId('at-atomics').getByRole('button', { name: /Rimwall West/ }).click();
+    const after = await saved(page);
+    expect(after.atomicsArea).toBe('rimwall_west');
+    tools = await play(page, after, 'our_family_atomics');
+    await expect(tools.getByRole('button', { name: /Desert Power/ })).toHaveCount(2);
+    await expect(tools).not.toContainText('Detonate');
+  });
+
+  test('Kitab al-Ibar: the Sietch and your legion move to an empty Desert area next to it', async ({ page }) => {
+    const s = board((st) => {
+      st.legions = st.legions.filter((l) => l.area !== 'gara_kulon');
+      st.legions.push(at('gara_kulon', { regular: 1 }, ['naib'], 1));
+      st.targetSietchId = 'gara_kulon';
+    });
+    const tools = await play(page, s, 'kitab_al_ibar');
+    await tools.getByRole('button', { name: /Move a Sietch/ }).click();
+    await tap(page, 'gara_kulon');
+    const g = await glowing(page);
+    expect(g.length).toBeGreaterThan(0);
+    expect(g).not.toContain('s1_11'); // your other legion: not empty
+    await tap(page, g[0]);
+    const after = await saved(page);
+    expect(after.sietches.find((x) => x.area === g[0])?.home).toBe('gara_kulon');
+    expect(atreidesAt(after, g[0])!.deploymentTokens).toBe(1);
+    expect(after.targetSietchId).toBe(g[0]);
+  });
+
+  test('The Voice: the house rule is shown and discards the top Reinforcements card', async ({ page }) => {
+    const s = board((st) => (st.decks.reinforcements = 3));
+    const tools = await play(page, s, 'the_voice');
+    await expect(page.getByTestId('voice-note')).toContainText('house rule');
+    await tools.getByRole('button', { name: /Reinforcements card/ }).click();
+    expect((await saved(page)).decks.reinforcements).toBe(2);
+  });
+});

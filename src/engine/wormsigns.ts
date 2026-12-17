@@ -25,13 +25,13 @@ const liveSettlementAt = (s: GameState, area: string) => s.settlements.some((x) 
 
 /** A wormsign may sit on a Desert area with no wormsign/sandworm and no Atreides Legion. */
 export function canPlaceWormsign(s: GameState, area: string): boolean {
-  return isDesertArea(area) && !wormsignAt(s, area) && !sandwormAt(s, area) && !atreidesLegionAt(s, area);
+  return isDesertArea(area, s) && !wormsignAt(s, area) && !sandwormAt(s, area) && !atreidesLegionAt(s, area);
 }
 
 /** A sandworm's destination must be an empty Desert area (a Testing Station is the only allowed token). */
 export function canPlaceSandworm(s: GameState, area: string): boolean {
   return (
-    isDesertArea(area) &&
+    isDesertArea(area, s) &&
     !anyLegionAt(s, area) &&
     !vehicleAt(s, area) &&
     !wormsignAt(s, area) &&
@@ -49,7 +49,7 @@ export function wormsignsToDiscard(s: GameState): string[] {
 /** Desert areas that receive a fresh wormsign (Harkonnen Legion or Harvester; not already occupied). */
 export function wormsignPlacementAreas(s: GameState): string[] {
   return AREA_IDS.filter(
-    (a) => isDesertArea(a) && (harkonnenLegionAt(s, a) || harvesterAt(s, a)) && !wormsignAt(s, a) && !sandwormAt(s, a),
+    (a) => isDesertArea(a, s) && (harkonnenLegionAt(s, a) || harvesterAt(s, a)) && !wormsignAt(s, a) && !sandwormAt(s, a),
   );
 }
 

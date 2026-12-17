@@ -49,6 +49,7 @@ interface PlacementCtx {
 }
 
 function buildCtx(s: GameState): PlacementCtx {
+  atomicsDesert = s.atomicsArea ?? null;
   const atreidesAreas = new Set(
     s.legions.filter((l) => l.faction === "atreides").map((l) => l.area),
   );
@@ -67,7 +68,9 @@ function buildCtx(s: GameState): PlacementCtx {
   return { atreidesAreas, sietchAreas, sandwormAreas, occupied };
 }
 
-const isDesert = (a: string) => AREAS[a].terrain === "desert";
+// Module-level: the Atomics area (p29) counts as Desert while a placement is computed.
+let atomicsDesert: string | null = null;
+const isDesert = (a: string) => AREAS[a].terrain === "desert" || a === atomicsDesert;
 const isDeep = (a: string) => AREAS[a].deep === true;
 
 /** Free for the Harkonnen: no Atreides legion, no sietch, no sandworm. */

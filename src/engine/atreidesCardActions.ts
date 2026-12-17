@@ -118,7 +118,7 @@ const emptyArea = (s: GameState, a: string) =>
   !s.settlements.some((st) => st.area === a && !st.destroyed);
 
 export const enemyDesertLegionAreas = (s: GameState): string[] =>
-  s.legions.filter((l) => l.faction === 'harkonnen' && live(l) && isDesertArea(l.area) && enemyPushTargets(s, l.area).length > 0).map((l) => l.area);
+  s.legions.filter((l) => l.faction === 'harkonnen' && live(l) && isDesertArea(l.area, s) && enemyPushTargets(s, l.area).length > 0).map((l) => l.area);
 
 export const enemyPushTargets = (s: GameState, from: string): string[] => standardNeighbors(from).filter((a) => emptyArea(s, a));
 

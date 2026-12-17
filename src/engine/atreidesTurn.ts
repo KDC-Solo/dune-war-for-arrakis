@@ -25,11 +25,11 @@ export interface LegionFilter {
   named?: readonly string[];
 }
 
-export function legionMatches(l: Legion, f: LegionFilter = {}): boolean {
+export function legionMatches(l: Legion, f: LegionFilter = {}, s?: GameState): boolean {
   if (l.faction !== 'atreides' || unitCount(l) + l.leaders.length === 0) return false;
   if (f.leader && l.leaders.length === 0) return false;
   if (f.fedaykin && l.units.special_elite === 0) return false;
-  if (f.desert && !isDesertArea(l.area)) return false;
+  if (f.desert && !isDesertArea(l.area, s)) return false;
   if (f.named && !l.leaders.some((x) => x.kind === 'named' && f.named!.includes(x.name!))) return false;
   return true;
 }
@@ -43,7 +43,7 @@ export const paulHeld = (s: GameState, l: Legion): boolean =>
 export function atreidesMovers(s: GameState, f: LegionFilter = {}, exclude: readonly string[] = []): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   for (const l of s.legions) {
-    if (!legionMatches(l, f) || exclude.includes(l.area) || paulHeld(s, l)) continue;
+    if (!legionMatches(l, f, s) || exclude.includes(l.area) || paulHeld(s, l)) continue;
     const dests = legalMoveDestinations(s, l);
     if (dests.size > 0) out.set(l.area, dests);
   }
@@ -64,7 +64,7 @@ export function atreidesAttackTargets(s: GameState, from: string): string[] {
 export function atreidesAttackers(s: GameState, f: LegionFilter = {}): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const l of s.legions) {
-    if (!legionMatches(l, f) || paulHeld(s, l)) continue;
+    if (!legionMatches(l, f, s) || paulHeld(s, l)) continue;
     const t = atreidesAttackTargets(s, l.area);
     if (t.length > 0) out.set(l.area, t);
   }
@@ -108,7 +108,7 @@ export function desertPowerWormsignAreas(s: GameState): string[] {
 /** Sandworm movement (p31): up to 2 Desert areas; the destination must be empty (a station is fine). */
 export function sandwormDestinations(s: GameState, from: string): Set<string> {
   const out = new Set<string>();
-  const desert = (a: string) => isDesertArea(a);
+  const desert = (a: string) => isDesertArea(a, s);
   for (const a of standardNeighbors(from)) {
     if (!desert(a)) continue;
     if (canPlaceSandworm(s, a)) out.add(a);
@@ -154,7 +154,8 @@ export type PickAction =
   | 'harvester-deep' // Dust Chasms: Deep Desert Harvesters in one Sector
   | 'push-enemy' // Sandtides
   | 'swap-tokens' // Stillsuits
-  | 'deploy-cielago'; // Cielago's Piping Message
+  | 'deploy-cielago' // Cielago's Piping Message
+  | 'kitab'; // Kitab al-Ibar: a Sietch moves to an empty Desert area next door
 
 type BaseTool =
   | { kind: 'move'; n: number; filter?: LegionFilter }
@@ -185,7 +186,11 @@ type BaseTool =
   /** Tested with the Gom Jabbar: enter the second Secret Objective. */
   | { kind: 'second-objective' }
   /** Fear Is the Mind-Killer / Eyes of Ibad: attach to a revealed Prescience card. */
-  | { kind: 'attach'; what: 'fear' | 'eyes' };
+  | { kind: 'attach'; what: 'fear' | 'eyes' }
+  /** Our Family Atomics: detonate (if any Prescience marker is on step 4+). */
+  | { kind: 'atomics' }
+  /** The Voice in solo (house rule): the top Reinforcements card is discarded. */
+  | { kind: 'voice-discard' };
 
 /** `or`: tools sharing a key are alternatives ("move OR attack") — using one closes the others.
  *  `show`: the tool only applies in this state (a card's "If Gurney is already in play" branch). */
@@ -216,7 +221,7 @@ export const ATREIDES_CARD_TOOLS: Record<string, CardTool[]> = {
   ],
   smugglers_b: [GURNEY_ENTERS, { kind: 'place', where: 'gurney-legion', what: '2 Elites with Gurney', show: gurneyIn }],
   smugglers_c: [GURNEY_ENTERS, { kind: 'pick', action: 'harvester-gurney', n: 2, label: "Remove 2 Harvesters in Gurney's Sector", show: gurneyIn }],
-  the_voice: [PLAY],
+  the_voice: [{ kind: 'voice-discard' }, PLAY],
   death_commandos: [
     { kind: 'pick', action: 'elite-to-fedaykin', n: 2, label: 'Replace 2 Elites with 2 Fedaykin' },
     { kind: 'move', n: 2, filter: { fedaykin: true } },
@@ -231,7 +236,13 @@ export const ATREIDES_CARD_TOOLS: Record<string, CardTool[]> = {
     { kind: 'move', n: 1, filter: { named: PAUL }, or: 'act' },
     { kind: 'attack', surprise: true, filter: { named: PAUL }, or: 'act' },
   ],
-  our_family_atomics: [PLAY, DP],
+  our_family_atomics: [
+    { kind: 'atomics', show: (s) => !s.atomicsArea },
+    { ...PLAY, show: (s) => !s.atomicsArea },
+    { ...DP, show: (s) => !!s.atomicsArea, hint: 'Atomics already detonated: take 2 consecutive Desert Power actions' },
+    { ...DP, show: (s) => !!s.atomicsArea },
+  ],
+  kitab_al_ibar: [{ kind: 'pick', action: 'kitab', n: 1, label: 'Move a Sietch (and your pieces there) to an empty Desert area next to it' }],
   battle_language: [
     { kind: 'move', n: 1, filter: { leader: true }, or: 'act' },
     { kind: 'attack', surprise: true, filter: { leader: true }, or: 'act' },
@@ -330,6 +341,10 @@ export function toolLabel(t: CardTool): string {
       return 'Roll Coriolis storms';
     case 'second-objective':
       return 'Enter your second Secret Objective';
+    case 'atomics':
+      return 'Detonate the Family Atomics (a marker on step 4+)';
+    case 'voice-discard':
+      return 'Discard the top Reinforcements card (house rule)';
     case 'attach':
       return t.what === 'fear' ? 'Attach to a revealed Prescience card' : 'Attach to a revealed Prescience card (stays in play)';
   }

@@ -11,6 +11,7 @@
 // Settlement areas are out of reach unless the Family Atomics were detonated (not tracked here),
 // so they are never offered as targets.
 
+import { atomicsExposed, terrainOf } from './boardChanges';
 import { AREAS } from './board';
 import { neighbors } from './graph';
 import type { GameState, Legion } from './state';
@@ -41,17 +42,18 @@ export function sandwormAttackTargets(s: GameState, from: string): SandwormTarge
   const dist = new Map<string, 1 | 2>();
   for (const n of neighbors(from)) dist.set(n, 1);
   for (const n of neighbors(from)) {
-    if (AREAS[n]?.terrain !== 'desert') continue; // at distance 2 the first area must be a Desert
+    if (terrainOf(n, s) !== 'desert') continue; // at distance 2 the first area must be a Desert
     for (const m of neighbors(n)) if (m !== from && !dist.has(m)) dist.set(m, 2);
   }
   const out: SandwormTarget[] = [];
   for (const [area, distance] of dist) {
     const a = AREAS[area];
-    if (!a || a.terrain === 'mountain') continue;
-    if (s.settlements.some((st) => st.area === area && !st.destroyed)) continue;
+    if (!a || terrainOf(area, s) === 'mountain') continue;
+    // Settlements are out of reach — unless the Family Atomics exposed them (p29–30).
+    if (s.settlements.some((st) => st.area === area && !st.destroyed) && !atomicsExposed(area, s)) continue;
     const legion = hkLegionAt(s, area);
     if (legion) out.push({ area, kind: 'legion', distance });
-    else if (a.terrain === 'desert' && harvesterAt(s, area) >= 0) out.push({ area, kind: 'harvester', distance });
+    else if (terrainOf(area, s) === 'desert' && harvesterAt(s, area) >= 0) out.push({ area, kind: 'harvester', distance });
   }
   return out.sort((x, y) => x.distance - y.distance || x.area.localeCompare(y.area));
 }
@@ -91,7 +93,7 @@ export function sandwormAttack(
   }
 
   const roll = dice ?? { swords: 0, specials: 0 };
-  const hits = roll.swords + roll.specials * specialHitValue(target);
+  const hits = roll.swords + roll.specials * specialHitValue(target, s);
   const { legion: after, steps } = applyHarkonnenHits(legion, hits);
   const wiped = isEmpty(after);
   next = {

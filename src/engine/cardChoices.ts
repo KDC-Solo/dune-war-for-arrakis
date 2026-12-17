@@ -7,6 +7,7 @@
 // plays by (march on the target sietch, mass combat power, prefer sheltered terrain).
 // cardEffects.ts turns the picks into auto-applied steps or directives naming exact areas.
 
+import { terrainOf } from "./boardChanges";
 import type { GameState, Legion } from "./state";
 import { unitCount } from "./state";
 import { AREAS, AREA_IDS } from "./board";
@@ -95,7 +96,7 @@ export function chooseFreeMountainArea(s: GameState): string | null {
   const target = marchTarget(s);
   const free = AREA_IDS.filter(
     (id) =>
-      AREAS[id].terrain === "mountain" &&
+      terrainOf(id, s) === "mountain" &&
       !occupied.has(id) &&
       !liveSietches.has(id) &&
       !liveSettlements.has(id) &&
@@ -116,7 +117,7 @@ export function chooseEmptyDesertAreas(s: GameState, n: number): string[] {
   const worms = new Set(s.sandworms.map((w) => w.area));
   const target = marchTarget(s);
   const cands = AREA_IDS.filter(
-    (id) => AREAS[id].terrain === "desert" && !occupied.has(id) && !worms.has(id),
+    (id) => terrainOf(id, s) === "desert" && !occupied.has(id) && !worms.has(id),
   );
   return rankAreas(cands, (id) => [
     signs.has(id) ? 1 : 0,

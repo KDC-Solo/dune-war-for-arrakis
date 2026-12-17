@@ -12,6 +12,7 @@
 //  - 'reveal' / 'remove' cards ask the Atreides to do something on the board when claiming; the
 //    app checks it is possible and applies it.
 
+import { terrainOf } from './boardChanges';
 import { AREAS } from './board';
 import type { GameState, Legion } from './state';
 import { unitCount } from './state';
@@ -167,13 +168,13 @@ export function prescienceRequirement(s: GameState, id: PrescienceId): Prescienc
 
   switch (id) {
     case 'stunted_worms':
-      return count(2, legionAreas(s, (a) => AREAS[a].terrain === 'minor_erg'), 'Minor Erg areas');
+      return count(2, legionAreas(s, (a) => terrainOf(a, s) === 'minor_erg'), 'Minor Erg areas');
     case 'hidden_wind_traps':
-      return count(3, legionAreas(s, (a) => AREAS[a].terrain === 'mountain'), 'Mountain areas');
+      return count(3, legionAreas(s, (a) => terrainOf(a, s) === 'mountain'), 'Mountain areas');
     case 'dew_collectors':
-      return count(3, legionAreas(s, (a) => AREAS[a].terrain === 'plateau'), 'Plateau areas');
+      return count(3, legionAreas(s, (a) => terrainOf(a, s) === 'plateau'), 'Plateau areas');
     case 'desert_war':
-      return count(4, legionAreas(s, (a) => AREAS[a].terrain === 'desert' && !liveSietch(s, a)), 'Desert areas without a sietch');
+      return count(4, legionAreas(s, (a) => terrainOf(a, s) === 'desert' && !liveSietch(s, a)), 'Desert areas without a sietch');
     case 'jessica_trains_paul':
       if (!paul || !jessica) return { state: 'unmet', why: `${!paul ? 'Paul' : 'Jessica'} is not on the board.` };
       if (paul !== jessica) return { state: 'unmet', why: `Paul is in ${areaName(paul)}, Jessica in ${areaName(jessica)}.`, areas: [paul, jessica] };

@@ -219,7 +219,7 @@ export function StormRoller({ game, onApplied, headline = 'Coriolis storms' }: {
       </div>
       {targets.map((t) => {
         const d = get(t.legionIndex);
-        const hits = stormHits(t.area, d);
+        const hits = stormHits(t.area, d, s);
         return (
           <div key={t.legionIndex} className="pp-storm">
             <span className="pp-storm-name"><AreaRef id={t.area} /> <em>({t.deep ? 'deep' : t.terrain}, ✴={t.specialHitValue})</em></span>

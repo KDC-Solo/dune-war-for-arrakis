@@ -6,6 +6,7 @@
 //    Target-Sietch tactical card (with re-draw constraints).
 //  - End of round: advance the supremacy marker 1 step; reshuffle all 8 tactical cards.
 
+import { sietchAreaOf } from './boardChanges';
 import { AREAS, type SectorId } from "./board";
 import type {
   GameState,
@@ -186,8 +187,9 @@ export function setupRound(
   s: GameState,
   rng: () => number = Math.random,
 ): GameState {
+  // Tactical cards name a sietch; Kitab al-Ibar may have moved it (its `home` keeps the name).
   const isDestroyed = (id: string) =>
-    s.sietches.find((si) => si.area === id)?.destroyed ?? false;
+    s.sietches.find((si) => (si.home ?? si.area) === id)?.destroyed ?? false;
 
   const deck = shuffle(TACTICAL_CARDS, rng);
   let harvestingSector: TacticalSector = deck[0].sector;
@@ -195,7 +197,7 @@ export function setupRound(
   try {
     const draw = drawTacticalCards(deck, isDestroyed);
     harvestingSector = draw.harvestingSector;
-    targetSietchId = draw.targetSietchId;
+    targetSietchId = sietchAreaOf(s, draw.targetSietchId);
   } catch {
     // No eligible target (e.g. few sietches left) — leave target unset for the player to pick.
   }

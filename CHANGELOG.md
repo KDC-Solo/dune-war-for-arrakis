@@ -3,6 +3,21 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.40.0] — 2026-12-17
+
+### Added
+- **The Family Atomics** (rulebook p28–30). Once a Prescience marker reaches step 8, "Detonate the
+  Family Atomics" is a free action in your turn menu (no die, your turn goes on); **Our Family
+  Atomics** detonates them at step 4+, and once they're detonated the card offers its 2 Desert
+  Power actions instead. Pick the token: its Mountain area becomes Desert for the rest of the game
+  (wormsigns, sandworms, Harvesters, storms; a ☢ mark on the map), and Hagga Basin / Imperial Basin
+  / Arrakeen become exposed to Coriolis storms and sandworm attacks as printed. A Harkonnen legion
+  there goes where you tap; yours goes where the Mahdi pushes it — destroyed if no free area.
+- **Kitab al-Ibar**: tap a Sietch, then an empty Desert area next to it — the Sietch and your
+  legion move; the Target Sietch follows, and its Tactical card still finds it later.
+- **The Voice** (solo house rule): the card shows that the discard becomes "discard the top
+  Reinforcements card", with a button for it and an ⓘ explaining why.
+
 ## [1.39.0] — 2026-12-17
 
 Harkonnen card audit (group 2): every House Harkonnen and Corrino Ally card and the named-leader

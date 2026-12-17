@@ -75,6 +75,19 @@ import {
   rocketVehicles,
 } from '../engine/atreidesCardActions';
 import { StormRoller } from './PhasePanels';
+import {
+  ATOMICS,
+  atomicsAvailable,
+  atomicsCardDetonates,
+  atomicsRefuges,
+  detonateAtomics,
+  kitabDestinations,
+  kitabSietches,
+  legionOnAtomics,
+  mahdiRefugeFor,
+  moveSietch,
+  type AtomicsArea,
+} from '../engine/boardChanges';
 import { ObjectiveInputs, completeObjective } from './ObjectiveInputs';
 import { prescienceCard, prescienceRow } from '../engine/prescienceCards';
 import { RuleInfo } from './RuleInfo';
@@ -98,6 +111,8 @@ type Mode =
   | { kind: 'storms' }
   | { kind: 'objective2' }
   | { kind: 'attach'; what: 'fear' | 'eyes' }
+  /** The Family Atomics: `free` = the step-8 free action (no die, the turn goes on). */
+  | { kind: 'atomics'; free: boolean; token: AtomicsArea | null }
   | { kind: 'place'; where: PlaceWhere; what: string; left: number; done: string[] }
   | { kind: 'card' }
   | { kind: 'spend-any' };
@@ -216,6 +231,8 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return mode.sector ? [] : atreidesLegionAreas(s);
       case 'orni':
         return mode.zone && !mode.target ? capturedOrniTargets(s, mode.zone) : [];
+      case 'atomics':
+        return mode.token ? atomicsRefuges(s, mode.token) : [];
       case 'place':
         return placeAreas(s, mode.where).filter((a) => !mode.done.includes(a));
       default:
@@ -248,6 +265,8 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return standingSietches(s).filter((a) => !m.picked.includes(a));
       case 'deploy-cielago':
         return cielagoSietches(s);
+      case 'kitab':
+        return m.from ? kitabDestinations(s, m.from) : kitabSietches(s);
     }
   }
 
@@ -295,8 +314,29 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       }
       case 'deploy-cielago':
         return pickDone(m, deployAtreides(s, id, null), `1 Deployment token → ${areaLabel(id)}`, id);
+      case 'kitab':
+        if (!m.from) return setMode({ ...m, from: id });
+        return pickDone(m, moveSietch(s, m.from, id), `The Sietch at ${areaLabel(m.from)} (and your pieces there) → ${areaLabel(id)}`, id);
     }
   }
+
+  /** Place the Atomics token; a legion there goes to `refuge` (or is destroyed when null). */
+  const detonate = (m: Extract<Mode, { kind: 'atomics' }>, token: AtomicsArea, refuge: string | null) => {
+    const r = detonateAtomics(s, token, refuge);
+    // The step-8 free action costs no die and doesn't end your turn (p28).
+    commit(m.free ? r.state : charge(r.state), { headline: 'The Family Atomics', text: `Detonated on ${ATOMICS[token].name}`, note: r.note });
+    if (m.free) setMode({ kind: 'menu' });
+    else finish();
+  };
+  /** Token chosen: a Harkonnen legion there is yours to push (tap a glowing area); yours, the
+   *  Harkonnen push ("If you can, you choose"); nobody there, it's done. */
+  const chooseAtomics = (m: Extract<Mode, { kind: 'atomics' }>, token: AtomicsArea) => {
+    const here = legionOnAtomics(s, token);
+    if (!here) return detonate(m, token, null);
+    if (here.faction === 'atreides') return detonate(m, token, mahdiRefugeFor(s, token));
+    if (atomicsRefuges(s, token).length === 0) return detonate(m, token, null);
+    setMode({ ...m, token });
+  };
 
   /** Route a board tap; true when the turn consumed it. */
   const onSelect = (id: string): boolean => {
@@ -362,6 +402,9 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return true;
       case 'orni':
         setMode({ ...mode, target: id });
+        return true;
+      case 'atomics':
+        detonate(mode, mode.token!, id);
         return true;
       case 'place': {
         host.openArea(id, 'atreides');
@@ -430,6 +473,25 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return setMode({ kind: 'objective2' });
       case 'attach':
         return setMode({ kind: 'attach', what: t.what });
+      case 'atomics':
+        if (!atomicsCardDetonates(s)) {
+          host.toast('No Prescience marker is on step 4+ — the Atomics do not detonate');
+          return;
+        }
+        return setMode({ kind: 'atomics', free: false, token: null });
+      case 'voice-discard': {
+        const n = s.decks.reinforcements ?? 0;
+        if (n <= 0) {
+          host.toast('The Reinforcements deck is empty — nothing to discard');
+          return;
+        }
+        commit(charge({ ...s, decks: { ...s.decks, reinforcements: n - 1 } }), {
+          headline: 'The Voice',
+          text: 'Top Reinforcements card discarded (solo house rule)',
+          note: 'Take the top card of the Reinforcements deck and put it in its discard pile.',
+        });
+        return;
+      }
     }
   };
 
@@ -503,6 +565,8 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                 'at-leader',
               )}
               {menuBtn('Play a card', 'Any die · Planning card', () => setTurn({ mode: { kind: 'card' }, dieOwed: true, card: { id: '', played: false, free: false, used: [] }, face: s.atreidesRoll ? defaultSpend(s.atreidesRoll) ?? undefined : undefined }), noDie, 'at-card')}
+              {atomicsAvailable(s) &&
+                menuBtn('Detonate the Family Atomics', 'Free action · a Prescience marker on step 8+', () => setMode({ kind: 'atomics', free: true, token: null }), false, 'at-atomics-free')}
               {menuBtn('Desert Power', `No die · ${dp.available ? `${dp.left} available` : 'needs fewer unused dice than the Harkonnen'}`, () => start({ kind: 'dp' }, false), !dp.available && 'Not available — you need fewer unused dice than the Harkonnen', 'at-dp')}
             </div>
             <div className="dc-actions">
@@ -693,6 +757,37 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
             {(pickTargets(mode).length === 0 && names.length === 0) && <p className="sheet-hint" data-testid="at-pick-none">Nothing on the board fits — skip this part.</p>}
             <div className="dc-actions">
               <button type="button" className="as-btn" onClick={() => finish()}>{mode.picked.length > 0 ? 'Done' : 'Skip'}</button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
+      }
+      case 'atomics': {
+        const opts = Object.keys(ATOMICS) as AtomicsArea[];
+        panel = (
+          <>
+            {head(
+              'The Family Atomics',
+              mode.token
+                ? `Tap where the Harkonnen legion on ${ATOMICS[mode.token].name} goes — an adjacent free area (you choose for them).`
+                : <>Choose the Atomics token. Its Mountain area becomes Desert for the rest of the game and nearby settlements become exposed to storms and sandworms. <RuleInfo id="atomics" /></>,
+            )}
+            {!mode.token && (
+              <div className="at-tools" data-testid="at-atomics">
+                {opts.map((a) => (
+                  <button key={a} type="button" className="as-btn" onClick={() => chooseAtomics(mode, a)}>
+                    {ATOMICS[a].name} <span className="sheet-hint">— exposes {ATOMICS[a].exposes.map(areaLabel).join(' & ')}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="dc-actions">
+              {mode.token ? (
+                <button type="button" className="as-btn" onClick={() => setMode({ ...mode, token: null })}>← Other token</button>
+              ) : mode.free ? (
+                <button type="button" className="as-btn" onClick={() => setMode({ kind: 'menu' })}>← Back</button>
+              ) : null}
               {cancel}
             </div>
           </>
@@ -1017,6 +1112,12 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                   </div>
                 ) : (
                   <p className="sheet-hint">Resolve this one on the table — nothing to tap on the board.</p>
+                )}
+                {card.id === 'the_voice' && (
+                  <p className="sheet-hint" data-testid="voice-note">
+                    Solo: the Harkonnen hold no hand, so the discard becomes a house rule — discard the top card of the
+                    Reinforcements deck. <RuleInfo id="the-voice-solo" />
+                  </p>
                 )}
                 <div className="dc-actions">
                   <button type="button" className="g-primary" onClick={() => end(true)}>Card resolved</button>
