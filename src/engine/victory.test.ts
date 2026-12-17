@@ -107,3 +107,11 @@ describe("solo bookkeeping rules", () => {
     expect(noDie.harkonnenUnusedDice).toBe(s0.harkonnenUnusedDice);
   });
 });
+
+describe('Tested with the Gom Jabbar', () => {
+  it('completing the second Secret Objective wins', () => {
+    const s = { ...newGameState(), atreidesObjective: [9, 9, 9] as [number, number, number], atreidesObjective2: [2, 2, 2] as [number, number, number] };
+    s.tracks = { ...s.tracks, prescience: [2, 2, 2] };
+    expect(gameOutcome(s).winner).toBe('atreides');
+  });
+});

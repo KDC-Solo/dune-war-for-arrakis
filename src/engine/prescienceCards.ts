@@ -301,6 +301,13 @@ export function claimPrescience(s: GameState, id: PrescienceId, input: ClaimInpu
     notes.push(gained > 0 ? `+${gained} Harkonnen reinforcements card${gained === 1 ? '' : 's'} (voluntary reveal)` : 'Spacing Guild ban: no reinforcements card');
   };
   let what = '';
+  if (s.prescienceFear === id) {
+    // Fear Is the Mind-Killer: "If the Prescience card is claimed, additionally advance any
+    // Prescience marker by 2 steps" — your pick, set with the dials.
+    notes.push('Fear Is the Mind-Killer: also advance any Prescience marker 2 steps (set it with the dials)');
+    next = { ...next, prescienceFear: null };
+  }
+  if (s.prescienceEyes === id) next = { ...next, prescienceEyes: null };
 
   switch (id) {
     case 'paul_drinks_water': {
@@ -398,12 +405,17 @@ export function togglePrescienceDiscard(s: GameState, id: string): GameState {
  */
 export function endRoundPrescience(s: GameState): GameState {
   const row = prescienceRow(s);
-  const out = [...prescienceClaimed(s), ...(s.prescienceDiscard ?? []).filter((id) => row.includes(id as PrescienceId))];
+  // Eyes of Ibad: its card "cannot be discarded in any way and remains revealed and in play".
+  const eyes = s.prescienceEyes && row.includes(s.prescienceEyes as PrescienceId) && !prescienceClaimed(s).includes(s.prescienceEyes as PrescienceId) ? s.prescienceEyes : null;
+  const out = [...prescienceClaimed(s), ...(s.prescienceDiscard ?? []).filter((id) => row.includes(id as PrescienceId) && id !== eyes)];
   return {
     ...s,
     prescienceGone: [...new Set([...(s.prescienceGone ?? []), ...out])],
-    prescienceRow: [],
+    prescienceRow: eyes ? [eyes] : [],
     prescienceClaimed: [],
     prescienceDiscard: [],
+    // Fear Is the Mind-Killer is discarded at the End of the Round.
+    prescienceFear: null,
+    prescienceEyes: eyes,
   };
 }

@@ -296,6 +296,14 @@ export interface GameState {
    * absent/null means "not entered yet".
    */
   atreidesObjective?: [number, number, number] | null;
+  /** A second Secret Objective (Tested with the Gom Jabbar): completing either one wins. */
+  atreidesObjective2?: [number, number, number] | null;
+  /** Revealed Prescience card with Fear Is the Mind-Killer attached (claiming it: +2 to any
+   *  marker); the card is discarded at the End of the Round. */
+  prescienceFear?: string | null;
+  /** Revealed Prescience card with Eyes of Ibad attached: it stays revealed and in play, round
+   *  after round, until it is claimed. */
+  prescienceEyes?: string | null;
   /** Hawat's Scheming cards set aside beside the board, waiting for a second copy (solo). */
   hawatSchemingWaiting?: number;
   /** Track milestones reached but not yet acknowledged by the player (see trackTriggers). */

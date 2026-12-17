@@ -76,7 +76,6 @@ export function HazardsPanel({ game, onReady, onMarks }: { game: Game; onReady?:
   const place = useMemo(() => wormsignPlacementAreas(s), [s]);
   const discard = useMemo(() => wormsignsToDiscard(s), [s]);
   const targets = useMemo(() => stormTargets(s), [s]);
-  const [dice, setDice] = useState<Record<number, StormDice>>({});
   const [step, setStep] = useState<'signs' | 'resolve' | 'storms'>('signs');
   // Result of the last "Apply storms": what to change on the physical board, per legion.
   const [report, setReport] = useState<StormOutcome[] | null>(null);
@@ -84,7 +83,6 @@ export function HazardsPanel({ game, onReady, onMarks }: { game: Game; onReady?:
     setStep('signs');
     setReport(null);
   }, [s.round, s.phase]);
-  const get = (i: number) => dice[i] ?? { swords: 0, specials: 0 };
   // The phase is finished once the storms are applied (or there is nothing for them to hit) —
   // until then the guide's "Hazards done" stays a secondary button so the next step leads.
   const hazardsDone = report != null || (step === 'storms' && targets.length === 0);
@@ -167,8 +165,12 @@ export function HazardsPanel({ game, onReady, onMarks }: { game: Game; onReady?:
     );
   }
 
-  if (report) {
-    return (
+  if (report) return <StormReport report={report} />;
+  return <StormRoller game={game} onApplied={setReport} />;
+}
+
+export function StormReport({ report }: { report: StormOutcome[] }) {
+  return (
       <div className="pp" data-testid="storm-report">
         <div className="pp-row"><Icon name="storm" size={16} />
           <span><b>Storms applied</b> — make these changes on the table:</span>
@@ -194,8 +196,15 @@ export function HazardsPanel({ game, onReady, onMarks }: { game: Game; onReady?:
         <p className="sheet-hint">Each legion's storm is rolled once per round — continue when the table matches.</p>
       </div>
     );
-  }
+}
 
+/** Roll Coriolis storms for every exposed Harkonnen legion (p20) — Desert Hazards, or a card
+ *  such as Grandmother of a Storm ("Roll for Coriolis Storms following the regular rules"). */
+export function StormRoller({ game, onApplied, headline = 'Coriolis storms' }: { game: Game; onApplied: (o: StormOutcome[]) => void; headline?: string }) {
+  const { s, commit } = game;
+  const targets = useMemo(() => stormTargets(s), [s]);
+  const [dice, setDice] = useState<Record<number, StormDice>>({});
+  const get = (i: number) => dice[i] ?? { swords: 0, specials: 0 };
   if (targets.length === 0) return <div className="pp"><div className="pp-row"><Icon name="storm" size={16} /><span>No Harkonnen legions are exposed to storms. <RuleInfo id="storms" /></span></div></div>;
 
   return (
@@ -236,12 +245,12 @@ export function HazardsPanel({ game, onReady, onMarks }: { game: Game; onReady?:
             .filter((o) => o.steps.length > 0)
             .map((o) => `${areaLabel(o.area)}: ${o.steps.join('; ')}${o.eliminated ? ' (wiped out)' : ''}`);
           commit(state, {
-            headline: 'Coriolis storms',
+            headline,
             text: `${targets.length} legion${targets.length === 1 ? '' : 's'} weathered the storm`,
             note: changes.length > 0 ? changes.join(' · ') : 'No casualties',
           });
           setDice({});
-          setReport(outcomes);
+          onApplied(outcomes);
         }}
       >
         Apply storms

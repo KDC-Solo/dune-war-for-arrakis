@@ -116,3 +116,14 @@ describe('prescience cards', () => {
     expect(next.prescienceClaimed).toEqual([]);
   });
 });
+
+describe('Fear Is the Mind-Killer and Eyes of Ibad', () => {
+  it('Eyes keeps its card in the row at the round end; Fear is discarded', () => {
+    const s = { ...newGameState(), prescienceRow: ['dew_collectors', 'desert_war'], prescienceEyes: 'desert_war', prescienceFear: 'dew_collectors' };
+    const next = endRoundPrescience(s);
+    expect(next.prescienceRow).toEqual(['desert_war']);
+    expect(next.prescienceEyes).toBe('desert_war');
+    expect(next.prescienceFear).toBeNull();
+    expect(next.prescienceGone ?? []).not.toContain('desert_war');
+  });
+});

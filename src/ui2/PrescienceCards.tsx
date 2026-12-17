@@ -46,15 +46,18 @@ const phaseTag = (c: PrescienceCardDef) => (c.phase === 'action' ? 'Action phase
  */
 export function PrescienceRowPicker({ game, title = 'Which prescience cards did you reveal?' }: { game: Game; title?: string }) {
   const { s } = game;
-  const row = prescienceRow(s);
+  const all = prescienceRow(s);
+  // A card kept by Eyes of Ibad (attached in the app) holds its own slot, round after round.
+  const eyes = s.prescienceEyes && all.includes(s.prescienceEyes as PrescienceId) ? (s.prescienceEyes as PrescienceId) : null;
+  const row = eyes ? all.filter((id) => id !== eyes) : all;
   const [extra, setExtra] = useState(row.length > PRESCIENCE_REVEAL_SOLO);
-  const slots = extra ? PRESCIENCE_ROW_MAX : PRESCIENCE_REVEAL_SOLO;
+  const slots = eyes ? PRESCIENCE_REVEAL_SOLO : extra ? PRESCIENCE_ROW_MAX : PRESCIENCE_REVEAL_SOLO;
   const deck = prescienceDeck(s);
   const pick = (i: number, id: string) => {
     const next = [...row];
     if (id) next[i] = id as PrescienceId;
     else next.splice(i, 1);
-    game.edit(setPrescienceRow(s, next.filter(Boolean)), 'Prescience cards revealed');
+    game.edit(setPrescienceRow(s, [...next.filter(Boolean), ...(eyes ? [eyes] : [])]), 'Prescience cards revealed');
   };
   return (
     <div className="pc-picker" data-testid="prescience-picker">
@@ -92,7 +95,12 @@ export function PrescienceRowPicker({ game, title = 'Which prescience cards did 
           );
         })}
       </div>
-      {!extra && row.length >= PRESCIENCE_REVEAL_SOLO && (
+      {eyes && (
+        <p className="pc-select" data-testid="pc-eyes">
+          <span className="pc-select-n">Eyes of Ibad</span> {prescienceCard(eyes)?.title} — stays revealed until claimed
+        </p>
+      )}
+      {!eyes && !extra && row.length >= PRESCIENCE_REVEAL_SOLO && (
         <button type="button" className="pc-link" onClick={() => setExtra(true)}>
           + a card kept in play by Eyes of Ibad
         </button>

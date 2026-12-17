@@ -249,3 +249,80 @@ test.describe('Atreides cards do what they say', () => {
     expect(await glowing(page)).toEqual(['s1_11']);
   });
 });
+
+test.describe('Atreides cards do what they say (batch 2)', () => {
+  test('Fremen Rockets — a Sector of yours; 1 Vehicle per hit, from that Sector or a connected Air Zone', async ({ page }) => {
+    const s = board((st) => {
+      st.vehicles = [
+        { type: 'harvester', location: 's1_13' },
+        { type: 'harvester', location: 's2_2' },
+        { type: 'ornithopter', location: 'az1' }, // connects Sectors 1 and 5
+        { type: 'ornithopter', location: 'az5' }, // Sectors 2 and 6
+      ];
+    });
+    const tools = await play(page, s, 'fremen_rockets');
+    await tools.getByRole('button', { name: /Fire/ }).click();
+    await tap(page, 's1_11');
+    await page.getByTestId('at-rockets-hits').getByRole('button', { name: '2' }).click();
+    const opts = page.getByTestId('at-rockets-vehicles').getByRole('button');
+    await expect(opts).toHaveCount(2);
+    await expect(page.getByTestId('at-rockets-vehicles')).toContainText('air zone 1');
+    await expect(page.getByTestId('at-rockets-vehicles')).not.toContainText('air zone 5');
+    await opts.first().click();
+    await page.getByTestId('at-rockets-vehicles').getByRole('button').first().click();
+    expect((await saved(page)).vehicles.map((v) => v.location).sort()).toEqual(['az5', 's2_2']);
+  });
+
+  test('Captured Ornithopter — the Ornithopter leaves; 1 hit per Sword/Special on a legion in a connected Sector', async ({ page }) => {
+    const s = board((st) => {
+      st.vehicles = [{ type: 'ornithopter', location: 'az1' }];
+    });
+    const tools = await play(page, s, 'captured_ornithopter');
+    await tools.getByRole('button', { name: /Ornithopter/ }).click();
+    await page.getByTestId('at-orni-zones').getByRole('button').first().click();
+    // Air zone 1 connects Sectors 1 and 5: the legion at s1_8 and the Sector 5 settlements, not Sector 2.
+    const g = await glowing(page);
+    expect(g).toContain('s1_8');
+    expect(g).toContain('arrakeen');
+    expect(g).not.toContain('hagga_basin');
+    await tap(page, 's1_8');
+    await page.getByTestId('at-orni-hits').getByRole('button', { name: '1' }).click();
+    const after = await saved(page);
+    expect(after.vehicles).toEqual([]);
+    expect(harkonnenAt(after, 's1_8')!.units.regular).toBe(1);
+  });
+
+  test('Grandmother of a Storm — Coriolis storms rolled now, 2 dice per exposed legion', async ({ page }) => {
+    const tools = await play(page, board(), 'grandmother_of_a_storm');
+    await tools.getByRole('button', { name: /Coriolis storms/ }).click();
+    await expect(page.getByTestId('storm-howto')).toContainText('Roll 2 Combat dice');
+    await page.locator('.pp-storm').filter({ hasText: /s1_8|Desert/ }).first().getByRole('button', { name: 'swords +1' }).click();
+    await page.getByRole('button', { name: 'Apply storms' }).click();
+    expect(harkonnenAt(await saved(page), 's1_8')!.units.regular).toBe(1);
+  });
+
+  test('Tested with the Gom Jabbar — a second Secret Objective is stored', async ({ page }) => {
+    const tools = await play(page, board(), 'tested_with_the_gom_jabbar');
+    await tools.getByRole('button', { name: /second Secret Objective/ }).click();
+    const inputs = page.getByTestId('objective-inputs').locator('input');
+    await inputs.nth(0).fill('4');
+    await inputs.nth(1).fill('6');
+    await inputs.nth(2).fill('8');
+    await page.getByTestId('at-objective2-save').click();
+    expect((await saved(page)).atreidesObjective2).toEqual([4, 6, 8]);
+  });
+
+  test('Fear Is the Mind-Killer / Eyes of Ibad — attached to a revealed Prescience card', async ({ page }) => {
+    const s = board((st) => {
+      st.prescienceRow = ['dew_collectors', 'desert_war'];
+    });
+    let tools = await play(page, s, 'fear_is_the_mind_killer');
+    await tools.getByRole('button', { name: /Attach/ }).click();
+    await page.getByTestId('at-attach').getByRole('button').first().click();
+    expect((await saved(page)).prescienceFear).toBe('dew_collectors');
+    tools = await play(page, s, 'eyes_of_ibad');
+    await tools.getByRole('button', { name: /Attach/ }).click();
+    await page.getByTestId('at-attach').getByRole('button').last().click();
+    expect((await saved(page)).prescienceEyes).toBe('desert_war');
+  });
+});

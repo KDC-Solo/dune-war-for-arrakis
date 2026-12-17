@@ -170,7 +170,17 @@ type BaseTool =
   | { kind: 'imperium-down' }
   /** Shai-Hulud with the Wild Maker in play: move / attack with its figure. */
   | { kind: 'wild-move' }
-  | { kind: 'wild-attack' };
+  | { kind: 'wild-attack' }
+  /** Fremen Rockets: pick a Sector of yours, roll 3 dice, remove 1 Vehicle per sword / special. */
+  | { kind: 'rockets' }
+  /** Captured Ornithopter: remove 1 Ornithopter, 3 dice against a legion in a connected Sector. */
+  | { kind: 'captured-orni' }
+  /** Grandmother of a Storm: roll Coriolis storms now. */
+  | { kind: 'storms' }
+  /** Tested with the Gom Jabbar: enter the second Secret Objective. */
+  | { kind: 'second-objective' }
+  /** Fear Is the Mind-Killer / Eyes of Ibad: attach to a revealed Prescience card. */
+  | { kind: 'attach'; what: 'fear' | 'eyes' };
 
 /** `or`: tools sharing a key are alternatives ("move OR attack") — using one closes the others.
  *  `show`: the tool only applies in this state (a card's "If Gurney is already in play" branch). */
@@ -242,6 +252,12 @@ export const ATREIDES_CARD_TOOLS: Record<string, CardTool[]> = {
   ],
   i_am_stilgar_the_fremen: [{ kind: 'place', where: 'free-plateau', what: 'Stilgar + 2 Elites + 1 Regular' }],
   thumpers: [{ kind: 'pick', action: 'worm-next-to-atreides', n: 2, label: 'Place 2 Sandworms next to your legions' }],
+  fremen_rockets: [{ kind: 'rockets' }],
+  captured_ornithopter: [{ kind: 'captured-orni' }],
+  grandmother_of_a_storm: [{ kind: 'storms' }],
+  tested_with_the_gom_jabbar: [{ kind: 'second-objective', hint: 'Then, draw 2 Planning cards' }],
+  fear_is_the_mind_killer: [{ kind: 'attach', what: 'fear' }],
+  eyes_of_ibad: [{ kind: 'attach', what: 'eyes' }],
   sandtides: [{ kind: 'pick', action: 'push-enemy', n: 1, label: 'Move an enemy legion in a Desert area to an empty adjacent area' }, DP],
 };
 
@@ -301,5 +317,15 @@ export function toolLabel(t: CardTool): string {
       return 'Move the Wild Maker';
     case 'wild-attack':
       return 'Attack with the Wild Maker';
+    case 'rockets':
+      return 'Fire: pick a Sector, roll 3 Combat dice';
+    case 'captured-orni':
+      return 'Remove an Ornithopter and attack (3 Combat dice)';
+    case 'storms':
+      return 'Roll Coriolis storms';
+    case 'second-objective':
+      return 'Enter your second Secret Objective';
+    case 'attach':
+      return t.what === 'fear' ? 'Attach to a revealed Prescience card' : 'Attach to a revealed Prescience card (stays in play)';
   }
 }

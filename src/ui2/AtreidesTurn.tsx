@@ -66,7 +66,16 @@ import {
   swapSietchTokens,
   tankEnemyLeader,
   wildMakerEnters,
+  atreidesLegionAreas,
+  capturedOrniTargets,
+  hitHarkonnenLegion,
+  ornithopterZones,
+  removeVehicle,
+  rocketVehicles,
 } from '../engine/atreidesCardActions';
+import { StormRoller } from './PhasePanels';
+import { ObjectiveInputs, completeObjective } from './ObjectiveInputs';
+import { prescienceCard, prescienceRow } from '../engine/prescienceCards';
 import { RuleInfo } from './RuleInfo';
 import type { MovePick } from './AreaSheet';
 import type { Game } from './useGame';
@@ -83,6 +92,11 @@ type Mode =
   | { kind: 'worm-attack'; wild?: boolean }
   | { kind: 'pick'; action: PickAction; label: string; left: number; picked: string[]; from: string | null }
   | { kind: 'imperium' }
+  | { kind: 'rockets'; sector: string | null; hits: number | null; removed: number }
+  | { kind: 'orni'; zone: string | null; target: string | null; hits: number }
+  | { kind: 'storms' }
+  | { kind: 'objective2' }
+  | { kind: 'attach'; what: 'fear' | 'eyes' }
   | { kind: 'place'; where: PlaceWhere; what: string; left: number; done: string[] }
   | { kind: 'card' }
   | { kind: 'spend-any' };
@@ -113,6 +127,7 @@ interface Turn {
 }
 
 const ALL_CARDS = [...HOUSE_ATREIDES_CARDS, ...FREMEN_ALLY_CARDS];
+const VEHICLE_NAME = { harvester: 'Harvester', ornithopter: 'Ornithopter', carryall: 'Carryall' } as const;
 const IMPERIUM_NAME: Record<ImperiumPower, string> = { choam: 'CHOAM', spacing_guild: 'Spacing Guild', landsraad: 'Landsraad' };
 /** Leader specials taken with a die (the Wild Maker's lives under Desert Power). */
 const figureSpecials = ATREIDES_LEADER_SPECIALS.filter((l) => l.leader !== WILD_MAKER);
@@ -133,6 +148,7 @@ export interface AtreidesTurnHost {
 export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
   const { s, commit } = game;
   const [turn, setTurn] = useState<Turn | null>(null);
+  const [obj2, setObj2] = useState<(number | null)[]>([null, null, null]);
   const mode = turn?.mode ?? null;
 
   /** Record something for this turn: the die is spent with the first record. */
@@ -195,6 +211,10 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return s.sandworms.filter((w) => !mode.wild || w.wild).map((w) => w.area);
       case 'pick':
         return pickTargets(mode);
+      case 'rockets':
+        return mode.sector ? [] : atreidesLegionAreas(s);
+      case 'orni':
+        return mode.zone && !mode.target ? capturedOrniTargets(s, mode.zone) : [];
       case 'place':
         return placeAreas(s, mode.where).filter((a) => !mode.done.includes(a));
       default:
@@ -336,6 +356,12 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       case 'pick':
         onPick(mode, id);
         return true;
+      case 'rockets':
+        setMode({ ...mode, sector: sectorOf(id) });
+        return true;
+      case 'orni':
+        setMode({ ...mode, target: id });
+        return true;
       case 'place': {
         host.openArea(id, 'atreides');
         setTurn((t) => (t ? { ...t, acted: true } : t));
@@ -393,6 +419,16 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return setMode({ kind: 'worm-move', left: 1, from: null, moved: [], wild: true });
       case 'wild-attack':
         return setMode({ kind: 'worm-attack', wild: true });
+      case 'rockets':
+        return setMode({ kind: 'rockets', sector: null, hits: null, removed: 0 });
+      case 'captured-orni':
+        return setMode({ kind: 'orni', zone: null, target: null, hits: 0 });
+      case 'storms':
+        return setMode({ kind: 'storms' });
+      case 'second-objective':
+        return setMode({ kind: 'objective2' });
+      case 'attach':
+        return setMode({ kind: 'attach', what: t.what });
     }
   };
 
@@ -653,6 +689,167 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
               <button type="button" className="as-btn" onClick={() => finish()}>{mode.picked.length > 0 ? 'Done' : 'Skip'}</button>
               {cancel}
             </div>
+          </>
+        );
+        break;
+      }
+      case 'rockets': {
+        const options = mode.sector ? rocketVehicles(s, mode.sector) : [];
+        const left = (mode.hits ?? 0) - mode.removed;
+        panel = (
+          <>
+            {head(
+              'Fremen Rockets',
+              !mode.sector
+                ? 'Tap one of your legions — its Sector is the target.'
+                : mode.hits == null
+                  ? 'Roll 3 Combat dice. How many Swords and Specials (together)?'
+                  : left > 0
+                    ? `Remove ${left} more Harkonnen Vehicle${left === 1 ? '' : 's'} — in that Sector or a connected Air Zone.`
+                    : 'Done — the rockets have hit.',
+            )}
+            {mode.sector && mode.hits == null && (
+              <div className="at-tools" data-testid="at-rockets-hits">
+                {[0, 1, 2, 3].map((n) => (
+                  <button key={n} type="button" className="as-btn" onClick={() => setMode({ ...mode, hits: n })}>{n}</button>
+                ))}
+              </div>
+            )}
+            {mode.hits != null && left > 0 && (
+              <div className="at-tools" data-testid="at-rockets-vehicles">
+                {options.length === 0 && <span className="sheet-hint">No Harkonnen Vehicle there.</span>}
+                {options.map((v, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className="as-btn"
+                    onClick={() => {
+                      commit(charge(removeVehicle(s, v)), { headline: 'Fremen Rockets', text: `${VEHICLE_NAME[v.type]} removed — ${v.type === 'harvester' ? areaLabel(v.location) : `air zone ${v.location.replace('az', '')}`}` });
+                      if (left <= 1) finish();
+                      else setMode({ ...mode, removed: mode.removed + 1 });
+                    }}
+                  >
+                    {VEHICLE_NAME[v.type]} · {v.type === 'harvester' ? areaLabel(v.location) : `air zone ${v.location.replace('az', '')}`}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="dc-actions">
+              <button type="button" className="as-btn" onClick={() => finish()}>Done</button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
+      }
+      case 'orni': {
+        const zones = ornithopterZones(s);
+        panel = (
+          <>
+            {head(
+              'Captured Ornithopter',
+              !mode.zone
+                ? 'Which Ornithopter do you take? (It leaves the board.)'
+                : !mode.target
+                  ? 'Tap the Harkonnen legion you attack — in a Sector connected to that Air Zone.'
+                  : `Roll 3 Combat dice: 1 hit for every Sword and Special. How many?`,
+            )}
+            {!mode.zone && (
+              <div className="at-tools" data-testid="at-orni-zones">
+                {zones.length === 0 && <span className="sheet-hint">No Harkonnen Ornithopter on the board.</span>}
+                {zones.map((z) => (
+                  <button key={z} type="button" className="as-btn" onClick={() => setMode({ ...mode, zone: z })}>Air zone {z.replace('az', '')}</button>
+                ))}
+              </div>
+            )}
+            {mode.zone && mode.target && (
+              <div className="at-tools" data-testid="at-orni-hits">
+                {[0, 1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className="as-btn"
+                    onClick={() => {
+                      const r = hitHarkonnenLegion(removeVehicle(s, { type: 'ornithopter', location: mode.zone! }), mode.target!, n);
+                      commit(charge(r.state), {
+                        headline: 'Captured Ornithopter',
+                        text: `${n} hit${n === 1 ? '' : 's'} on the Harkonnen legion in ${areaLabel(mode.target!)}${r.wiped ? ' — wiped out' : ''}`,
+                        note: [`Remove the Ornithopter from air zone ${mode.zone!.replace('az', '')}.`, ...r.steps].join(' · '),
+                      });
+                      finish();
+                    }}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="dc-actions">{cancel}</div>
+          </>
+        );
+        break;
+      }
+      case 'storms':
+        panel = (
+          <>
+            {head('Grandmother of a Storm', <>Roll Coriolis storms following the regular rules. <RuleInfo id="storms" /></>)}
+            <StormRoller game={game} headline="Grandmother of a Storm" onApplied={() => finish('Storms applied — make the changes on the table')} />
+            <div className="dc-actions">{cancel}</div>
+          </>
+        );
+        break;
+      case 'objective2':
+        panel = (
+          <>
+            {head('Tested with the Gom Jabbar', 'Draw a second Secret Objective card and enter its 3 scores. Completing either card wins the game.')}
+            <ObjectiveInputs value={obj2} onChange={setObj2} />
+            <div className="dc-actions">
+              <button
+                type="button"
+                className="g-primary"
+                data-testid="at-objective2-save"
+                disabled={!completeObjective(obj2)}
+                onClick={() => {
+                  const o = completeObjective(obj2)!;
+                  commit(charge({ ...s, atreidesObjective2: o }), { headline: 'Second Secret Objective', text: o.join(' / ') });
+                  finish('Then, draw 2 Planning cards');
+                }}
+              >
+                Save second objective
+              </button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
+      case 'attach': {
+        const row = prescienceRow(s);
+        panel = (
+          <>
+            {head(
+              mode.what === 'fear' ? 'Fear Is the Mind-Killer' : 'Eyes of Ibad',
+              mode.what === 'fear'
+                ? 'Attach it to a revealed Prescience card: claiming that card also advances any marker 2 steps. Discarded at the End of the Round.'
+                : 'Attach it to a revealed Prescience card: that card stays revealed and in play, round after round, until claimed.',
+            )}
+            <div className="at-tools" data-testid="at-attach">
+              {row.length === 0 && <span className="sheet-hint">No Prescience card is revealed.</span>}
+              {row.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="as-btn"
+                  onClick={() => {
+                    const next = mode.what === 'fear' ? { ...s, prescienceFear: id } : { ...s, prescienceEyes: id };
+                    commit(charge(next), { headline: mode.what === 'fear' ? 'Fear Is the Mind-Killer' : 'Eyes of Ibad', text: `Attached to ${prescienceCard(id)?.title ?? id}` });
+                    finish();
+                  }}
+                >
+                  {prescienceCard(id)?.title ?? id}
+                </button>
+              ))}
+            </div>
+            <div className="dc-actions">{cancel}</div>
           </>
         );
         break;

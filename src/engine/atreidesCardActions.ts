@@ -10,6 +10,10 @@ import { isDesertArea } from './describeArea';
 import { sendToTank } from './regenTank';
 import { atreidesDeploySietches } from './atreidesTurn';
 import { BOTTOM_ROW } from './spiceMustFlow';
+import { airZoneSectors, airZonesConnectedToSector } from './movement';
+import { applyHarkonnenHits } from './combat';
+import { applyReserveDelta, reserveDeltaFromCasualties } from './reserve';
+import type { SectorId } from './board';
 
 const atAt = (s: GameState, a: string) => s.legions.find((l) => l.faction === 'atreides' && l.area === a);
 const hkAt = (s: GameState, a: string) => s.legions.find((l) => l.faction === 'harkonnen' && l.area === a);
@@ -162,4 +166,49 @@ export function cielagoSietches(s: GameState): string[] {
   const within2 = (a: string) =>
     hk.some((h) => h === a || (ADJACENCY[a] ?? []).some((b) => b === h || (ADJACENCY[b] ?? []).includes(h)));
   return atreidesDeploySietches(s).filter(within2);
+}
+
+// --- Fremen Rockets: remove Harkonnen Vehicles in a Sector of yours or a connected Air Zone ---
+
+export interface VehicleRef { type: 'harvester' | 'ornithopter' | 'carryall'; location: string }
+
+/** Sectors holding one of your legions ("Choose a Sector containing any of your Legions"). */
+export const atreidesLegionAreas = (s: GameState): string[] => s.legions.filter((l) => l.faction === 'atreides' && live(l)).map((l) => l.area);
+
+export function rocketVehicles(s: GameState, sector: string): VehicleRef[] {
+  const zones = new Set(airZonesConnectedToSector(sector as SectorId));
+  return s.vehicles
+    .filter((v) => (v.type === 'harvester' ? AREAS[v.location]?.sector === sector : zones.has(v.location)))
+    .map((v) => ({ type: v.type as VehicleRef['type'], location: v.location }));
+}
+
+export function removeVehicle(s: GameState, v: VehicleRef): GameState {
+  const i = s.vehicles.findIndex((x) => x.type === v.type && x.location === v.location);
+  return i < 0 ? s : { ...s, vehicles: s.vehicles.filter((_, j) => j !== i) };
+}
+
+// --- Captured Ornithopter: remove 1 Ornithopter, then 3 dice against a legion in a connected Sector
+
+export const ornithopterZones = (s: GameState): string[] => [...new Set(s.vehicles.filter((v) => v.type === 'ornithopter').map((v) => v.location))];
+
+export function capturedOrniTargets(s: GameState, zone: string): string[] {
+  const secs = new Set<string>(airZoneSectors(zone));
+  return s.legions.filter((l) => l.faction === 'harkonnen' && live(l) && secs.has(AREAS[l.area]?.sector ?? '')).map((l) => l.area);
+}
+
+/** `hits` on the Harkonnen legion in `area` (their casualty order), casualties back to the reserve. */
+export function hitHarkonnenLegion(s: GameState, area: string, hits: number): { state: GameState; steps: string[]; wiped: boolean } {
+  const legion = hkAt(s, area);
+  if (!legion || hits <= 0) return { state: s, steps: [], wiped: false };
+  const { legion: after, steps } = applyHarkonnenHits(legion, hits);
+  const wiped = unitCount(after) + after.leaders.length === 0;
+  return {
+    state: {
+      ...s,
+      legions: wiped ? s.legions.filter((l) => l !== legion) : s.legions.map((l) => (l === legion ? after : l)),
+      harkonnenReserve: applyReserveDelta(s.harkonnenReserve, reserveDeltaFromCasualties(legion, after)),
+    },
+    steps,
+    wiped,
+  };
 }

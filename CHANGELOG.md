@@ -3,6 +3,26 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.38.0] — 2026-12-17
+
+Atreides card audit, batch 2: the cards that had no shortcut now do their part in the app.
+
+### Added
+- **Fremen Rockets**: tap one of your legions for the Sector, enter the hits from 3 Combat dice,
+  and remove that many Harkonnen Vehicles in that Sector or a connected Air Zone.
+- **Captured Ornithopter**: pick the Ornithopter (it leaves the board), tap a Harkonnen legion in
+  a connected Sector, enter the hits — casualties follow the Harkonnen order and go to the reserve.
+- **Grandmother of a Storm**: rolls Coriolis storms right away (same entry as Desert Hazards).
+- **Tested with the Gom Jabbar**: enter the second Secret Objective — completing either wins.
+- **Fear Is the Mind-Killer**: attach it to a revealed Prescience card; claiming that card reminds
+  you to advance any marker 2 more steps; it's discarded at the End of the Round.
+- **Eyes of Ibad**: attach it to a revealed Prescience card; that card stays revealed in its own
+  slot, round after round, until you claim it.
+
+### Not yet
+- **Our Family Atomics** and **Kitab al-Ibar** change the board itself (terrain, a Sietch's
+  position) — still resolved on the table.
+
 ## [1.37.0] — 2026-12-17
 
 Atreides Planning cards checked against their printed text (batch 1 of the card audit). A new

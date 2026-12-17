@@ -43,8 +43,10 @@ export function gameOutcome(s: GameState): GameOutcome {
   }
   // Every Secret Objective card targets all three markers with nonzero scores, so a triple with
   // any 0 means the player is still entering it — never declare a win off a partial objective.
-  const obj = s.atreidesObjective;
-  if (obj && obj.every((target) => target >= 1) && obj.every((target, i) => s.tracks.prescience[i] >= target)) {
+  const met = (obj: [number, number, number] | null | undefined) =>
+    !!obj && obj.every((target) => target >= 1) && obj.every((target, i) => s.tracks.prescience[i] >= target);
+  // Tested with the Gom Jabbar: a second Secret Objective — completing either one wins.
+  if (met(s.atreidesObjective) || met(s.atreidesObjective2)) {
     return {
       winner: "atreides",
       reason: "All 3 prescience markers reached the Secret Objective scores.",
