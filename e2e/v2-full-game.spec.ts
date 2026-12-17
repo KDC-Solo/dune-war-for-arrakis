@@ -476,6 +476,53 @@ test('v2: the text size setting scales the app text and is remembered', async ({
   expect(await rootSize()).toBeCloseTo(14.4);
 });
 
+test('v2: keep screen awake holds a wake lock, is remembered, and releases when off', async ({ page }) => {
+  // Fake Wake Lock API so the test doesn't depend on the headless browser's support.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __locks: { held: number; requests: number } };
+    w.__locks = { held: 0, requests: 0 };
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: async () => {
+          w.__locks.requests++;
+          w.__locks.held++;
+          const fns: (() => void)[] = [];
+          const s = {
+            released: false,
+            addEventListener: (_t: string, f: () => void) => fns.push(f),
+            release: async () => {
+              if (s.released) return;
+              s.released = true;
+              w.__locks.held--;
+              fns.forEach((f) => f());
+            },
+          };
+          return s;
+        },
+      },
+    });
+  });
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  await seed(page, s);
+  await page.goto('/');
+  const locks = () => page.evaluate(() => (window as unknown as { __locks: { held: number } }).__locks.held);
+  expect(await locks()).toBe(0);
+  await openSheet(page, 'More');
+  const btn = page.getByTestId('keep-awake');
+  await expect(btn).toHaveText(/Keep screen awake off/);
+  await btn.click();
+  await expect(btn).toHaveText(/Keep screen awake on$/);
+  expect(await locks()).toBe(1);
+  await page.reload();
+  await expect.poll(locks).toBe(1);
+  await openSheet(page, 'More');
+  await page.getByTestId('keep-awake').click();
+  await expect(page.getByTestId('keep-awake')).toHaveText(/Keep screen awake off/);
+  expect(await locks()).toBe(0);
+});
+
 test('v2: deploy-from-reserve places units via the stage pick and the drift meter stays balanced', async ({ page }) => {
   const s = newGameState();
   s.phase = 'action_resolution';

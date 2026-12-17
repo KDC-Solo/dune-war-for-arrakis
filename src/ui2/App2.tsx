@@ -60,6 +60,7 @@ import { useAtreidesTurn } from './AtreidesTurn';
 import { MoveSplit } from './MoveSplit';
 import { HarkonnenTips } from './HarkonnenTips';
 import { TEXT_SIZES, applyTextSize, readTextSize, type TextSize } from './textSize';
+import { readKeepAwake, saveKeepAwake, useKeepAwake, wakeLockAvailable } from './wakeLock';
 import { exportState, importState, importLog, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
 import { setSoundEnabled, soundEnabled } from '../ui/sound';
 
@@ -143,6 +144,8 @@ export function App2() {
   });
   const [textSize, setTextSize] = useState<TextSize>(readTextSize);
   useEffect(() => applyTextSize(textSize), [textSize]);
+  const [keepAwake, setKeepAwake] = useState(readKeepAwake);
+  const awakeHeld = useKeepAwake(keepAwake);
   const [sound, setSound] = useState(soundEnabled());
   const fullscreen = useFullscreen();
   const flipFullscreen = async () => {
@@ -1069,6 +1072,19 @@ export function App2() {
                   {fullscreen.available && (
                     <button onClick={() => void flipFullscreen()}>
                       <Icon name={fullscreen.on ? 'fullscreenExit' : 'fullscreen'} size={16} /> Full screen {fullscreen.on ? 'on' : 'off'}
+                    </button>
+                  )}
+                  {wakeLockAvailable() && (
+                    <button
+                      data-testid="keep-awake"
+                      aria-pressed={keepAwake}
+                      onClick={() => {
+                        saveKeepAwake(!keepAwake);
+                        setKeepAwake(!keepAwake);
+                        setToast(keepAwake ? 'The screen can sleep again' : 'The screen stays awake while the app is open');
+                      }}
+                    >
+                      <Icon name="sun" size={16} /> Keep screen awake {keepAwake ? (awakeHeld ? 'on' : 'on (tap anywhere to apply)') : 'off'}
                     </button>
                   )}
                   <button onClick={() => setAtmosphere(!atmosphere)}>

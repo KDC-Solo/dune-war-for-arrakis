@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.31.0] — 2026-12-17
+
+### Added
+- **Keep screen awake** (More sheet): while the app is open the iPad / computer won't dim or
+  lock. Uses the browser's Screen Wake Lock (iPadOS 16.4+; in a home-screen app iPadOS 18.4+);
+  it's re-taken when you come back to the app. Remembered on the device; hidden where the
+  browser can't do it.
+
 ## [1.30.0] — 2026-12-16
 
 ### Fixed
