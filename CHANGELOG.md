@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.42.0] — 2026-12-17
+
+### Fixed
+- **Stacking limit after a token reveal** (p42): flipping Harkonnen deployment tokens could leave
+  a legion above 6 units, because 1 token counts as 1 unit but can show 2–3 figures. The excess
+  now comes off at once, lowest Combat Power first (Regulars, then Elites, then Sardaukar), back to
+  the reserve. The reveal form warns before you confirm, and the log names what came off.
+- **Cards that place units in a full settlement** (e.g. Polar-Cap Factories, p13) trim the same
+  way, and the step text says which figures to take straight back off the board.
+
 ## [1.41.0] — 2026-12-17
 
 ### Changed

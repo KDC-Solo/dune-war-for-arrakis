@@ -12,6 +12,12 @@ export interface RuleRef {
 }
 
 export const RULES = {
+  'stacking-reveal': {
+    title: 'Stacking limit after a reveal or placement',
+    body:
+      'An area holds at most 6 Units (5 for the Harkonnen under the CHOAM Ban); leaders don\'t count. A facedown token counts as 1 Unit, but flipped it can show 2–3 figures, so a full legion can end up over the limit. Remove the excess at once, starting from the lowest Combat Power (Regulars first); the figures go back to the reserve. The same applies when a card places units in a settlement that is already full.',
+    source: 'Rulebook p13 — Units Stacking Limit; p42 — Harkonnen Deployment tokens',
+  },
   'mahdi-picks': {
     title: 'Who makes the Harkonnen choices',
     body:

@@ -25,7 +25,7 @@ const WORM_LABEL: Record<WormsignResult, string> = {
 import { hasCarryallForSector, removeCarryallForSector } from '../engine/vehiclePlacement';
 import { sandwormAttackTargets, sandwormAttack } from '../engine/sandwormAttack';
 import { specialHitValue } from '../engine/storms';
-import { revealDeploymentTokens } from '../engine/revealTokens';
+import { revealDeploymentTokensNoted } from '../engine/revealTokens';
 import { ADJACENCY } from '../engine/board';
 import { harkonnenNeighbors } from '../engine/movement';
 import { NAMED_LEADERS } from '../engine/leaders';
@@ -655,6 +655,20 @@ export function AreaSheet({
               they show (units and/or a Bashar). The markers shuffle back into the pool. Needed when a
               Planning card requires it, e.g. a Legion that must contain a Sardaukar.
             </p>
+            {(() => {
+              const pre = revealDeploymentTokensNoted(
+                s,
+                area,
+                'harkonnen',
+                { regular: revealing.regular, elite: revealing.elite, special_elite: revealing.special_elite },
+                revealing.bashars,
+              ).note;
+              return pre ? (
+                <p className="sheet-hint" data-testid="reveal-overstack">
+                  ⚠ {pre} <RuleInfo id="stacking-reveal" />
+                </p>
+              ) : null;
+            })()}
             {(['regular', 'elite', 'special_elite'] as const).map((k) => (
               <label key={k}>
                 {k === 'regular' ? 'Regulars' : k === 'elite' ? 'Elites' : 'Sardaukar'}
@@ -673,19 +687,18 @@ export function AreaSheet({
               type="button"
               className="g-primary"
               onClick={() => {
-                commit(
-                  revealDeploymentTokens(
-                    s,
-                    area,
-                    'harkonnen',
-                    { regular: revealing.regular, elite: revealing.elite, special_elite: revealing.special_elite },
-                    revealing.bashars,
-                  ),
-                  {
-                    headline: 'Tokens revealed',
-                    text: `${areaLabel(area)} — markers return to the pool`,
-                  },
+                const r = revealDeploymentTokensNoted(
+                  s,
+                  area,
+                  'harkonnen',
+                  { regular: revealing.regular, elite: revealing.elite, special_elite: revealing.special_elite },
+                  revealing.bashars,
                 );
+                commit(r.state, {
+                  headline: 'Tokens revealed',
+                  text: `${areaLabel(area)} — markers return to the pool`,
+                  ...(r.note ? { note: r.note } : {}),
+                });
                 setRevealing(null);
               }}
             >

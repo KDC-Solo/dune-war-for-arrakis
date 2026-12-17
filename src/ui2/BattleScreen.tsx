@@ -20,7 +20,7 @@ import {
 } from '../engine/combat';
 import { resolveCombatRoll, withSurprise, type RawRoll } from '../engine/combatRoll';
 import { commitBattle } from '../engine/battleApply';
-import { revealDeploymentTokens } from '../engine/revealTokens';
+import { revealDeploymentTokensNoted } from '../engine/revealTokens';
 import { combatDiceDiscardBanned } from '../engine/imperiumBans';
 import { areaLabel } from '../ui/describeAction';
 import { Icon } from './icons';
@@ -170,11 +170,18 @@ export function BattleScreen({
   const confirmReveal = () => {
     if (!reveal || !attacker || !defender) return;
     let next = s;
-    if (attacker.deploymentTokens > 0)
-      next = revealDeploymentTokens(next, attackerArea, attackerFaction, reveal.atk, reveal.atkBashars);
-    if (defender.deploymentTokens > 0)
-      next = revealDeploymentTokens(next, area, defenderFaction, reveal.def, reveal.defBashars);
-    commit(next, { headline: 'Tokens revealed', text: areaLabel(area) });
+    const notes: string[] = [];
+    if (attacker.deploymentTokens > 0) {
+      const r = revealDeploymentTokensNoted(next, attackerArea, attackerFaction, reveal.atk, reveal.atkBashars);
+      next = r.state;
+      if (r.note) notes.push(`${areaLabel(attackerArea)}: ${r.note}`);
+    }
+    if (defender.deploymentTokens > 0) {
+      const r = revealDeploymentTokensNoted(next, area, defenderFaction, reveal.def, reveal.defBashars);
+      next = r.state;
+      if (r.note) notes.push(`${areaLabel(area)}: ${r.note}`);
+    }
+    commit(next, { headline: 'Tokens revealed', text: areaLabel(area), ...(notes.length ? { note: notes.join(' · ') } : {}) });
     const a = next.legions.find((l) => l.faction === attackerFaction && l.area === attackerArea)!;
     const d = next.legions.find((l) => l.faction === defenderFaction && l.area === area) ?? emptyLegion(defenderFaction, area);
     setReveal(null);

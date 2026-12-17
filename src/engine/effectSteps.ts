@@ -13,6 +13,8 @@ import {
   placeOrnithopters,
 } from "./vehiclePlacement";
 import { areaLabel } from "./describeArea";
+import { excessNote, harkonnenExcess, trimHarkonnenStack } from "./stacking";
+import { stackingLimit } from "./imperiumBans";
 
 export interface EffectStep {
   /** Human-readable directive for this step. */
@@ -49,6 +51,18 @@ export function flagReserveShortages(s: GameState, steps: EffectStep[]): EffectS
           return `only ${have} ${UNIT_NAME[t][have === 1 ? 0 : 1]} left in the reserve`;
         });
       if (short.length > 0) out = { ...st, text: `${st.text} ⚠ The app counts ${short.join(' and ')}: place only those (if your box has more, a legion on the board is off — fix it).` };
+      // p13: the area can't end above the stacking limit — say which figures come straight off.
+      const area = st.groundLocations?.[0];
+      if (area) {
+        const here = acc.legions.find((l) => l.faction === 'harkonnen' && l.area === area) ?? emptyLegion('harkonnen', area);
+        const hyp = { ...here, units: { ...here.units } };
+        (Object.keys(st.wants) as UnitType[]).forEach((t) => {
+          hyp.units[t] += Math.min(st.wants![t] ?? 0, acc.harkonnenReserve.units[t]);
+        });
+        const limit = stackingLimit(acc.spice.activeBans);
+        const note = excessNote(harkonnenExcess(hyp, limit), limit);
+        if (note) out = { ...out, text: `${out.text} ⚠ ${note}` };
+      }
     }
     if (st.auto && st.apply) acc = st.apply(acc);
     return out;
@@ -106,11 +120,15 @@ export function placeUnits(
         add.units[t] = n;
         reserve[t] = Math.max(0, reserve[t] - n);
       });
-      return {
-        ...s,
-        legions: upsertLegion(s.legions, add),
-        harkonnenReserve: { ...s.harkonnenReserve, units: reserve },
-      };
+      // p13: anything over the stacking limit is removed at once (lowest Combat Power first).
+      return trimHarkonnenStack(
+        {
+          ...s,
+          legions: upsertLegion(s.legions, add),
+          harkonnenReserve: { ...s.harkonnenReserve, units: reserve },
+        },
+        area,
+      ).state;
     },
   };
 }
@@ -135,11 +153,13 @@ export function placeOneEach(
         reserve[type] -= 1;
         legions = upsertLegion(legions, add);
       }
-      return {
+      let out: GameState = {
         ...s,
         legions,
         harkonnenReserve: { ...s.harkonnenReserve, units: reserve },
       };
+      for (const area of areas) out = trimHarkonnenStack(out, area).state;
+      return out;
     },
   };
 }

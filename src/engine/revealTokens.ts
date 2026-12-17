@@ -14,6 +14,8 @@
 // credited for them.
 
 import type { GameState, Legion, UnitType } from './state';
+import { excessNote, trimHarkonnenStack } from './stacking';
+import { stackingLimit } from './imperiumBans';
 
 export const HARKONNEN_TOKEN_POOL = 12; // the two sets of Harkonnen Starting Deployment tokens
 
@@ -88,7 +90,32 @@ export function revealDeploymentTokens(
     };
   }
 
-  return { ...s, legions, harkonnenReserve };
+  const revealed1 = { ...s, legions, harkonnenReserve };
+  // Solo p42: over the stacking limit after the flip → remove the excess, lowest Combat Power first.
+  return faction === 'harkonnen' ? trimHarkonnenStack(revealed1, area).state : revealed1;
+}
+
+/** revealDeploymentTokens plus a note naming any units the stacking limit removed ('' if none). */
+export function revealDeploymentTokensNoted(
+  s: GameState,
+  area: string,
+  faction: Legion['faction'],
+  revealed: Record<UnitType, number>,
+  bashars = 0,
+): { state: GameState; note: string } {
+  const state = revealDeploymentTokens(s, area, faction, revealed, bashars);
+  if (faction !== 'harkonnen') return { state, note: '' };
+  const before = s.legions.find((l) => l.faction === 'harkonnen' && l.area === area);
+  if (!before || before.deploymentTokens === 0) return { state, note: '' };
+  const after = state.legions.find((l) => l.faction === 'harkonnen' && l.area === area)!;
+  const want = (t: UnitType) => before.units[t] + revealed[t];
+  const e = {
+    regular: Math.max(0, want('regular') - after.units.regular),
+    tokens: 0,
+    elite: Math.max(0, want('elite') - after.units.elite),
+    special_elite: Math.max(0, want('special_elite') - after.units.special_elite),
+  };
+  return { state, note: excessNote(e, stackingLimit(s.spice.activeBans)) };
 }
 
 /** Figures one settlement's two Starting Deployment tokens show once flipped faceup. */
