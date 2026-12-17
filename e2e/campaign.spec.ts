@@ -160,7 +160,13 @@ async function hazards(page: Page) {
   }
   const storms = page.getByRole('button', { name: 'Apply storms' });
   if (await storms.isVisible().catch(() => false)) {
-    await page.locator('.pp-storm').first().getByRole('button', { name: 'swords +1' }).click();
+    // 2 Combat dice per legion (p20): the panel says so, and a legion takes at most 2 results.
+    await expect(page.getByTestId('storm-howto')).toContainText('Roll 2 Combat dice for each legion');
+    const first = page.locator('.pp-storm').first();
+    await first.getByRole('button', { name: 'swords +1' }).click();
+    await first.getByRole('button', { name: 'specials +1' }).click();
+    await expect(first.getByRole('button', { name: 'swords +1' })).toBeDisabled();
+    await first.getByRole('button', { name: 'specials −1' }).click();
     await storms.click();
   }
   await page.getByRole('button', { name: /Hazards done/ }).click();

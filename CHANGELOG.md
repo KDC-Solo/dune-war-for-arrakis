@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.35.0] — 2026-12-17
+
+### Fixed
+- **Coriolis storms** say how many dice to roll: 2 Combat dice for each exposed Harkonnen legion
+  (rulebook p20), with what swords and ✴ do there. Each legion now takes at most 2 results in
+  total (it allowed 2 swords and 2 ✴).
+
 ## [1.34.0] — 2026-12-17
 
 ### Fixed

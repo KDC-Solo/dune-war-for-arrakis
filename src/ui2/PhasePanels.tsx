@@ -200,6 +200,14 @@ export function HazardsPanel({ game, onReady, onMarks }: { game: Game; onReady?:
 
   return (
     <div className="pp">
+      <div className="pp-row" data-testid="storm-howto">
+        <Icon name="storm" size={16} />
+        <span>
+          <b>Roll 2 Combat dice for each legion below</b> ({targets.length} legion{targets.length === 1 ? '' : 's'}, one at a time) and
+          enter the swords and ✴ you get — blanks count as nothing. Each sword is 1 hit; each ✴ is 2 hits in
+          deep desert, 1 in desert, 0 on plateau or minor erg.
+        </span>
+      </div>
       {targets.map((t) => {
         const d = get(t.legionIndex);
         const hits = stormHits(t.area, d);
@@ -212,7 +220,7 @@ export function HazardsPanel({ game, onReady, onMarks }: { game: Game; onReady?:
                 <span className="mini-stepper">
                   <button type="button" aria-label={`${k} −1`} disabled={d[k] <= 0} onClick={() => setDice({ ...dice, [t.legionIndex]: { ...d, [k]: d[k] - 1 } })}>−</button>
                   <b>{d[k]}</b>
-                  <button type="button" aria-label={`${k} +1`} disabled={d[k] >= 2} onClick={() => setDice({ ...dice, [t.legionIndex]: { ...d, [k]: d[k] + 1 } })}>+</button>
+                  <button type="button" aria-label={`${k} +1`} disabled={d.swords + d.specials >= 2} onClick={() => setDice({ ...dice, [t.legionIndex]: { ...d, [k]: d[k] + 1 } })}>+</button>
                 </span>
               </label>
             ))}
