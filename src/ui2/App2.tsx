@@ -333,7 +333,7 @@ export function App2() {
   useEffect(() => {
     if (!turnHandoff) return;
     setTurnHandoff(false);
-    if (s.phase === 'action_resolution' && turnOwner(s) === 'atreides') commit(endAtreidesTurn(s), { headline: 'Harkonnen turn', quiet: true });
+    if (s.phase === 'action_resolution' && turnOwner(s) === 'atreides') commit(endAtreidesTurn(s), { headline: 'Harkonnen turn', quiet: true, glue: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turnHandoff]);
   // The Harkonnen action is fully resolved (applied, fought, dismissed): their Regeneration Tank
@@ -352,6 +352,7 @@ export function App2() {
       headline: 'Harkonnen Regeneration Tank',
       text: back.length > 0 ? `${back.join(' and ')} leave${back.length === 1 ? 's' : ''} the tank — back in the Harkonnen pool.` : 'Leaders in the tank move 1 step.',
       quiet: back.length === 0,
+      glue: true,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hkTurnOver]);

@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.43.0] — 2026-12-17
+
+### Fixed
+- **Undo after your action gives the die back.** Finishing an action saved two undo steps: the
+  action, then an invisible "Harkonnen turn" hand-off. The first Undo only took back the hand-off,
+  so nothing seemed to change and the die stayed spent. One Undo now takes back both, and the same
+  goes for the Regeneration Tank step after a Harkonnen action.
+
 ## [1.42.0] — 2026-12-17
 
 ### Fixed

@@ -31,6 +31,14 @@ export interface ApplyLog {
   note?: string;
   /** Skip the toast/cue (e.g. silent edits). */
   quiet?: boolean;
+  /** Bookkeeping that follows an action at once (turn hand-off, tank step): Undo takes it back
+   *  together with the step before it, so one tap undoes the action the player sees. */
+  glue?: boolean;
+}
+
+interface PastStep {
+  state: GameState;
+  glued: boolean;
 }
 
 const UNDO_LIMIT = 30;
@@ -65,7 +73,7 @@ function saveLog(log: LogEntry[]) {
 
 export function useGame() {
   const [s, setS] = useState<GameState>(() => normalize(loadState() ?? sampleState()));
-  const [past, setPast] = useState<GameState[]>([]);
+  const [past, setPast] = useState<PastStep[]>([]);
   const [log, setLog] = useState<LogEntry[]>(loadLog);
   const [toast, setToast] = useState<string | null>(null);
   const nextId = useRef(log.reduce((m, e) => Math.max(m, e.id), 0) + 1);
@@ -83,7 +91,7 @@ export function useGame() {
   /** Apply a change with undo + chronicle + toast + cue. */
   const commit = (next: GameState, l: ApplyLog) => {
     editBurst.current = null;
-    setPast((p) => [...p.slice(-(UNDO_LIMIT - 1)), s]);
+    setPast((p) => [...p.slice(-(UNDO_LIMIT - 1)), { state: s, glued: !!l.glue }]);
     setLog((h) => [
       ...h.slice(-(LOG_LIMIT - 1)),
       {
@@ -109,7 +117,7 @@ export function useGame() {
   const edit = (next: GameState, label = 'Manual adjustment') => {
     if (editBurst.current !== label) {
       editBurst.current = label;
-      setPast((p) => [...p.slice(-(UNDO_LIMIT - 1)), s]);
+      setPast((p) => [...p.slice(-(UNDO_LIMIT - 1)), { state: s, glued: false }]);
       setLog((h) => [
         ...h.slice(-(LOG_LIMIT - 1)),
         { id: nextId.current++, round: s.round, time: Date.now(), headline: label, text: '' },
@@ -122,9 +130,12 @@ export function useGame() {
     // After a reload the log outlives the undo history: nothing to undo, nothing to unlog.
     if (past.length === 0) return;
     editBurst.current = null;
-    setS(past[past.length - 1]);
-    setPast(past.slice(0, -1));
-    setLog((h) => h.slice(0, -1));
+    // Pop glued bookkeeping steps along with the step they follow (one entry per step in the log).
+    let n = 1;
+    while (past[past.length - n].glued && n < past.length) n++;
+    setS(past[past.length - n].state);
+    setPast(past.slice(0, -n));
+    setLog((h) => h.slice(0, -n));
     setToast('Undone');
   };
 

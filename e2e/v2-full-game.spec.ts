@@ -867,6 +867,23 @@ test('v2: Your action → Deploy puts a token + Naib on a tapped sietch', async 
   expect((await readState(page)).atreidesDiceUsed).toBe(1);
 });
 
+test('v2: one Undo takes back your action and the hand-off together (the die comes back)', async ({ page }) => {
+  await seed(page, atreidesTurnState());
+  await page.goto('/');
+  const before = await readState(page);
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-deploy').click();
+  await page.locator('path[data-area="habbanya_ridge"]').dispatchEvent('click');
+  await expect.poll(async () => (await readState(page)).actionTurn).toBe('harkonnen');
+  expect((await readState(page)).atreidesDiceUsed).toBe(1);
+  await page.getByTestId('menu-more').click();
+  await page.getByRole('button', { name: /Undo last/ }).click();
+  const st = await readState(page);
+  expect(st.atreidesDiceUsed ?? 0).toBe(before.atreidesDiceUsed ?? 0);
+  expect(st.actionTurn).toBe(before.actionTurn);
+  expect(st.legions).toEqual(before.legions);
+});
+
 test('v2: Your action → Play a card offers its board shortcuts (Battle Language)', async ({ page }) => {
   await seed(page, atreidesTurnState());
   await page.goto('/');
