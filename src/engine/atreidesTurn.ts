@@ -35,10 +35,15 @@ export function legionMatches(l: Legion, f: LegionFilter = {}): boolean {
 }
 
 /** Atreides legions that can move, with their legal destinations ("2 different Legions": skip `exclude`). */
+/** Seek Out the 'Mahdi': Paul's legion is held for your next Action turn. */
+export const PAUL_NAMES: readonly string[] = ['Paul Atreides', "Paul-Muad'Dib"];
+export const paulHeld = (s: GameState, l: Legion): boolean =>
+  !!s.paulPinned && l.leaders.some((x) => x.kind === 'named' && PAUL_NAMES.includes(x.name!));
+
 export function atreidesMovers(s: GameState, f: LegionFilter = {}, exclude: readonly string[] = []): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   for (const l of s.legions) {
-    if (!legionMatches(l, f) || exclude.includes(l.area)) continue;
+    if (!legionMatches(l, f) || exclude.includes(l.area) || paulHeld(s, l)) continue;
     const dests = legalMoveDestinations(s, l);
     if (dests.size > 0) out.set(l.area, dests);
   }
@@ -59,7 +64,7 @@ export function atreidesAttackTargets(s: GameState, from: string): string[] {
 export function atreidesAttackers(s: GameState, f: LegionFilter = {}): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const l of s.legions) {
-    if (!legionMatches(l, f)) continue;
+    if (!legionMatches(l, f) || paulHeld(s, l)) continue;
     const t = atreidesAttackTargets(s, l.area);
     if (t.length > 0) out.set(l.area, t);
   }

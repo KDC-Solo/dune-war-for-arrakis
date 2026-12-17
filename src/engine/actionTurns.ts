@@ -20,7 +20,7 @@ export function turnOwner(s: GameState): TurnOwner {
 
 /** The Atreides turn is done (an action recorded, or a pass): the Harkonnen roll next. Your
  *  Regeneration Tank moves if the turn spent a die (p27). */
-export const endAtreidesTurn = (s: GameState): GameState => ({ ...endTurnTanks(s, 'atreides'), actionTurn: 'harkonnen' });
+export const endAtreidesTurn = (s: GameState): GameState => ({ ...endTurnTanks(s, 'atreides'), actionTurn: 'harkonnen', paulPinned: false });
 
 /** The Harkonnen action is fully resolved: their Regeneration Tank moves for the die (p27, p38). */
 export const finishHarkonnenTurn = (s: GameState): GameState => endTurnTanks(s, 'harkonnen');

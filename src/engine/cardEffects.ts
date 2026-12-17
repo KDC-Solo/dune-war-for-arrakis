@@ -10,6 +10,8 @@
 // the exact legion, area, and target ("Mahdi's pick").
 
 import type { GameState, Legion } from "./state";
+import { emptyLegion } from "./state";
+import { upsertLegion } from "./applyAction";
 import { cardById } from "./planningCards";
 import {
   type EffectStep,
@@ -94,6 +96,33 @@ export function legionAreaOf(s: GameState, name: string): string | null {
 
 const WORM_HINT = " A Wormsign is there — tap the area and reveal it.";
 const SURPRISE = "Make it a Surprise Attack (tick Surprise in the battle screen).";
+
+/**
+ * "Place <named leader> in …": Place takes a piece from wherever it is — the pool, or relocated
+ * from the board — but never from the Regeneration Tank (rulebook p18, "Deploy vs Place").
+ */
+function placeNamedLeader(s: GameState, name: string, area: string): EffectStep {
+  const st = leaderStatus(s, name);
+  if (st === "pool") return placeLeader(name, area);
+  if (st === "tank") return manual(`${name} is in the Regeneration Tank — he can't be placed (p18); skip him.`);
+  if (st !== "board") return manual(`${name} is not in play — skip him.`);
+  const from = s.legions.find((l) => l.faction === "harkonnen" && l.leaders.some((x) => x.kind === "named" && x.name === name))!;
+  if (from.area === area) return manual(`${name} is already in ${areaLabel(area)}.`);
+  return {
+    text: `Move ${name} from ${areaLabel(from.area)} into ${areaLabel(area)} ("Place" takes him from wherever he is — p18).`,
+    auto: true,
+    groundLocations: [from.area, area],
+    apply: (st2) => {
+      const src = st2.legions.find((l) => l.faction === "harkonnen" && l.leaders.some((x) => x.kind === "named" && x.name === name));
+      if (!src) return st2;
+      const leader = src.leaders.find((x) => x.kind === "named" && x.name === name)!;
+      const legions = st2.legions.map((l) => (l === src ? { ...l, leaders: l.leaders.filter((x) => x !== leader) } : l));
+      const add = emptyLegion("harkonnen", area);
+      add.leaders.push(leader);
+      return { ...st2, legions: upsertLegion(legions, add) };
+    },
+  };
+}
 
 /** An auto-applied Harkonnen move (same engine move as the regular Move directive). */
 export function autoMove(
@@ -197,7 +226,6 @@ export function playMoreCount(res: EffectResolution | null): number {
 }
 
 /** Leader is in play but not on the board (its figure waits in the pool). */
-const inPool = (s: GameState, name: string) => leaderStatus(s, name) === "pool";
 
 /**
  * "Move N Legions each containing …": the movement criteria pick each legion in turn (closest to
@@ -287,15 +315,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     const steps: EffectStep[] = [
       placeUnits({ elite: 2 }, area, "(Carthag or Arrakeen — Mahdi's pick)"),
     ];
-    if (s.harkonnenReserve.namedLeaders.includes("Baron Harkonnen"))
-      steps.push(placeLeader("Baron Harkonnen", area));
-    else
-      steps.push(
-        manual(
-          `Place Baron Harkonnen in ${areaLabel(area)} with the 2 Elite Units (skip if he is already in play elsewhere).`,
-          { ground: [area] },
-        ),
-      );
+    steps.push(placeNamedLeader(s, "Baron Harkonnen", area));
     const after = applyEffectSteps(s, steps);
     steps.push(moveStep(after, "Then move any Legion — no useful move found; you may skip."));
     return steps;
@@ -395,9 +415,9 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         deployLeaderStep(s, area, "No Leader left in the reserve — skip the leader placement."),
       ];
     }
-    if (rabban === "pool" && area) {
+    if ((rabban === "pool" || rabban === "board") && area) {
       const steps: EffectStep[] = [
-        placeLeader(RABBAN, area),
+        placeNamedLeader(s, RABBAN, area),
         placeUnits({ elite: 1 }, area, PICK.trim()),
       ];
       const after = applyEffectSteps(s, steps);
@@ -435,16 +455,9 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   rage_overcame_shaddam_iv_a: (s) => {
     if (inPlay(s, SHADDAM)) {
       const area = chooseSettlementForUnits(s, 4) ?? ARRAKEEN;
-      if (inPool(s, SHADDAM))
-        return [
-          placeUnits({ regular: 4 }, area, "(the Emperor is already in play — Mahdi's pick)"),
-          placeLeader(SHADDAM, area),
-        ];
       return [
         placeUnits({ regular: 4 }, area, "(the Emperor is already in play — Mahdi's pick)"),
-        leaderStatus(s, SHADDAM) === "tank"
-          ? manual("Emperor Shaddam IV is in the Regeneration Tank — he can't be placed; only the units arrive.")
-          : manual(`Move Emperor Shaddam IV from his legion to ${areaLabel(area)}.`, { ground: [area] }),
+        placeNamedLeader(s, SHADDAM, area),
       ];
     }
     return [
@@ -459,9 +472,9 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   rage_overcame_shaddam_iv_b: (s) => {
     if (inPlay(s, SHADDAM)) {
       const area = chooseLegionForLeader(s);
-      if (inPool(s, SHADDAM) && area)
+      if (area && leaderStatus(s, SHADDAM) !== "tank")
         return [
-          placeLeader(SHADDAM, area),
+          placeNamedLeader(s, SHADDAM, area),
           placeUnits({ special_elite: 2 }, area, "(the Emperor is already in play — Mahdi's pick)"),
         ];
       return [
@@ -487,9 +500,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
       const area = chooseLegionForLeader(s, hasSardaukar);
       if (!area)
         return [manual(`Emperor Shaddam IV is already in play: place him in a Legion containing a Sardaukar — none visible. ${TOKEN_HINT}`)];
-      const steps: EffectStep[] = inPool(s, SHADDAM)
-        ? [placeLeader(SHADDAM, area)]
-        : [manual(`Move Emperor Shaddam IV from his legion into the legion in ${areaLabel(area)}${PICK}.`, { ground: [area] })];
+      const steps: EffectStep[] = [placeNamedLeader(s, SHADDAM, area)];
       const after = applyEffectSteps(s, steps);
       steps.push(
         ...moveThenAttackSteps(
@@ -675,8 +686,9 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   },
   i_decide_what_best_serves_his_majesty: (s) => {
     const area = chooseLegionForLeader(s, hasSardaukar);
-    if (s.harkonnenReserve.namedLeaders.includes("Captain Aramsham") && area) {
-      const steps: EffectStep[] = [placeLeader("Captain Aramsham", area)];
+    const aramsham = leaderStatus(s, "Captain Aramsham");
+    if ((aramsham === "pool" || aramsham === "board") && area) {
+      const steps: EffectStep[] = [placeNamedLeader(s, "Captain Aramsham", area)];
       const after = applyEffectSteps(s, steps);
       steps.push(
         moveOrAttackStep(
@@ -699,9 +711,11 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   },
   seek_out_the_mahdi: (s) => [
     moveStep(s, "Move a Legion of your choice — no useful move found; you may skip."),
-    manual(
-      "Next Action turn, your opponent cannot place/deploy Paul, nor move/attack with a Legion containing him.",
-    ),
+    {
+      text: "In your next Action turn you cannot place or deploy Paul, nor move or attack with a Legion containing him (the app holds his legion).",
+      auto: true,
+      apply: (st: GameState) => ({ ...st, paulPinned: true }),
+    },
   ],
 };
 

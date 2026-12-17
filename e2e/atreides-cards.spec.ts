@@ -326,3 +326,18 @@ test.describe('Atreides cards do what they say (batch 2)', () => {
     expect((await saved(page)).prescienceEyes).toBe('desert_war');
   });
 });
+
+test("Seek Out the 'Mahdi' (Harkonnen card) — on your next turn Paul's legion can't move", async ({ page }) => {
+  const s = board((st) => {
+    atreidesAt(st, 's1_11')!.leaders.push({ kind: 'named', faction: 'atreides', name: 'Paul Atreides' });
+    st.legions.push(at('s1_4', { regular: 1 }, ['naib']));
+    st.paulPinned = true;
+  });
+  await seed(page, s);
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await expect(page.getByTestId('at-paul-pinned')).toBeVisible();
+  await page.getByTestId('at-move').click();
+  expect(await glowing(page)).not.toContain('s1_11');
+  expect(await glowing(page)).toContain('s1_4');
+});

@@ -272,6 +272,9 @@ export interface GameState {
   /** The Wild Maker has entered play (a Shai-Hulud card, p32) — its card stays by your dashboard
    *  even when its figure is off the board. Optional for save-compatibility. */
   wildMakerInPlay?: boolean;
+  /** Seek Out the 'Mahdi' (Corrino Ally): in your next Action turn Paul can't be placed or
+   *  deployed, and his legion can't move or attack. Cleared when that turn ends. */
+  paulPinned?: boolean;
 
   // This round's solo draws.
   harvestingSector: TacticalSector | null;

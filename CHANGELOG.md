@@ -3,6 +3,20 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.39.0] — 2026-12-17
+
+Harkonnen card audit (group 2): every House Harkonnen and Corrino Ally card and the named-leader
+specials checked against their printed text. New tests (src/engine/harkonnenCardsText.test.ts)
+set up a board for each card and check the result against the card.
+
+### Fixed
+- **"Place <named leader>" now relocates a leader who is already on the board** (rulebook p18,
+  Deploy vs Place — only the Regeneration Tank is off-limits). Before, Baron's Personal Guard
+  said to *skip* the Baron, and Mudir-Nahya, Rage Overcame Shaddam IV (A/B/C) and "I Decide What
+  Best Serves His Majesty" left the move to you; the app now moves him and keeps the board in step.
+- **Seek Out the 'Mahdi'** is enforced: on your next Action turn Paul's legion can't move or
+  attack and Paul isn't offered for deployment (a note says why). It clears when that turn ends.
+
 ## [1.38.0] — 2026-12-17
 
 Atreides card audit, batch 2: the cards that had no shortcut now do their part in the app.

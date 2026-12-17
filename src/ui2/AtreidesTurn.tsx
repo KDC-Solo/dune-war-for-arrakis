@@ -26,6 +26,7 @@ import {
   type LegionFilter,
   type PlaceWhere,
   type PickAction,
+  PAUL_NAMES,
 } from '../engine/atreidesTurn';
 import { desertPowerStatus } from '../engine/round';
 import { ATREIDES_LEADER_NAMES } from '../engine/atreidesLeaders';
@@ -479,6 +480,11 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                 <>Pick what your die does — {diceLeft} of {atreidesDicePool(s)} left. A House result counts as any of these. The Harkonnen roll once you're done.</>
               ),
             )}
+            {s.paulPinned && (
+              <p className="sheet-hint" data-testid="at-paul-pinned">
+                Seek Out the 'Mahdi': this turn Paul can't be placed or deployed, and his legion can't move or attack.
+              </p>
+            )}
             <div className="at-menu" data-testid="at-menu">
               {menuBtn('Move', `${via('strategy')} · 2 different legions`, () => start({ kind: 'move', n: 2, done: [], filter: {}, label: 'Strategy: move 2 legions' }, true, 'strategy'), need('strategy') || (!anyMovers({}) && 'No legion can move'), 'at-move')}
               {menuBtn('Move with leaders', `${via('leadership')} · 2 legions with a Leader`, () => start({ kind: 'move', n: 2, done: [], filter: { leader: true }, label: 'Leadership: move 2 legions with a Leader' }, true, 'leadership'), need('leadership') || (!anyMovers({ leader: true }) && 'No legion with a Leader can move'), 'at-move-leaders')}
@@ -591,7 +597,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
               Leader
               <select className="ts-select" value={mode.leader} onChange={(e) => setMode({ ...mode, leader: e.target.value })}>
                 <option value="naib">Naib (generic)</option>
-                {ATREIDES_LEADER_NAMES.filter((n) => !s.legions.some((l) => l.leaders.some((x) => x.name === n))).map((n) => (
+                {ATREIDES_LEADER_NAMES.filter((n) => !s.legions.some((l) => l.leaders.some((x) => x.name === n)) && !(s.paulPinned && PAUL_NAMES.includes(n))).map((n) => (
                   <option key={n} value={n}>{n}</option>
                 ))}
               </select>
