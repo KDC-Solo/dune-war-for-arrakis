@@ -6,7 +6,8 @@
 // App2 only routes taps here first.
 
 import { useMemo, useState } from 'react';
-import type { GameState } from '../engine/state';
+import type { ActionResult, GameState } from '../engine/state';
+import { FACE_NAME, defaultSpend, dieFor, facesLeft, noDieFor, rollCount, rollSummary, rollTracked } from '../engine/atreidesDice';
 import { atreidesDicePool } from '../engine/beneGesserit';
 import {
   ATREIDES_CARD_TOOLS,
@@ -53,8 +54,9 @@ type Mode =
   | { kind: 'wormsigns'; left: number }
   | { kind: 'worm-move'; left: number; from: string | null; moved: string[] }
   | { kind: 'worm-attack' }
-  | { kind: 'place'; where: PlaceWhere; what: string }
-  | { kind: 'card' };
+  | { kind: 'place'; where: PlaceWhere; what: string; left: number; done: string[] }
+  | { kind: 'card' }
+  | { kind: 'spend-any' };
 
 interface CardState {
   id: string;
@@ -72,6 +74,8 @@ interface Turn {
   mode: Mode;
   /** The die for this action is spent with the first thing recorded. */
   dieOwed: boolean;
+  /** With your roll entered: the result of the die this action spends (atreidesDice.ts). */
+  face?: ActionResult;
   /** Something was recorded — closing the panel ends the turn (the Harkonnen roll next). */
   acted?: boolean;
   card: CardState | null;
@@ -103,7 +107,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
   const charge = (next: GameState): GameState => {
     const owed = !!turn?.dieOwed;
     setTurn((t) => (t ? { ...t, dieOwed: false, acted: true } : t));
-    return owed ? spendAtreidesDie(next) : next;
+    return owed ? spendAtreidesDie(next, turn?.face) : next;
   };
   const setMode = (m: Mode) => setTurn((t) => (t ? { ...t, mode: m } : t));
   /** Close the panel; if anything was recorded, your turn is over. */
@@ -117,11 +121,14 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
     if (turn?.card) setMode({ kind: 'card' });
     else end(true);
   };
-  const start = (m: Mode, dieOwed = true) => setTurn({ mode: m, dieOwed, card: null });
+  /** Start an action; `need` is the die result it takes (a House die stands in for any). */
+  const start = (m: Mode, dieOwed = true, need?: ActionResult) =>
+    setTurn({ mode: m, dieOwed, card: null, face: need ? dieFor(s, need) ?? undefined : undefined });
   /** Take a leader's special: spend the die (not for the Wild Maker — that's Desert Power), flip
    *  the card for the round, and show its shortcuts. */
   const takeLeader = (leader: string, die: boolean) => {
-    const next = spendLeaderSpecial(die ? spendAtreidesDie(s) : s, leader);
+    const face = leaderSpecial(leader)?.face;
+    const next = spendLeaderSpecial(die ? spendAtreidesDie(s, face && face !== 'desert_power' ? dieFor(s, face) ?? undefined : undefined) : s, leader);
     const sp = leaderSpecial(leader);
     commit(next, { headline: `${leader} — special action`, text: sp?.text ?? '' });
     // A special that is only "draw, then play 1 Planning card" (Lady Jessica, Reverend Mother
@@ -155,7 +162,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       case 'worm-attack':
         return s.sandworms.map((w) => w.area);
       case 'place':
-        return placeAreas(s, mode.where);
+        return placeAreas(s, mode.where).filter((a) => !mode.done.includes(a));
       default:
         return null;
     }
@@ -220,7 +227,9 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       case 'place': {
         host.openArea(id, 'atreides');
         setTurn((t) => (t ? { ...t, acted: true } : t));
-        finish();
+        // Several areas (Hieregs: 1 Regular in each of 2 empty Desert areas): stay for the next.
+        if (mode.left > 1) setMode({ ...mode, left: mode.left - 1, done: [...mode.done, id] });
+        else finish();
         return true;
       }
       default:
@@ -246,7 +255,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       case 'attack':
         return setMode({ kind: 'attack', surprise: !!t.surprise, filter: t.filter ?? {}, from: null, battleLanguage: turn?.card?.id === 'battle_language' });
       case 'place':
-        return setMode({ kind: 'place', where: t.where, what: t.what });
+        return setMode({ kind: 'place', where: t.where, what: t.what, left: t.n ?? 1, done: [] });
       case 'deploy-token':
         return setMode({ kind: 'deploy', leader: '', tokenOnly: true });
       case 'deploy':
@@ -297,27 +306,40 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
     switch (mode.kind) {
       case 'menu': {
         const noDie = diceLeft <= 0 ? 'No action dice left' : false;
+        const tracked = rollTracked(s);
+        /** Disabled reason for an action needing result `f` (no die, or no die of that result). */
+        const need = (f: ActionResult) => noDie || noDieFor(s, f) || false;
+        /** "Strategy" — or "Strategy (House die)" when only a House die can pay. */
+        const via = (f: ActionResult) => (tracked && rollCount(s.atreidesRoll, f) === 0 && dieFor(s, f) === 'house' ? `${FACE_NAME[f]} (House die)` : FACE_NAME[f]);
+        const leaderOk = figureSpecials.some((l) => leaderSpecialStatus(s, l.leader).available && (l.face === 'desert_power' || !!dieFor(s, l.face)));
         panel = (
           <>
-            {head('Your turn · Atreides', <>Pick what your die does — {diceLeft} of {atreidesDicePool(s)} left. A House result counts as any of these. The Harkonnen roll once you're done.</>)}
+            {head(
+              'Your turn · Atreides',
+              tracked ? (
+                <>Your dice: <b data-testid="at-roll-left">{rollSummary(s.atreidesRoll)}</b>. Only what they allow is open; a House die counts as any result. The Harkonnen roll once you're done. <RuleInfo id="atreides-roll" /></>
+              ) : (
+                <>Pick what your die does — {diceLeft} of {atreidesDicePool(s)} left. A House result counts as any of these. The Harkonnen roll once you're done.</>
+              ),
+            )}
             <div className="at-menu" data-testid="at-menu">
-              {menuBtn('Move', 'Strategy · 2 different legions', () => start({ kind: 'move', n: 2, done: [], filter: {}, label: 'Strategy: move 2 legions' }), noDie || (!anyMovers({}) && 'No legion can move'), 'at-move')}
-              {menuBtn('Move with leaders', 'Leadership · 2 legions with a Leader', () => start({ kind: 'move', n: 2, done: [], filter: { leader: true }, label: 'Leadership: move 2 legions with a Leader' }), noDie || (!anyMovers({ leader: true }) && 'No legion with a Leader can move'))}
-              {menuBtn('Attack', 'Strategy · 1 legion', () => start({ kind: 'attack', surprise: false, filter: {}, from: null }), noDie || (!anyAttack({}) && 'Nothing in reach'), 'at-attack')}
-              {menuBtn('Surprise attack', 'Leadership · legion with a Leader', () => start({ kind: 'attack', surprise: true, filter: { leader: true }, from: null }), noDie || (!anyAttack({ leader: true }) && 'No legion with a Leader in reach'))}
-              {menuBtn('Deploy', 'Deployment · token + Naib on a sietch', () => start({ kind: 'deploy', leader: 'naib' }), noDie || (atreidesDeploySietches(s).length === 0 && 'No sietch has room'), 'at-deploy')}
-              {menuBtn('Draw 2 cards', 'Mentat', () => {
-                commit(spendAtreidesDie(s), { headline: 'Atreides: Mentat', text: 'Draw 2 Planning cards (same deck or 1 from each — choose before drawing)' });
+              {menuBtn('Move', `${via('strategy')} · 2 different legions`, () => start({ kind: 'move', n: 2, done: [], filter: {}, label: 'Strategy: move 2 legions' }, true, 'strategy'), need('strategy') || (!anyMovers({}) && 'No legion can move'), 'at-move')}
+              {menuBtn('Move with leaders', `${via('leadership')} · 2 legions with a Leader`, () => start({ kind: 'move', n: 2, done: [], filter: { leader: true }, label: 'Leadership: move 2 legions with a Leader' }, true, 'leadership'), need('leadership') || (!anyMovers({ leader: true }) && 'No legion with a Leader can move'), 'at-move-leaders')}
+              {menuBtn('Attack', `${via('strategy')} · 1 legion`, () => start({ kind: 'attack', surprise: false, filter: {}, from: null }, true, 'strategy'), need('strategy') || (!anyAttack({}) && 'Nothing in reach'), 'at-attack')}
+              {menuBtn('Surprise attack', `${via('leadership')} · legion with a Leader`, () => start({ kind: 'attack', surprise: true, filter: { leader: true }, from: null }, true, 'leadership'), need('leadership') || (!anyAttack({ leader: true }) && 'No legion with a Leader in reach'), 'at-surprise')}
+              {menuBtn('Deploy', `${via('deployment')} · token + Naib on a sietch`, () => start({ kind: 'deploy', leader: 'naib' }, true, 'deployment'), need('deployment') || (atreidesDeploySietches(s).length === 0 && 'No sietch has room'), 'at-deploy')}
+              {menuBtn('Draw 2 cards', via('mentat'), () => {
+                commit(spendAtreidesDie(s, dieFor(s, 'mentat') ?? undefined), { headline: 'Atreides: Mentat', text: 'Draw 2 Planning cards (same deck or 1 from each — choose before drawing)' });
                 end(true);
-              }, noDie)}
+              }, need('mentat'), 'at-mentat')}
               {menuBtn(
                 'Leader special',
                 'Matching die (or House) · a leader card\'s special action',
                 () => setMode({ kind: 'leader-pick' }),
-                noDie || (!figureSpecials.some((l) => leaderSpecialStatus(s, l.leader).available) && 'No leader special available'),
+                noDie || (!leaderOk && (tracked ? 'No leader special your dice allow' : 'No leader special available')),
                 'at-leader',
               )}
-              {menuBtn('Play a card', 'Any die · Planning card', () => setTurn({ mode: { kind: 'card' }, dieOwed: true, card: { id: '', played: false, free: false, used: [] } }), noDie, 'at-card')}
+              {menuBtn('Play a card', 'Any die · Planning card', () => setTurn({ mode: { kind: 'card' }, dieOwed: true, card: { id: '', played: false, free: false, used: [] }, face: s.atreidesRoll ? defaultSpend(s.atreidesRoll) ?? undefined : undefined }), noDie, 'at-card')}
               {menuBtn('Desert Power', `No die · ${dp.available ? `${dp.left} available` : 'needs fewer unused dice than the Harkonnen'}`, () => start({ kind: 'dp' }, false), !dp.available && 'Not available — you need fewer unused dice than the Harkonnen', 'at-dp')}
             </div>
             <div className="dc-actions">
@@ -325,8 +347,13 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                 type="button"
                 className="as-btn"
                 disabled={!!noDie}
+                data-testid="at-other"
                 title="Spend a die on something you resolve by hand (e.g. a leader's special action)"
                 onClick={() => {
+                  if (tracked && facesLeft(s).length > 1) {
+                    setMode({ kind: 'spend-any' });
+                    return;
+                  }
                   commit(spendAtreidesDie(s), { headline: 'Atreides action', text: 'Die spent (resolved by hand)' });
                   end(true);
                 }}
@@ -339,6 +366,32 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         );
         break;
       }
+      case 'spend-any':
+        panel = (
+          <>
+            {head('Spend which die?', 'Tap the result of the die you used on the table.')}
+            <div className="at-tools" data-testid="at-spend-any">
+              {facesLeft(s).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  className="as-btn"
+                  onClick={() => {
+                    commit(spendAtreidesDie(s, f), { headline: 'Atreides action', text: `${FACE_NAME[f]} die spent (resolved by hand)` });
+                    end(true);
+                  }}
+                >
+                  {FACE_NAME[f]} ({rollCount(s.atreidesRoll, f)})
+                </button>
+              ))}
+            </div>
+            <div className="dc-actions">
+              <button type="button" className="as-btn" onClick={() => setMode({ kind: 'menu' })}>← Back</button>
+              {cancel}
+            </div>
+          </>
+        );
+        break;
       case 'move': {
         const n = mode.n - mode.done.length;
         panel = (
@@ -439,7 +492,12 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       case 'place':
         panel = (
           <>
-            {head(`Place ${mode.what}`, 'Tap a glowing area — its Atreides editor opens so you can add the pieces.')}
+            {head(
+              `Place ${mode.what}`,
+              mode.left > 1 || mode.done.length > 0
+                ? `Tap a glowing area — its Atreides editor opens so you can add the pieces. ${mode.left} area${mode.left === 1 ? '' : 's'} to go (each a different area).`
+                : 'Tap a glowing area — its Atreides editor opens so you can add the pieces.',
+            )}
             <div className="dc-actions">
               <button type="button" className="as-btn" onClick={() => finish()}>Skip</button>
               {cancel}
@@ -454,9 +512,10 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
             <div className="at-menu" data-testid="at-leader-menu">
               {figureSpecials.map((l) => {
                 const st = leaderSpecialStatus(s, l.leader);
+                const noFace = l.face !== 'desert_power' ? noDieFor(s, l.face) : null;
                 return (
                   <span key={l.leader} style={{ display: 'contents' }}>
-                    {menuBtn(`${l.leader} · ${FACE_LABEL[l.face]}`, l.text, () => takeLeader(l.leader, true), !st.available && st.reason!, `at-leader-${l.leader.split(' ')[0].toLowerCase().replace(/[^a-z]/g, '')}`)}
+                    {menuBtn(`${l.leader} · ${FACE_LABEL[l.face]}`, l.text, () => takeLeader(l.leader, true), (!st.available && st.reason!) || noFace || false, `at-leader-${l.leader.split(' ')[0].toLowerCase().replace(/[^a-z]/g, '')}`)}
                   </span>
                 );
               })}
@@ -502,6 +561,15 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
               card.via
                 ? <>{leaderSpecial(card.via)?.text.split('. Then')[0]} first, then pick the card you play (no extra die). <RuleInfo id="leader-specials" /></>
                 : card.free ? 'Free — no die for this one.' : 'Spends 1 die of any result.',
+            )}
+            {!card.played && !card.free && rollTracked(s) && facesLeft(s).length > 1 && (
+              <div className="seg" role="radiogroup" aria-label="Die to spend" data-testid="at-card-die">
+                {facesLeft(s).map((f) => (
+                  <button key={f} type="button" role="radio" aria-checked={turn?.face === f} className={turn?.face === f ? 'on' : ''} onClick={() => setTurn((t) => (t ? { ...t, face: f } : t))}>
+                    {FACE_NAME[f]}
+                  </button>
+                ))}
+              </div>
             )}
             {!card.played && (
               <select

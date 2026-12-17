@@ -3,6 +3,24 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.32.0] — 2026-12-17
+
+### Added
+- **Enter your Atreides roll** at the start of the action phase (optional — "Skip" keeps the old
+  dice count). The turn menu then opens only the actions your dice allow: Move/Attack need a
+  Strategy die, Move with leaders/Surprise attack a Leadership die, Deploy a Deployment die, Draw
+  2 cards a Mentat die, a leader special its card's result — a House die stands in for any of them
+  (p17–18). Playing a card or "Other" asks which die you spent. Max 2 dice per result (p17).
+- The **Bene Gesserit token** then goes on one of the results with the fewest dice (p33).
+- The You sheet shows your unused dice by result, with **Edit roll** / **Stop tracking results**;
+  the side menu shows "Dice left".
+- **Reports of Traitors** (Harkonnen card) discards your unused House die by itself when your roll
+  is entered, or says it has no effect when you hold none.
+
+### Fixed
+- **Hieregs** places 1 Regular in each of **2** different empty Desert areas: the place step now
+  stays open for the second area instead of completing after the first.
+
 ## [1.31.0] — 2026-12-17
 
 ### Added

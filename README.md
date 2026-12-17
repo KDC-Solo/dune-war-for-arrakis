@@ -124,6 +124,7 @@ install it to your phone/tablet home screen and it works offline at the table.
   out by hand.
 - **Beating the Harkonnen** — strategy tips in the More sheet, each grounded in the rules the AI follows, with the ⓘ for those rules.
 - **Text size** — Small, Normal, Large or Larger in the More sheet, remembered on the device.
+- **Your roll by result** — optionally enter your Atreides dice at the start of the action phase; the turn menu then offers only what they allow.
 - **Keep screen awake** — More sheet toggle that stops the screen sleeping while the app is open (Screen Wake Lock).
 - **Round‑by‑round battle resolver, both directions** — the AI's attacks hand off straight into the
   battle screen, and you can attack adjacent Harkonnen legions yourself (cease any round; taking a

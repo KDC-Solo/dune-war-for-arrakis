@@ -16,6 +16,8 @@ import { Icon, type IconName } from './icons';
 import { RuleInfo } from './RuleInfo';
 import { prescienceRow, prescienceStatus, prescienceCard } from '../engine/prescienceCards';
 import type { Game } from './useGame';
+import { spendAtreidesDie } from '../engine/atreidesTurn';
+import { rollSummary } from '../engine/atreidesDice';
 
 export type MenuKey = 'hk' | 'at' | 'log' | 'more';
 export type MenuSheet = 'turn' | 'you' | 'log' | 'more';
@@ -194,17 +196,24 @@ function AtreidesGlance({ game }: { game: Game }) {
           <button
             type="button"
             aria-label="Atreides dice used −1"
-            disabled={used <= 0}
+            disabled={used <= 0 || !!s.atreidesRoll}
+            title={s.atreidesRoll ? 'Your roll is entered — fix it in the You sheet' : undefined}
             onClick={() => game.edit({ ...s, atreidesDiceUsed: used - 1 }, 'Atreides dice')}
           >−</button>
           <b>{used}/{pool}</b>
           <button
             type="button"
             aria-label="Atreides dice used +1"
-            onClick={() => game.edit({ ...s, atreidesDiceUsed: used + 1 }, 'Atreides dice')}
+            onClick={() => game.edit(s.atreidesRoll ? spendAtreidesDie(s) : { ...s, atreidesDiceUsed: used + 1 }, 'Atreides dice')}
           >+</button>
         </span>
       </div>
+      {s.atreidesRoll && (
+        <div className="sm-line" data-testid="sm-roll">
+          <span className="sm-k">Dice left</span>
+          <span>{rollSummary(s.atreidesRoll)}</span>
+        </div>
+      )}
       <div className="sm-line">
         <span className="sm-k">Desert Power</span>
         <span>{dp.available ? `available · ${dp.left} left` : 'not available'}</span>

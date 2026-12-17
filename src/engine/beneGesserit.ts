@@ -9,7 +9,7 @@
 // If the round ends with a die still unused, the token wasn't used: it comes back to you.
 // (The solo Harkonnen never hold tokens — they take a die instead, see victory.ts, p42.)
 
-import type { GameState } from './state';
+import type { ActionResult, GameState } from './state';
 import { ATREIDES_ACTION_DICE } from './state';
 
 /** Your action dice this round: the 4 dice, plus a Bene Gesserit token placed on the dashboard. */
@@ -32,10 +32,12 @@ export function canPlaceBeneGesserit(s: GameState): boolean {
   );
 }
 
-/** Place 1 token on your dashboard: one more action die this round. */
-export function placeBeneGesserit(s: GameState): GameState {
+/** Place 1 token on your dashboard: one more action die this round. With your roll entered,
+ *  `face` is the result it goes on (one of bgFaces, atreidesDice.ts). */
+export function placeBeneGesserit(s: GameState, face?: ActionResult): GameState {
   if (!canPlaceBeneGesserit(s)) return s;
-  return { ...s, atreidesBgSlotted: true, beneGesserit: { ...s.beneGesserit, atreides: atreidesBgHeld(s) - 1 } };
+  const roll = s.atreidesRoll && face ? { ...s.atreidesRoll, [face]: (s.atreidesRoll[face] ?? 0) + 1 } : s.atreidesRoll;
+  return { ...s, atreidesBgSlotted: true, atreidesRoll: roll, beneGesserit: { ...s.beneGesserit, atreides: atreidesBgHeld(s) - 1 } };
 }
 
 /** Take 1 token from the reserve (a Supremacy milestone); nothing if the reserve is empty. */

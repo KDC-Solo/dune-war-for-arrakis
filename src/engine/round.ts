@@ -225,6 +225,7 @@ export function setupRound(
     atreidesSpentLeaders: [],
     harkonnenBonusDice: 0,
     atreidesDiceUsed: 0,
+    atreidesRoll: undefined,
     actionTurn: "atreides",
     tankTicks: { atreides: 0, harkonnen: 0 },
   };

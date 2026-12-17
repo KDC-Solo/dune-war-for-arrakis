@@ -3,6 +3,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { newGameState } from '../src/engine/newGame';
+import { placeAreas } from '../src/engine/atreidesTurn';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
 import { openNewGame, completeSetupFlow, harkonnenTurn, openSheet } from './helpers';
@@ -725,6 +726,72 @@ function atreidesTurnState(): GameState {
   return s;
 }
 
+test('v2: entering my roll limits the action menu to my dice results (p17–18)', async ({ page }) => {
+  await seed(page, atreidesTurnState());
+  await page.goto('/');
+  const offer = page.getByTestId('roll-offer');
+  await expect(offer).toBeVisible();
+  await expect(page.getByTestId('roll-save')).toBeDisabled();
+  await offer.getByRole('button', { name: 'Strategy +1' }).click();
+  await offer.getByRole('button', { name: 'Strategy +1' }).click();
+  // Only 2 slots per result on the Atreides dashboard.
+  await expect(offer.getByRole('button', { name: 'Strategy +1' })).toBeDisabled();
+  await offer.getByRole('button', { name: 'Mentat +1' }).click();
+  await offer.getByRole('button', { name: 'House +1' }).click();
+  await page.getByTestId('roll-save').click();
+  let st = await readState(page);
+  expect(st.atreidesRoll).toEqual({ strategy: 2, mentat: 1, house: 1 });
+  // Bene Gesserit token: only on a result with the fewest dice (Leadership or Deployment, 0 each).
+  await expect(page.getByTestId('bg-place-leadership')).toBeVisible();
+  await expect(page.getByTestId('bg-place-strategy')).toHaveCount(0);
+  await page.getByTestId('bg-place-deployment').click();
+  await page.getByTestId('at-open').click();
+  await expect(page.getByTestId('at-roll-left')).toHaveText('2 Strategy · 1 Deployment · 1 Mentat · 1 House');
+  await expect(page.getByTestId('at-move-leaders')).toContainText('Leadership (House die)');
+  await page.getByTestId('at-mentat').click();
+  st = await readState(page);
+  expect(st.atreidesRoll?.mentat).toBe(0);
+  expect(st.atreidesDiceUsed).toBe(1);
+
+  // No Deployment or House die left: Deploy is closed, with the reason.
+  const s2 = atreidesTurnState();
+  s2.atreidesRoll = { strategy: 2, mentat: 2 };
+  await seed(page, s2);
+  await page.reload();
+  await expect(page.getByTestId('roll-offer')).toHaveCount(0);
+  await page.getByTestId('at-open').click();
+  await expect(page.getByTestId('at-deploy')).toBeDisabled();
+  await expect(page.getByTestId('at-deploy')).toContainText('No Deployment or House die left');
+  // "Other" asks which die was spent.
+  await page.getByTestId('at-other').click();
+  await page.getByTestId('at-spend-any').getByRole('button', { name: /Mentat/ }).click();
+  st = await readState(page);
+  expect(st.atreidesRoll).toEqual({ strategy: 2, mentat: 1 });
+});
+
+test('v2: Hieregs places 1 Regular in each of 2 different empty desert areas, then Desert Power', async ({ page }) => {
+  const s = atreidesTurnState();
+  await seed(page, s);
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-card').click();
+  await page.getByTestId('at-card-pick').selectOption('hieregs');
+  await page.getByTestId('at-card-play').click();
+  const tools = page.getByTestId('at-card-tools');
+  await tools.getByRole('button', { name: 'Place 1 Regular in each of 2 areas' }).click();
+  const [a, b] = [...placeAreas(s, 'empty-desert')];
+  await page.locator(`path[data-area="${a}"]`).dispatchEvent('click');
+  await expect(page.locator('.area-sheet')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Still placing: one area to go, and not the same one again.
+  await expect(page.getByTestId('at-turn')).toContainText('1 area to go');
+  await page.locator(`path[data-area="${b}"]`).dispatchEvent('click');
+  await expect(page.locator('.area-sheet')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('at-card-tools')).toContainText('✓ Place 1 Regular in each of 2 areas');
+  await expect(page.getByTestId('at-card-tools')).toContainText('Desert Power');
+});
+
 test('v2: Your action → Move glows my legions, moves part of one and spends the die', async ({ page }) => {
   await seed(page, atreidesTurnState());
   await page.goto('/');
@@ -878,6 +945,8 @@ test('v2: the action phase alternates turns, and the phase advance leads only wh
   await seed(page, s);
   await page.goto('/');
   const panel = page.getByTestId('task-panel');
+  // The optional roll entry opens the phase; skip it (dice are only counted).
+  await page.getByTestId('roll-skip').click();
   // Your turn: one primary action; the Harkonnen dice wait; "Actions done" is a quiet side door.
   await expect(panel).toContainText('Your turn · Atreides');
   await expect(panel).not.toContainText('Roll');
@@ -1022,7 +1091,9 @@ test('v2: a Bene Gesserit token placed at the start of the phase is a 5th die', 
   s.targetSietchId = 'gara_kulon';
   await seed(page, s);
   await page.goto('/');
-  // A new game gives you 1 token (setup step 16); your first turn offers to place it.
+  // A new game gives you 1 token (setup step 16); your first turn offers to place it (after the
+  // optional roll entry, skipped here).
+  await page.getByTestId('roll-skip').click();
   await expect(page.getByTestId('bg-offer')).toContainText('you hold 1');
   await page.getByTestId('bg-place').click();
   await expect(page.getByTestId('bg-offer')).toHaveCount(0);

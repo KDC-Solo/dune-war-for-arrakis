@@ -322,6 +322,9 @@ export interface GameState {
    *  save-compatibility — absent means 0. The pool is atreidesDicePool: the 4 dice, plus a placed
    *  Bene Gesserit token (beneGesserit.ts). */
   atreidesDiceUsed?: number;
+  /** Your UNUSED action dice by result, when you entered your roll (atreidesDice.ts, p17). Absent
+   *  = not tracked (the app only counts dice). Reset by setupRound. */
+  atreidesRoll?: Partial<Record<ActionResult, number>>;
   /** Whose action turn it is in the Action Resolution phase (p17: alternate, Atreides first; solo
    *  p38: one Harkonnen die after each Atreides turn). Reset by setupRound. Optional for
    *  save-compatibility — absent means the Atreides. */

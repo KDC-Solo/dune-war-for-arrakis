@@ -1404,3 +1404,10 @@ html[data-ui='v2'] body {
 .more-rows .seg button { border: 0; border-radius: 0; margin: 0; padding: 0.5rem 0.2rem; min-height: 2.6rem; justify-content: center; background: transparent; font-weight: 600; }
 .more-rows .seg button + button { border-left: 1px solid var(--line); }
 .more-rows .seg button.on { background: var(--ink); color: var(--sand-0); }
+
+/* Atreides roll entry (AtreidesRoll.tsx) */
+.roll-editor { display: flex; flex-direction: column; gap: 0.5rem; }
+.roll-faces { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; }
+.roll-face { display: flex; align-items: center; gap: 0.4rem; }
+.roll-name { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 6.5rem; font-size: 0.9rem; }
+.ys-roll { display: flex; flex-direction: column; gap: 0.4rem; width: 100%; }

@@ -234,6 +234,12 @@ export const RULES = {
       'When an Atreides legion ends its move in (or advances into) a station\'s area, remove the station, reveal its symbol and advance that prescience marker 1 step.',
     source: 'Rulebook p31 — Ecological Testing Stations',
   },
+  'atreides-roll': {
+    title: 'Your action dice',
+    body:
+      'Roll your 4 Action dice and place them on your dashboard by result. It has 2 slots per result: a 3rd die of the same result must be changed to another result, choosing those with the most free slots first. Each action spends a die showing its result; a House die counts as any result. Playing a Planning card spends any die. If you enter your roll, the app offers only the actions your dice allow.',
+    source: 'Rulebook p17 — Action Resolution, Action Turns; p18 — House Action (Atreides)',
+  },
   'bene-gesserit-atreides': {
     title: 'Your Bene Gesserit tokens',
     body:

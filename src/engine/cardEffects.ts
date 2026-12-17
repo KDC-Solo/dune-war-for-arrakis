@@ -570,9 +570,26 @@ const CARD_STEPS: Record<string, CardBuilder> = {
       "Shuffle 1 revealed Prescience card back into the deck — Mahdi picks the one whose ongoing effect helps the Atreides most (extra dice or combat bonuses first).",
     ),
   ],
-  reports_of_traitors: () => [
-    manual("Discard 1 of your opponent's unused Action dice showing a House result."),
-  ],
+  reports_of_traitors: (s) => {
+    // With your roll entered the app knows whether you hold an unused House die (atreidesDice.ts).
+    if (!s.atreidesRoll) return [manual("Discard 1 of your opponent's unused Action dice showing a House result.")];
+    if ((s.atreidesRoll.house ?? 0) <= 0)
+      return [manual("The Atreides hold no unused House die — this card has no effect (Reinforcements deck).")];
+    return [
+      {
+        text: "The Atreides discard 1 unused House die (removed from your dice).",
+        auto: true,
+        apply: (st) =>
+          (st.atreidesRoll?.house ?? 0) > 0
+            ? {
+                ...st,
+                atreidesRoll: { ...st.atreidesRoll, house: (st.atreidesRoll!.house ?? 0) - 1 },
+                atreidesDiceUsed: (st.atreidesDiceUsed ?? 0) + 1,
+              }
+            : st,
+      },
+    ];
+  },
   sardaukar_pogrom: (s) => {
     if (sardaukarLegionAreas(s).length === 0)
       return [

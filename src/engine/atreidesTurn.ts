@@ -3,7 +3,8 @@
 // land, and per-card shortcuts. The player still decides everything — these only narrow the
 // board to the legal taps and apply the bookkeeping (die spent, token placed, worm moved).
 
-import type { GameState, Legion } from './state';
+import type { ActionResult, GameState, Legion } from './state';
+import { takeFromRoll } from './atreidesDice';
 import { emptyLegion, unitCount } from './state';
 import { atreidesDicePool } from './beneGesserit';
 import { ADJACENCY, AREAS } from './board';
@@ -120,9 +121,10 @@ export function moveSandworm(s: GameState, from: string, to: string): GameState 
   };
 }
 
-/** Spend 1 Atreides action die (capped at the 4 dice). */
-export function spendAtreidesDie(s: GameState): GameState {
-  return { ...s, atreidesDiceUsed: Math.min(atreidesDicePool(s) + 1, (s.atreidesDiceUsed ?? 0) + 1) };
+/** Spend 1 Atreides action die (capped at the pool). With your roll entered, `face` says which
+ *  result it was (default: the most plentiful, House last — see atreidesDice.ts). */
+export function spendAtreidesDie(s: GameState, face?: ActionResult): GameState {
+  return takeFromRoll({ ...s, atreidesDiceUsed: Math.min(atreidesDicePool(s) + 1, (s.atreidesDiceUsed ?? 0) + 1) }, face);
 }
 
 export const atreidesDiceLeft = (s: GameState): number => Math.max(0, atreidesDicePool(s) - (s.atreidesDiceUsed ?? 0));
@@ -135,7 +137,8 @@ export type PlaceWhere = 'empty-desert' | 'sietch' | 'free-plateau' | 'legion';
 export type CardTool =
   | { kind: 'move'; n: number; filter?: LegionFilter }
   | { kind: 'attack'; surprise?: boolean; filter?: LegionFilter }
-  | { kind: 'place'; where: PlaceWhere; what: string }
+  /** `n`: how many separate areas (default 1), e.g. Hieregs: 1 Regular in each of 2 areas. */
+  | { kind: 'place'; where: PlaceWhere; what: string; n?: number }
   | { kind: 'deploy-token' }
   /** Deploy a token + a Leader in a sietch (Chani: draw 2 tokens and keep 1). */
   | { kind: 'deploy'; draw2?: boolean }
@@ -174,7 +177,7 @@ export const ATREIDES_CARD_TOOLS: Record<string, CardTool[]> = {
   crysknife: [{ kind: 'move', n: 1, filter: { fedaykin: true } }],
   cielagos_piping_message: [{ kind: 'deploy-token' }],
   jubba_cloaks: [{ kind: 'move', n: 1, filter: { leader: true, desert: true } }, PLAY],
-  hieregs: [{ kind: 'place', where: 'empty-desert', what: '1 Regular (twice)' }, DP],
+  hieregs: [{ kind: 'place', where: 'empty-desert', what: '1 Regular', n: 2 }, DP],
   stillsuits: [{ kind: 'move', n: 1, filter: { desert: true } }],
   i_am_stilgar_the_fremen: [{ kind: 'place', where: 'free-plateau', what: 'Stilgar + 2 Elites + 1 Regular' }],
   sandtides: [DP],
@@ -207,7 +210,7 @@ export function toolLabel(t: CardTool): string {
     case 'attack':
       return `${t.surprise ? 'Surprise attack' : 'Attack'}${t.filter?.leader ? ' (legion with a Leader)' : ''}`;
     case 'place':
-      return `Place ${t.what}`;
+      return t.n && t.n > 1 ? `Place ${t.what} in each of ${t.n} areas` : `Place ${t.what}`;
     case 'deploy-token':
       return 'Place 1 Deployment token in a sietch';
     case 'deploy':

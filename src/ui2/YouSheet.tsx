@@ -16,6 +16,9 @@ import { scoutingBanned } from '../engine/imperiumBans';
 import { desertPowerStatus } from '../engine/round';
 import { atreidesFigureTally } from '../engine/figureBudget';
 import { atreidesDicePool, atreidesBgHeld, canPlaceBeneGesserit, placeBeneGesserit } from '../engine/beneGesserit';
+import { bgFaces, clearAtreidesRoll, rollSummary, rollTracked, setAtreidesRoll } from '../engine/atreidesDice';
+import { spendAtreidesDie } from '../engine/atreidesTurn';
+import { RollEditor } from './AtreidesRoll';
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../engine/atreidesCards';
 import { areaLabel } from '../ui/describeAction';
 import { useConfirm } from './Confirm';
@@ -100,17 +103,19 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
             <button
               type="button"
               aria-label="Atreides dice used −1"
-              disabled={(s.atreidesDiceUsed ?? 0) <= 0}
+              disabled={(s.atreidesDiceUsed ?? 0) <= 0 || rollTracked(s)}
+              title={rollTracked(s) ? 'Your roll is entered — fix it with “Edit roll” below' : undefined}
               onClick={() => game.edit({ ...s, atreidesDiceUsed: (s.atreidesDiceUsed ?? 0) - 1 }, 'Atreides dice')}
             >−</button>
             <b>{s.atreidesDiceUsed ?? 0}/{atreidesDicePool(s)}</b>
             <button
               type="button"
               aria-label="Atreides dice used +1"
-              onClick={() => game.edit({ ...s, atreidesDiceUsed: (s.atreidesDiceUsed ?? 0) + 1 }, 'Atreides dice')}
+              onClick={() => game.edit(rollTracked(s) ? spendAtreidesDie(s) : { ...s, atreidesDiceUsed: (s.atreidesDiceUsed ?? 0) + 1 }, 'Atreides dice')}
             >+</button>
           </span>
         </label>
+        <RollRow game={game} />
         {(() => {
           const dp = desertPowerStatus(s);
           return (
@@ -149,7 +154,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
           {s.atreidesBgSlotted && ' · 1 on your dashboard this round'}
         </span>
         {canPlaceBeneGesserit(s) && (
-          <button type="button" className="as-btn" data-testid="bg-place-sheet" onClick={() => commit(placeBeneGesserit(s), { headline: 'Bene Gesserit token placed', text: 'An extra action die this round' })}>
+          <button type="button" className="as-btn" data-testid="bg-place-sheet" onClick={() => commit(placeBeneGesserit(s, bgFaces(s)[0]), { headline: 'Bene Gesserit token placed', text: 'An extra action die this round' })}>
             Place on dashboard
           </button>
         )}
@@ -329,5 +334,45 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
       </select>
       {refCard && <p className="ys-cardtext">{refCard.text}</p>}
     </>
+  );
+}
+
+/** Your roll by result (optional): enter it, fix it, or stop tracking results. */
+function RollRow({ game }: { game: Game }) {
+  const { s } = game;
+  const [editing, setEditing] = useState(false);
+  const left = Math.max(0, atreidesDicePool(s) - (s.atreidesDiceUsed ?? 0));
+  const tracked = rollTracked(s);
+  if (s.phase !== 'action_resolution') return null;
+  return (
+    <div className="ys-roll" data-testid="ys-roll">
+      <span className="g-detail">
+        {tracked ? <>Unused dice: <b>{rollSummary(s.atreidesRoll)}</b></> : 'Results not entered — the app only counts your dice.'}{' '}
+        <RuleInfo id="atreides-roll" />
+      </span>
+      {editing ? (
+        <RollEditor
+          initial={s.atreidesRoll}
+          total={left}
+          onSave={(r) => {
+            game.edit(setAtreidesRoll(s, r), 'Atreides roll');
+            setEditing(false);
+          }}
+          onSkip={() => setEditing(false)}
+          skipLabel="Cancel"
+        />
+      ) : (
+        <div className="dc-actions">
+          <button type="button" className="as-btn" data-testid="ys-roll-edit" disabled={left === 0} onClick={() => setEditing(true)}>
+            {tracked ? 'Edit roll' : 'Enter my roll'}
+          </button>
+          {tracked && (
+            <button type="button" className="as-btn" onClick={() => game.edit(clearAtreidesRoll(s), 'Atreides roll')}>
+              Stop tracking results
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

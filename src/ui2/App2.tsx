@@ -61,6 +61,8 @@ import { MoveSplit } from './MoveSplit';
 import { HarkonnenTips } from './HarkonnenTips';
 import { TEXT_SIZES, applyTextSize, readTextSize, type TextSize } from './textSize';
 import { readKeepAwake, saveKeepAwake, useKeepAwake, wakeLockAvailable } from './wakeLock';
+import { FACE_NAME, bgFaces, rollTracked, setAtreidesRoll } from '../engine/atreidesDice';
+import { RollEditor } from './AtreidesRoll';
 import { exportState, importState, importLog, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
 import { setSoundEnabled, soundEnabled } from '../ui/sound';
 
@@ -145,6 +147,8 @@ export function App2() {
   const [textSize, setTextSize] = useState<TextSize>(readTextSize);
   useEffect(() => applyTextSize(textSize), [textSize]);
   const [keepAwake, setKeepAwake] = useState(readKeepAwake);
+  /** Round in which you chose not to enter your Atreides roll (the offer stays closed). */
+  const [rollSkipped, setRollSkipped] = useState<number | null>(null);
   const awakeHeld = useKeepAwake(keepAwake);
   const [sound, setSound] = useState(soundEnabled());
   const fullscreen = useFullscreen();
@@ -753,18 +757,34 @@ export function App2() {
     if (turn === 'atreides') {
       // The Bene Gesserit offer is only open before your first action: show the whole panel then
       // (a phone otherwise folds your turn to the strip and the offer would go unseen).
-      const bgOffer = canPlaceBeneGesserit(s);
+      // Enter your roll first (p17: roll, place the dice, then Bene Gesserit tokens).
+      const rollOffer =
+        !rollTracked(s) && (s.atreidesDiceUsed ?? 0) === 0 && (s.harkonnenDiceUsed ?? 0) === 0 && rollSkipped !== s.round;
+      const bgOffer = !rollOffer && canPlaceBeneGesserit(s);
       // A revealed action-phase prescience card you can claim now opens the whole step too.
       const pcReady = prescienceRow(s).some((id) => prescienceCard(id)?.phase === 'action' && prescienceStatus(s, id).state === 'met');
       return {
-        key: bgOffer ? 'turn-atreides-bg' : pcReady ? 'turn-atreides-pc' : 'turn-atreides',
+        key: rollOffer ? 'turn-atreides-roll' : bgOffer ? 'turn-atreides-bg' : pcReady ? 'turn-atreides-pc' : 'turn-atreides',
         tone: 'atreides',
         title: guide.now,
-        compact: !bgOffer && !pcReady,
+        compact: !rollOffer && !bgOffer && !pcReady,
         strip: takeAction(true),
         body: (
           <>
             {head}
+            {rollOffer && (
+              <div className="bg-offer" data-testid="roll-offer">
+                <span className="g-detail">
+                  <b>Your roll</b> — enter your {atreidesDicePool(s)} Action dice by result, and the app offers only
+                  the actions they allow (optional).
+                </span>
+                <RollEditor
+                  total={Math.max(0, atreidesDicePool(s) - (s.atreidesDiceUsed ?? 0))}
+                  onSave={(r) => commit(setAtreidesRoll(s, r), { headline: 'Atreides roll', text: Object.entries(r).filter(([, n]) => n).map(([f, n]) => `${n} ${FACE_NAME[f as keyof typeof FACE_NAME]}`).join(' · '), quiet: true })}
+                  onSkip={() => setRollSkipped(s.round)}
+                />
+              </div>
+            )}
             {bgOffer && (
               <div className="bg-offer" data-testid="bg-offer">
                 <span className="g-detail">
@@ -772,14 +792,30 @@ export function App2() {
                   place 1 on your dashboard, on the result with the fewest of your dice: an extra die
                   this round. <RuleInfo id="bene-gesserit-atreides" />
                 </span>
-                <button
-                  type="button"
-                  className="as-btn"
-                  data-testid="bg-place"
-                  onClick={() => commit(placeBeneGesserit(s), { headline: 'Bene Gesserit token placed', text: `An extra action die this round (${atreidesDicePool(s) + 1} dice)` })}
-                >
-                  Place Bene Gesserit token
-                </button>
+                {rollTracked(s) ? (
+                  <div className="dc-actions">
+                    {bgFaces(s).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        className="as-btn"
+                        data-testid={`bg-place-${f}`}
+                        onClick={() => commit(placeBeneGesserit(s, f), { headline: 'Bene Gesserit token placed', text: `An extra ${FACE_NAME[f]} die this round` })}
+                      >
+                        Place on {FACE_NAME[f]}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="as-btn"
+                    data-testid="bg-place"
+                    onClick={() => commit(placeBeneGesserit(s), { headline: 'Bene Gesserit token placed', text: `An extra action die this round (${atreidesDicePool(s) + 1} dice)` })}
+                  >
+                    Place Bene Gesserit token
+                  </button>
+                )}
               </div>
             )}
             {takeAction(false)}

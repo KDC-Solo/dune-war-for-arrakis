@@ -45,8 +45,12 @@ test('mobile: a full round plays through the guide bar without sideways scroll',
   await page.getByRole('button', { name: 'Start Round 1' }).click();
   await page.getByRole('button', { name: /Vehicles placed/ }).click();
 
-  // Your turn opens the phase. A new game holds 1 Bene Gesserit token, so the first turn opens
-  // unfolded with the offer to place it (later turns fold to the turn strip).
+  // Your turn opens the phase with the optional roll entry (skipped here). A new game holds 1 Bene
+  // Gesserit token, so the first turn stays unfolded with the offer to place it (later turns fold
+  // to the turn strip).
+  await expect(page.getByTestId('roll-offer')).toBeVisible();
+  await expectNoSidewaysScroll(page, 'roll entry');
+  await page.getByTestId('roll-skip').click();
   await expect(page.getByTestId('bg-offer')).toBeVisible();
   await expect(page.getByTestId('turn-strip')).toHaveCount(0);
   // The round-at-a-glance block is for the docked panel only; the phone keeps the room for the map.
