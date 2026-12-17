@@ -47,7 +47,7 @@ import type { Game } from './useGame';
 type Mode =
   | { kind: 'menu' }
   | { kind: 'move'; n: number; done: string[]; filter: LegionFilter; label: string }
-  | { kind: 'attack'; surprise: boolean; filter: LegionFilter; from: string | null; battleLanguage?: boolean }
+  | { kind: 'attack'; surprise: boolean; filter: LegionFilter; from: string | null; battleLanguage?: boolean; warPlan?: boolean }
   | { kind: 'deploy'; leader: string; tokenOnly?: boolean; draw2?: boolean }
   | { kind: 'leader-pick' }
   | { kind: 'dp' }
@@ -90,7 +90,7 @@ const optionLabel = (c: (typeof ALL_CARDS)[number]) => `${c.name}${VARIANT[c.id.
 
 export interface AtreidesTurnHost {
   startMove: (pick: MovePick) => void;
-  startBattle: (attacker: string, defender: string, surprise: boolean, battleLanguage?: boolean) => void;
+  startBattle: (attacker: string, defender: string, surprise: boolean, battleLanguage?: boolean, warPlan?: boolean) => void;
   openArea: (area: string, edit?: 'atreides') => void;
   openPrescience: () => void;
   toast: (msg: string) => void;
@@ -188,7 +188,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
           return true;
         }
         commit(charge(s), { headline: mode.surprise ? 'Atreides surprise attack' : 'Atreides attack', text: `${areaLabel(mode.from)} → ${areaLabel(id)}`, quiet: true });
-        host.startBattle(mode.from, id, mode.surprise, mode.battleLanguage);
+        host.startBattle(mode.from, id, mode.surprise, mode.battleLanguage, mode.warPlan);
         finish();
         return true;
       }
@@ -253,7 +253,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       case 'move':
         return setMode({ kind: 'move', n: t.n, done: [], filter: t.filter ?? {}, label: toolLabel(t) });
       case 'attack':
-        return setMode({ kind: 'attack', surprise: !!t.surprise, filter: t.filter ?? {}, from: null, battleLanguage: turn?.card?.id === 'battle_language' });
+        return setMode({ kind: 'attack', surprise: !!t.surprise, filter: t.filter ?? {}, from: null, battleLanguage: turn?.card?.id === 'battle_language', warPlan: turn?.card?.id === 'war_plan' });
       case 'place':
         return setMode({ kind: 'place', where: t.where, what: t.what, left: t.n ?? 1, done: [] });
       case 'deploy-token':

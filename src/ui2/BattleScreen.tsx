@@ -72,6 +72,7 @@ export function BattleScreen({
   attackerFaction = 'harkonnen',
   initialSurprise = false,
   initialBattleLanguage = false,
+  initialWarPlan = false,
   onClose,
 }: {
   game: Game;
@@ -85,6 +86,8 @@ export function BattleScreen({
   initialSurprise?: boolean;
   /** Pre-tick Battle Language (the attack came from that card): Harkonnen max 4 dice in round 1. */
   initialBattleLanguage?: boolean;
+  /** Pre-tick War Plan (the attack came from that card): +1 Atreides Combat die every round. */
+  initialWarPlan?: boolean;
   /** `revealAt`: a victorious Harkonnen legion advanced onto a wormsign there — open that area
    *  so the token is revealed at once (p30, "even if it advances after a victorious battle"). */
   onClose: (revealAt?: string) => void;
@@ -117,6 +120,8 @@ export function BattleScreen({
   const [session, setSession] = useState<BattleSession | null>(null);
   const [surprise, setSurprise] = useState(initialSurprise);
   const [battleLanguage, setBattleLanguage] = useState(initialBattleLanguage);
+  /** War Plan: "If a battle starts, gain 1 Combat die during each battle round" (Atreides only). */
+  const [warPlan, setWarPlan] = useState(initialWarPlan);
   /** Battle Language only exists for the Atreides player; the cap lives on the session's context
    *  so it can still be ticked once round 1's dice are shown (nothing is rolled yet). */
   const toggleBattleLanguage = (on: boolean) => {
@@ -313,7 +318,8 @@ export function BattleScreen({
             // The Atreides side may discard planning cards from hand for +1 die each (cap 6).
             const atkIsAt = attackerFaction === 'atreides';
             const atBase = atkIsAt ? setup.attackerDice : setup.defenderDice;
-            const atDice = Math.min(6, atBase + atCards);
+            const atBonus = atkIsAt && warPlan ? 1 : 0;
+            const atDice = Math.min(6, atBase + atBonus + atCards);
             const attackerDice = atkIsAt ? atDice : setup.attackerDice;
             const defenderDice = atkIsAt ? setup.defenderDice : atDice;
             const banned = !!session.ctx.landsraadBan;
@@ -337,9 +343,16 @@ export function BattleScreen({
                   <RuleInfo id="battle-language" />
                 </label>
               )}
+              {atkIsAt && (
+                <label className="bs-surprise" data-testid="bs-war-plan">
+                  <input type="checkbox" checked={warPlan} onChange={(e) => setWarPlan(e.target.checked)} />
+                  War Plan played — +1 Combat die for you every round of this battle (max 6)
+                  <RuleInfo id="war-plan" />
+                </label>
+              )}
               <div className="bs-rollrow atreides">
                 <strong>Your planning cards</strong>
-                <Count label="Discards" value={atCards} onChange={setAtCards} max={Math.max(0, 6 - atBase)} />
+                <Count label="Discards" value={atCards} onChange={setAtCards} max={Math.max(0, 6 - atBase - atBonus)} />
                 <span className="bs-note">+1 die each — discard them from your hand</span>
                 <RuleInfo id="hand-discards" />
               </div>
@@ -347,7 +360,7 @@ export function BattleScreen({
                 Roll <b>{attackerDice}</b> {atkName} and <b>{defenderDice}</b> {defName} dice, then enter the results:
               </p>
               <p className="bs-note bs-hintline">
-                Dice = units in the legion + discarded cards, max 6. Leaders add no dice — each converts 1 ✴ Special
+                Dice = units in the legion + discarded cards{atBonus ? ' (+1 War Plan for you)' : ''}, max 6. Leaders add no dice — each converts 1 ✴ Special
                 you roll into its combat strip (a generic Naib/Bashar = 1 hit).
                 {defenseRank ? ` The defender rolls +${defenseRank} for the ${defenderFaction === 'atreides' ? 'sietch' : 'settlement'} rank.` : ''}
                 {setup.surprise ? ' Surprise attack: the attacker gets 1 extra ✴ Special this round — the app adds it, so enter only the dice.' : ''}

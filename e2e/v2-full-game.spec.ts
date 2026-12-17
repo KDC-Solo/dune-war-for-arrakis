@@ -792,6 +792,25 @@ test('v2: Hieregs places 1 Regular in each of 2 different empty desert areas, th
   await expect(page.getByTestId('at-card-tools')).toContainText('Desert Power');
 });
 
+test('v2: War Plan gives the Atreides +1 Combat die in every battle round', async ({ page }) => {
+  await seed(page, atreidesTurnState());
+  await page.goto('/');
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-card').click();
+  await page.getByTestId('at-card-pick').selectOption('war_plan');
+  await page.getByTestId('at-card-play').click();
+  await page.getByTestId('at-card-tools').getByRole('button', { name: /Attack/ }).click();
+  await page.locator('path[data-area="s1_11"]').dispatchEvent('click');
+  await page.locator('path[data-area="s1_12"]').dispatchEvent('click');
+  const bs = page.locator('.battle-screen');
+  await bs.getByRole('button', { name: /Begin battle/ }).click();
+  await expect(bs.getByTestId('bs-war-plan').locator('input')).toBeChecked();
+  // 3 units + 1 War Plan = 4 dice for the Atreides.
+  await expect(bs).toContainText('Roll 4 Atreides');
+  await bs.getByTestId('bs-war-plan').locator('input').uncheck();
+  await expect(bs).toContainText('Roll 3 Atreides');
+});
+
 test('v2: Your action → Move glows my legions, moves part of one and spends the die', async ({ page }) => {
   await seed(page, atreidesTurnState());
   await page.goto('/');

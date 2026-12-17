@@ -326,7 +326,7 @@ export function App2() {
     setBattlePair({ atk: directive.attacker, def: defArea, faction: 'harkonnen' });
     setDirective(null);
   };
-  const [battlePair, setBattlePair] = useState<{ atk: string; def: string; faction: 'harkonnen' | 'atreides'; surprise?: boolean; battleLanguage?: boolean } | null>(null);
+  const [battlePair, setBattlePair] = useState<{ atk: string; def: string; faction: 'harkonnen' | 'atreides'; surprise?: boolean; battleLanguage?: boolean; warPlan?: boolean } | null>(null);
   // Your action turn ended: hand the turn to the Harkonnen once this render's commits have landed
   // (the action's own commit and the hand-off are separate undo steps).
   const [turnHandoff, setTurnHandoff] = useState(false);
@@ -359,7 +359,7 @@ export function App2() {
   const [areaEdit, setAreaEdit] = useState<'atreides' | null>(null);
   const atTurn = useAtreidesTurn(game, {
     startMove: (pick) => setMovePick(pick),
-    startBattle: (atk, def, surprise, battleLanguage) => setBattlePair({ atk, def, faction: 'atreides', surprise, battleLanguage }),
+    startBattle: (atk, def, surprise, battleLanguage, warPlan) => setBattlePair({ atk, def, faction: 'atreides', surprise, battleLanguage, warPlan }),
     openArea: (id, edit) => {
       setAreaEdit(edit ?? null);
       setAreaOpen(id);
@@ -1262,6 +1262,7 @@ export function App2() {
           attackerFaction={battlePair.faction}
           initialSurprise={battlePair.surprise}
           initialBattleLanguage={battlePair.battleLanguage}
+          initialWarPlan={battlePair.warPlan}
           onClose={(revealAt) => {
             if (battlePair.faction === 'harkonnen') setHkTurnOver(true);
             setBattlePair(null);

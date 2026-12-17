@@ -144,6 +144,12 @@ export const RULES = {
       'Each of your Named Leader cards sits on the dashboard box of one die result. When you spend a matching die (a House die counts as any result), you may take that leader\'s special action instead of a standard one — unless the leader is in the Regeneration Tank. Once it is fully executed, flip the card facedown: it is spent until the start of the next round. Gurney Halleck and the Naibs have none; the Wild Maker\'s sits on the Desert Power box.',
     source: 'Rulebook p18–19 — Named Leader Special Actions; Atreides Leader cards',
   },
+  'war-plan': {
+    title: 'War Plan',
+    body:
+      'House Atreides card: move or attack with any legion. If a battle starts, you gain 1 Combat die in every round of that battle — on top of your units and any Planning cards you discard, but never more than 6 dice in total.',
+    source: 'House Atreides Planning card "War Plan"; Rulebook p24 — Battle Sequence ("not possible … to roll more than 6 Combat dice")',
+  },
   'battle-language': {
     title: 'Battle Language',
     body:

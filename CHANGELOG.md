@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.36.0] — 2026-12-17
+
+### Fixed
+- **War Plan** now gives you +1 Combat die in every round of the battle it starts ("If a battle
+  starts, gain 1 Combat die during each battle round"), still capped at 6. An attack from the
+  card ticks it on the battle screen; the box can also be ticked by hand for an attack you started
+  another way.
+
 ## [1.35.0] — 2026-12-17
 
 ### Fixed
