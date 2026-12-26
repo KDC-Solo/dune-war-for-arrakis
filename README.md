@@ -152,6 +152,8 @@ install it to your phone/tablet home screen and it works offline at the table.
 ## Experimental: the Muad'Dib bot
 
 > **Not in the app yet.** This is engine code and a simulator on the `feat/muaddib-bot` branch.
+> Each push there goes to the [beta site](https://solo.kdc.sh/dune-war-for-arrakis-beta/), which
+> keeps its saved games apart from the live app's.
 
 *Muad'Dib* is a fan-made solo mode that turns the table around: **you play the Harkonnen and a bot
 plays the Atreides**. It is not an official mode. The bot follows playtest rules v0.2: each turn it

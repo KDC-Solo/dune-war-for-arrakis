@@ -1,0 +1,37 @@
+name: Deploy beta
+
+# Publishes the Muad'Dib branch to https://solo.kdc.sh/dune-war-for-arrakis-beta/
+# It is the "beta" branch deployment of the same Pages project, so it cannot touch the live site.
+on:
+  push:
+    branches: [feat/muaddib-bot]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-beta
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run
+      - name: Build (separate storage, beta label)
+        run: npm run build
+        env:
+          BETA: '1'
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=dune-war-for-arrakis --branch=beta

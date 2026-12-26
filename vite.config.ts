@@ -3,16 +3,33 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json';
 
+// BETA=1 builds the beta site (solo.kdc.sh/dune-war-for-arrakis-beta, see beta.yml). It shares a
+// domain with the live app, and so its localStorage: every 'dwfa.*' key becomes 'dwfa-beta.*', so
+// neither site can read or overwrite the other's games and settings.
+const BETA = process.env.BETA === '1';
+const version = BETA ? `${pkg.version}-beta${process.env.GITHUB_SHA ? `.${process.env.GITHUB_SHA.slice(0, 7)}` : ''}` : pkg.version;
+const betaStorage = {
+  name: 'beta-storage-keys',
+  enforce: 'pre' as const,
+  transform: (code: string, id: string) =>
+    /\/src\/.*\.tsx?$/.test(id) && code.includes("'dwfa.") ? { code: code.replaceAll("'dwfa.", "'dwfa-beta."), map: null } : null,
+};
+const betaTitle = {
+  name: 'beta-title',
+  transformIndexHtml: (html: string) => html.replace('<title>', '<title>BETA · ').replace('</title>', '</title>\n    <meta name="robots" content="noindex" />'),
+};
+
 // Vite app config. The pure-TS engine lives in src/engine and is consumed by the UI in src/ui.
 export default defineConfig({
   root: '.',
   // Relative asset paths so the production build also works when dist/index.html is opened
   // directly (file://), not just when served. Dev still requires `npm run dev`.
   base: './',
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(version) },
   // Vitest covers the unit suites only; e2e/*.spec.ts belongs to Playwright.
   test: { include: ['src/**/*.test.ts'] },
   plugins: [
+    ...(BETA ? [betaStorage, betaTitle] : []),
     react(),
     // PWA: installable + offline at the table (replaces the scrapped Capacitor plan). The service
     // worker precaches the built assets and auto-updates on new deploys.
@@ -23,8 +40,8 @@ export default defineConfig({
       workbox: { navigateFallbackDenylist: [/^\/v2\//] },
       includeAssets: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon.ico', 'favicon-32.png'],
       manifest: {
-        name: 'Dune: War for Arrakis — Solo Companion',
-        short_name: 'DWFA Solo',
+        name: `Dune: War for Arrakis — Solo Companion${BETA ? ' (beta)' : ''}`,
+        short_name: BETA ? 'DWFA Beta' : 'DWFA Solo',
         description:
           'Runs the Mahdi solo-mode Harkonnen AI for Dune: War for Arrakis. You play Atreides on the physical board; the app decides the Harkonnen actions.',
         theme_color: '#8b1f30',
