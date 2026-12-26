@@ -258,6 +258,9 @@ export interface BrainPlan {
 // ---------------------------------------------------------------------------
 
 export interface GameState {
+  /** Set only in a Muad'Dib game (the player is the Harkonnen): the bot's own pieces and the turn
+   *  being worked through (muaddib/live.ts). */
+  muad?: import('./muaddib/live').MuadGame;
   round: number;
   phase: RoundPhase;
 

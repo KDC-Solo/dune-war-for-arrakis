@@ -10,8 +10,7 @@
 import { AREAS } from '../board';
 import { applyHarkonnenAction } from '../applyAction';
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../atreidesCards';
-import { atreidesBgHeld, canPlaceBeneGesserit, placeBeneGesserit } from '../beneGesserit';
-import { ATREIDES_FACES, bgFaces, rollCount, setAtreidesRoll, ATREIDES_SLOTS_PER_RESULT, type AtreidesRoll } from '../atreidesDice';
+import { ATREIDES_FACES } from '../atreidesDice';
 import { recommendMoveOrAttack } from '../cardChoices';
 import { commitCardPlay, mentatStartDeck, otherHarkonnenDeck, resolveCardPlay, playMoreCount, type HarkonnenDeck } from '../cardEffects';
 import type { HarkonnenAction } from '../harkonnenActions';
@@ -21,19 +20,15 @@ import { applyEffectSteps } from '../effectSteps';
 import { harkonnenAreAdjacent, transportNeeded } from '../movement';
 import { newGameState } from '../newGame';
 import { HARKONNEN_PLANNING_CARDS } from '../planningCards';
-import { endRoundPrescience, prescienceDeck } from '../prescienceCards';
-import { endTurnTanks, placeTankArrivals } from '../regenTank';
-import { setupRound, shuffle, TACTICAL_CARDS, SUPREMACY_WIN } from '../round';
-import { sandwormAttack } from '../sandwormAttack';
+import { endTurnTanks } from '../regenTank';
+import { shuffle, SUPREMACY_WIN } from '../round';
 import { activeBans, harkonnenDiceAvailable, totalHarvesterSpice, BOTTOM_ROW } from '../spiceMustFlow';
-import { resolveCoriolisStorms, isStormVulnerable } from '../storms';
-import { hasCarryallForSector, removeCarryallForSector, removeOrnithopterForSector } from '../vehiclePlacement';
+import { removeOrnithopterForSector } from '../vehiclePlacement';
 import { gameOutcome } from '../victory';
-import { legionUnderWorm, retreatFromWorm, revealWormsign, wormRetreatOptions } from '../wormsignReveal';
-import { placeWormsigns } from '../wormsigns';
 import { unitCount, type ActionResult, type GameState, type ImperiumPower } from '../state';
-import { at, dist, harvesterIn, legions, live, mulberry32, sietchAt, COMPONENTS_V1, Table, V02, type Components, type Stats, type Tuning } from './table';
+import { at, legions, live, mulberry32, COMPONENTS_V1, Table, V02, type Components, type Stats, type Tuning } from './table';
 import { freeClaims, muaddibTurn } from './bot';
+import { assignRoll, endRound, enterWormsign, hazards, startRound } from './round';
 
 export interface SimOptions {
   brain?: BrainId;
@@ -69,13 +64,6 @@ class Harkonnen {
     this.t.s = ensureBrainPlan(this.t.s, this.brain);
     return decideHarkonnenAction(this.t.s, face, this.brain, this.t.rng);
   }
-  /** A Wormsign under a Legion that just moved in is flipped at once (p30). */
-  enter(area: string) {
-    const t = this.t;
-    if (!t.s.wormsigns.some((w) => w.area === area) || !at(t.s, 'harkonnen', area)) return;
-    flip(t, area);
-    if (legionUnderWorm(t.s, area)) wormMeetsLegion(t, area);
-  }
   run(a: HarkonnenAction, surprise: boolean): string {
     const t = this.t;
     const count = (k: string) => { t.stats.hkActions[k] = (t.stats.hkActions[k] ?? 0) + 1; t.note(`HK ${k}`); return k; };
@@ -84,7 +72,7 @@ class Harkonnen {
       if (!at(t.s, 'harkonnen', a.attacker)) return count('none');
       if (!harkonnenAreAdjacent(a.attacker, to)) t.set(removeOrnithopterForSector(t.s, AREAS[a.attacker].sector) ?? t.s);
       t.note(`HK ${a.attacker} attacks ${to}`);
-      if (t.battle('harkonnen', a.attacker, to, { surprise }).won) this.enter(to);
+      if (t.battle('harkonnen', a.attacker, to, { surprise }).won) enterWormsign(t, to);
       return count(a.kind);
     }
     if (a.kind === 'move') {
@@ -96,7 +84,7 @@ class Harkonnen {
       if (transportNeeded(from, to)) r.state = removeOrnithopterForSector(r.state, AREAS[from].sector) ?? r.state;
       t.set(r.state);
       if (before.settlements.some((x) => x.area === from && !x.destroyed)) t.leaveOneBehind('harkonnen', from, to, before);
-      this.enter(to);
+      enterWormsign(t, to);
       return count('move');
     }
     const r = applyHarkonnenAction(t.s, a);
@@ -164,62 +152,7 @@ class Harkonnen {
   }
 }
 
-// --- Hazards and harvest ---------------------------------------------------------------------
-
-/** Flip a Wormsign, bringing a worm from off the board or, if none is left, the one with no target. */
-function flip(t: Table, area: string): boolean {
-  if (t.wormBag.length === 0) {
-    const w = t.parts.wormsigns;
-    t.wormBag = shuffle([...Array(w.sand).fill('sand'), ...Array(w.sandworm).fill('sandworm'), ...Array(w.burrowing).fill('burrowing')], t.rng);
-  }
-  const max = 4 + (t.s.wildMakerInPlay ? 1 : 0);
-  const full = t.s.sandworms.length >= max;
-  const r = revealWormsign(t.s, area, t.wormBag.pop()!);
-  let s = r.state;
-  if (r.worm) {
-    if (full) s = { ...s, sandworms: s.sandworms.slice(1) };
-    else if (s.sandworms.filter((w) => !w.wild).length > 4) s = { ...s, sandworms: s.sandworms.map((w) => (w.area === area ? { ...w, wild: true } : w)) };
-  }
-  t.set(s);
-  return r.worm;
-}
-/** The bot sends a Legion under a worm somewhere storm-exposed, far from any Sietch; else the worm attacks it. */
-function wormMeetsLegion(t: Table, area: string) {
-  const alive = t.s.sietches.filter((x) => !x.destroyed).map((x) => x.area);
-  const far = (a: string) => Math.min(...alive.map((b) => dist(a, b)), 99);
-  const outs = wormRetreatOptions(t.s, area).filter((a) => !at(t.s, 'harkonnen', a) && !sietchAt(t.s, a));
-  if (outs.length > 0) {
-    const to = outs.sort((a, b) => Number(isStormVulnerable(b, t.s)) - Number(isStormVulnerable(a, t.s)) || far(b) - far(a))[0];
-    t.set(retreatFromWorm(t.s, area, to));
-    return;
-  }
-  const w = t.s.sandworms.find((x) => x.area === area)!;
-  const r = t.rollCombat(w.wild ? 6 : 4);
-  t.set(sandwormAttack(t.s, area, area, { swords: r.hits, specials: r.specials }).state);
-}
-
-export function hazards(t: Table) {
-  t.set(placeWormsigns(t.s).state);
-  let worms = 0;
-  const max = 4 + (t.s.wildMakerInPlay ? 1 : 0);
-  // Legions and Harvesters first: those are the ones a worm hurts, if more than the limit turn up.
-  const order = [...t.s.wormsigns].map((w) => w.area).sort((a, b) => Number(!!at(t.s, 'harkonnen', b)) + Number(harvesterIn(t.s, b)) - Number(!!at(t.s, 'harkonnen', a)) - Number(harvesterIn(t.s, a)));
-  const saved: GameState['vehicles'] = [];
-  for (const area of order) {
-    if (!t.s.wormsigns.some((w) => w.area === area)) continue;
-    if (worms >= max) { t.set({ ...t.s, wormsigns: t.s.wormsigns.filter((w) => w.area !== area), decks: { ...t.s.decks, wormsignPool: t.s.decks.wormsignPool + 1 } }); continue; }
-    if (!flip(t, area)) continue;
-    worms++;
-    if (harvesterIn(t.s, area)) {
-      const sector = AREAS[area].sector;
-      if (hasCarryallForSector(t.s, sector)) { t.set(removeCarryallForSector(t.s, sector)!); saved.push({ type: 'harvester', location: area }); }
-      t.set({ ...t.s, vehicles: t.s.vehicles.filter((v) => !(v.type === 'harvester' && v.location === area)) });
-    }
-    if (legionUnderWorm(t.s, area)) wormMeetsLegion(t, area);
-  }
-  t.set({ ...t.s, vehicles: [...t.s.vehicles, ...saved] });
-  t.set(resolveCoriolisStorms(t.s, () => { const r = t.rollCombat(2); return { swords: r.hits, specials: r.specials }; }).state);
-}
+// --- Harvest ----------------------------------------------------------------------------------
 
 /** Spice by the two-player rules (p21): 2 keeps a marker, 3 raises it, 3 buys 1 Supremacy up to step 5. */
 export function harvest(t: Table, policy: 'surplus' | 'greedy' | 'never') {
@@ -243,19 +176,6 @@ export function harvest(t: Table, policy: 'surplus' | 'greedy' | 'never') {
 
 // --- A game ----------------------------------------------------------------------------------
 
-function rollAtreides(t: Table) {
-  const r: AtreidesRoll = {};
-  let extra = 0;
-  for (let i = 0; i < 4; i++) { const f = t.pick(ATREIDES_FACES); if (rollCount(r, f) < ATREIDES_SLOTS_PER_RESULT) r[f] = rollCount(r, f) + 1; else extra++; }
-  const TIE: ActionResult[] = ['house', 'leadership', 'strategy', 'deployment', 'mentat'];
-  const freest = () => [...TIE].sort((a, b) => rollCount(r, a) - rollCount(r, b))[0];
-  for (; extra > 0; extra--) { const f = freest(); r[f] = rollCount(r, f) + 1; }
-  t.set(setAtreidesRoll(t.s, r));
-  if (atreidesBgHeld(t.s) > 0 && canPlaceBeneGesserit(t.s)) {
-    const f = TIE.find((x) => bgFaces(t.s).includes(x));
-    if (f) t.set(placeBeneGesserit(t.s, f));
-  }
-}
 function rollHarkonnen(t: Table) {
   t.hkPool = [];
   for (let i = harkonnenDiceAvailable(t.s); i > 0; i--) {
@@ -328,21 +248,11 @@ export function playGame(seed: number, o: SimOptions = {}, check?: (t: Table) =>
   const arrakeen = () => !t.s.settlements.find((x) => x.area === 'arrakeen')!.destroyed;
 
   for (let round = 1; round <= (o.maxRounds ?? 25); round++) {
-    // 1 Draw, Vehicles. setupRound is the solo one: it also gives the Harkonnen their 2 cards.
-    t.s = { ...setupRound(t.s, rng), round, phase: 'action_resolution' };
-    if (t.house[0]) t.hand.push(t.house.shift()!);
-    if (t.fremen[0]) t.hand.push(t.fremen.shift()!);
-    const row = [...(t.s.prescienceRow ?? [])];
-    const fresh = shuffle(prescienceDeck(t.s).map((c) => c.id as string), rng).slice(0, tuning.prescienceReveal);
-    t.s = { ...t.s, prescienceRow: [...row, ...fresh] };
-    t.tactical = t.pick(TACTICAL_CARDS).sietchId;
-    // 2 Mood.
-    t.pressing = t.totalGap > tuning.pressFactor * (SUPREMACY_WIN - t.s.tracks.supremacy);
-    t.pressTarget = null;
+    // 1 Draw, Vehicles. 2 Mood.
+    startRound(t, round);
     if (t.pressing) t.stats.pressRounds++;
-    t.coins = { defense: tuning.defenseCoins, press: tuning.pressCoins };
     // 3 Roll.
-    rollAtreides(t);
+    assignRoll(t, Array.from({ length: 4 }, () => t.pick(ATREIDES_FACES)));
     rollHarkonnen(t);
     t.note(`round start: supremacy ${t.s.tracks.supremacy}, gaps ${t.gaps}, ${t.hkLeft} Harkonnen dice${t.pressing ? ', pressing' : ''}`);
     // 4 Alternate.
@@ -366,8 +276,7 @@ export function playGame(seed: number, o: SimOptions = {}, check?: (t: Table) =>
     check?.(t);
     if (over() === 'atreides') return done('atreides');
     // 6 Reset.
-    t.hand = t.hand.slice(-6);
-    t.set({ ...endRoundPrescience(placeTankArrivals(t.s)), vehicles: [] });
+    endRound(t);
   }
   return done(null);
 }

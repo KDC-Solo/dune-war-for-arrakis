@@ -1310,7 +1310,7 @@ html[data-ui='v2'] body {
 .task-panel .garrison-entry .gl-short { display: inline; }
 .task-panel .garrison-entry td { padding: 0.25rem 0.05rem; }
 .task-panel .garrison-entry .mini-stepper { gap: 0.05rem; }
-.task-panel .garrison-entry .mini-stepper button { width: 1.45rem; height: 1.7rem; min-width: 0; padding: 0; font-size: 0.95rem; }
+.task-panel .garrison-entry .mini-stepper button { width: 1.3rem; height: 1.7rem; min-width: 0; padding: 0; font-size: 0.95rem; }
 .task-panel .garrison-entry .mini-stepper b { min-width: 0.9rem; font-size: 0.9rem; }
 
 /* Narrow turn strip with die faces: title on one line, the 5 faces across the full width. */
@@ -1419,3 +1419,32 @@ html[data-ui='v2'] body {
 .die-pick label.on { background: var(--ink); color: var(--sand-0); border-color: var(--ink); }
 .die-pick input { accent-color: var(--ink); margin: 0; }
 .die-pick-n { opacity: 0.7; font-size: 0.85em; }
+
+/* --- Muad'Dib: the bot's instructions, its questions and the sheets --- */
+.mq-text { margin: 0; font-size: 0.92rem; line-height: 1.4; }
+.mq-lines { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.92rem; line-height: 1.35; }
+.mq-lines li.old { color: var(--ink-soft); font-size: 0.84rem; }
+.mq-lines button { vertical-align: top; border: none; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.mq-ask { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.65rem; border: 1px solid var(--tone, var(--line)); border-radius: var(--r-card); }
+.mq-ask > div:not(.dc-actions):not(.roll-faces):not(.obj-inputs) { display: flex; flex-direction: column; gap: 0.55rem; }
+.mq-choices { justify-content: flex-start; }
+.mq-side { display: flex; flex-direction: column; gap: 0.35rem; padding-left: 0.6rem; border-left: 3px solid var(--line); }
+.mq-side.at { border-color: var(--atreides); }
+.mq-side.hk { border-color: var(--harkonnen); }
+.mq-dice { display: flex; flex-direction: column; gap: 0.4rem; }
+.mq-dice .as-btn { justify-content: flex-start; text-align: left; gap: 0.6rem; min-height: var(--tap); white-space: normal; }
+.mq-zones, .mq-rows { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.88rem; }
+.mq-zones label, .mq-rows label, .mq-power { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.mq-zones .ts-select { flex: none; width: 8.5rem; }
+.mq-power { flex-wrap: wrap; margin: 0.4rem 0; }
+.mq-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 16rem; }
+.mq-seg button { border: 0; padding: 0.45rem 0.3rem; min-height: 2.4rem; background: transparent; color: var(--ink); font-weight: 600; cursor: pointer; }
+.mq-seg button + button { border-left: 1px solid var(--line); }
+.mq-seg button.on { background: var(--ink); color: var(--sand-0); }
+.mq-seg button:disabled { opacity: 0.4; cursor: default; }
+.mq-chip { display: inline-flex; align-items: center; gap: 0.35rem; }
+.mq-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.mq-cards li { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; border-bottom: 1px dashed var(--line); padding-bottom: 0.45rem; }
+/* No glance here, so the step may use the room above the menu. */
+.muad .task-panel.has-menu > .guide { flex: 0 1 auto; max-height: none; }
+.muad .side-menu { flex: none; }

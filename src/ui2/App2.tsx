@@ -36,8 +36,10 @@ import { syncTokenPool } from '../engine/revealTokens';
 import { BoardMap, type BoardMarks } from '../ui/BoardMap';
 import { Icon, type IconName } from './icons';
 import { guideFor } from './flow';
-import { useGame } from './useGame';
-import { useFullscreen, toggleFullscreen } from './fullscreen';
+import { useGame, type Game } from './useGame';
+import { DisplayRows, FileRows, NamedSaves, useDisplay, useSaves } from './Settings';
+import { MuadApp } from './MuadApp';
+import { newMuadGame } from '../engine/muaddib/live';
 import { Sheet } from './Sheet';
 import { useConfirm } from './Confirm';
 import { MentatPlay } from './MentatPlay';
@@ -59,12 +61,8 @@ import { sampleState } from '../ui/sampleState';
 import { useAtreidesTurn } from './AtreidesTurn';
 import { MoveSplit } from './MoveSplit';
 import { HarkonnenTips } from './HarkonnenTips';
-import { TEXT_SIZES, applyTextSize, readTextSize, type TextSize } from './textSize';
-import { readKeepAwake, saveKeepAwake, useKeepAwake, wakeLockAvailable } from './wakeLock';
 import { FACE_NAME, bgFaces, rollTracked, setAtreidesRoll } from '../engine/atreidesDice';
 import { RollEditor } from './AtreidesRoll';
-import { exportState, importState, importLog, listSaves, saveNamedGame, loadNamedGame, deleteNamedGame } from '../ui/persistence';
-import { setSoundEnabled, soundEnabled } from '../ui/sound';
 
 // Order mirrors the physical Harkonnen player board (…deployment before mentat).
 const DIE: { face: ActionResult; icon: IconName; label: string }[] = [
@@ -89,6 +87,11 @@ const PHASE_SHORT: Record<GameState['phase'], string> = {
 
 export function App2() {
   const game = useGame();
+  return game.s.muad ? <MuadApp game={game} /> : <MahdiApp game={game} />;
+}
+
+/** The official solo mode: you play the Atreides, the app runs the Harkonnen. */
+function MahdiApp({ game }: { game: Game }) {
   const { s, commit, undo, canUndo, toast, setToast, startNew } = game;
   const [sheet, setSheet] = useState<SheetId>(null);
   // The docked panel's sheets menu (wide screens): which row is folded open.
@@ -97,23 +100,10 @@ export function App2() {
     setMenuOpen(null);
     setSheet(id);
   };
-  const { ask, askText } = useConfirm();
-  const exportGame = () => {
-    const blob = new Blob([exportState(s, game.log)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `dwfa-round${s.round}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-  const saveGame = async () => {
-    const name = await askText({ title: 'Save this game', label: 'Name', initial: `Round ${s.round}` });
-    if (name === null) return false; // cancelled
-    saveNamedGame(name.trim(), s);
-    setToast(`Saved "${name.trim()}"`);
-    return true;
-  };
+  const { ask } = useConfirm();
+  const display = useDisplay(setToast);
+  const { atmosphere, fullscreen, flipFullscreen } = display;
+  const { exportGame, saveGame } = useSaves(game);
   // Area of an untaken testing station an Atreides move just landed on — arms the You sheet's
   // marker pick when it opens; cleared once consumed so later opens start clean.
   const [stationPrompt, setStationPrompt] = useState<string | null>(null);
@@ -130,31 +120,8 @@ export function App2() {
   const [leaderTurn, setLeaderTurn] = useState<{ leader: string; face: ActionResult } | null>(null);
   // Why the leader on the rolled face sat this one out (shown under the regular directive).
   const [directiveNote, setDirectiveNote] = useState<string | null>(null);
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    try {
-      return localStorage.getItem('dwfa.theme') === 'dark' ? 'dark' : 'light';
-    } catch {
-      return 'light';
-    }
-  });
-  const [atmosphere, setAtmosphere] = useState(() => {
-    try {
-      return localStorage.getItem('dwfa.atmosphere') !== 'off';
-    } catch {
-      return true;
-    }
-  });
-  const [textSize, setTextSize] = useState<TextSize>(readTextSize);
-  useEffect(() => applyTextSize(textSize), [textSize]);
-  const [keepAwake, setKeepAwake] = useState(readKeepAwake);
   /** Round in which you chose not to enter your Atreides roll (the offer stays closed). */
   const [rollSkipped, setRollSkipped] = useState<number | null>(null);
-  const awakeHeld = useKeepAwake(keepAwake);
-  const [sound, setSound] = useState(soundEnabled());
-  const fullscreen = useFullscreen();
-  const flipFullscreen = async () => {
-    if (!(await toggleFullscreen())) setToast('Full screen is not available here');
-  };
   // Which Harkonnen brain resolves the dice — Mahdi (official bot) or a human-like difficulty.
   const [brain, setBrain] = useState<BrainId>(() => {
     try {
@@ -193,22 +160,6 @@ export function App2() {
         : null,
     [advisorOn, s],
   );
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try {
-      localStorage.setItem('dwfa.theme', theme);
-    } catch {
-      /* ignore */
-    }
-  }, [theme]);
-  useEffect(() => {
-    try {
-      localStorage.setItem('dwfa.atmosphere', atmosphere ? 'on' : 'off');
-    } catch {
-      /* ignore */
-    }
-  }, [atmosphere]);
 
   const guide = useMemo(() => guideFor(s), [s]);
   // Hazards / Spice panels have their own "apply" step; until it's done the phase-advance button
@@ -401,6 +352,7 @@ export function App2() {
     game.loadGame(sampleState());
     setToast('Round 3 demo loaded');
   };
+  const startMuad = () => game.loadGame(newMuadGame(Math.floor(Math.random() * 2147483646) + 1));
   const dismissWelcome = () => {
     setWelcome(false);
     try {
@@ -1087,51 +1039,7 @@ export function App2() {
               <>
                 <h2><Icon name="settings" size={18} /> More</h2>
                 <div className="more-rows">
-                  <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-                    <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} /> {theme === 'dark' ? 'Day theme' : 'Night on Arrakis'}
-                  </button>
-                  <div className="more-brain">
-                    <span className="more-brain-lbl" id="text-size-lbl"><Icon name="log" size={16} /> Text size</span>
-                    <div className="seg" role="radiogroup" aria-labelledby="text-size-lbl" data-testid="text-size">
-                      {TEXT_SIZES.map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={textSize === t.id}
-                          className={textSize === t.id ? 'on' : ''}
-                          style={{ fontSize: `${t.scale}em` }}
-                          onClick={() => setTextSize(t.id)}
-                        >
-                          {t.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <button onClick={() => { setSoundEnabled(!sound); setSound(!sound); }}>
-                    <Icon name="sound" size={16} /> Sound {sound ? 'on' : 'off'}
-                  </button>
-                  {fullscreen.available && (
-                    <button onClick={() => void flipFullscreen()}>
-                      <Icon name={fullscreen.on ? 'fullscreenExit' : 'fullscreen'} size={16} /> Full screen {fullscreen.on ? 'on' : 'off'}
-                    </button>
-                  )}
-                  {wakeLockAvailable() && (
-                    <button
-                      data-testid="keep-awake"
-                      aria-pressed={keepAwake}
-                      onClick={() => {
-                        saveKeepAwake(!keepAwake);
-                        setKeepAwake(!keepAwake);
-                        setToast(keepAwake ? 'The screen can sleep again' : 'The screen stays awake while the app is open');
-                      }}
-                    >
-                      <Icon name="sun" size={16} /> Keep screen awake {keepAwake ? (awakeHeld ? 'on' : 'on (tap anywhere to apply)') : 'off'}
-                    </button>
-                  )}
-                  <button onClick={() => setAtmosphere(!atmosphere)}>
-                    <Icon name="wormsign" size={16} /> Atmosphere {atmosphere ? 'on' : 'off'}
-                  </button>
+                  <DisplayRows display={display} />
                   <label className="more-brain">
                     <span className="more-brain-lbl"><Icon name="mentat" size={16} /> Harkonnen AI</span>
                     <select
@@ -1169,6 +1077,20 @@ export function App2() {
                     <Icon name="objective" size={16} /> New game
                   </button>
                   <button
+                    data-testid="new-muad"
+                    onClick={async () => {
+                      const ok = await ask({
+                        title: 'Play the Harkonnen?',
+                        body: "Muad'Dib is an experimental fan-made mode: you play the Harkonnen and the app plays the Atreides. It starts a new game and replaces the current one. Save it first under Named saves if you want to come back to it.",
+                        ok: "Set up a Muad'Dib game",
+                        danger: true,
+                      });
+                      if (ok) startMuad();
+                    }}
+                  >
+                    <Icon name="sandworm" size={16} /> New Muad'Dib game (experimental)
+                  </button>
+                  <button
                     onClick={async () => {
                       const ok = await ask({
                         title: 'Load the Round 3 demo?',
@@ -1181,69 +1103,9 @@ export function App2() {
                   >
                     <Icon name="compass" size={16} /> Round 3 demo
                   </button>
-                  <button
-                    onClick={exportGame}
-                  >
-                    <Icon name="download" size={16} /> Export game
-                  </button>
-                  <label className="more-import">
-                    <Icon name="upload" size={16} /> Import game
-                    <input
-                      type="file"
-                      accept="application/json,.json"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!f) return;
-                        const text = await f.text();
-                        const next = importState(text);
-                        if (next) {
-                          game.loadGame(next, importLog(text));
-                          clearOverlays();
-                        } else setToast('Not a valid saved game file');
-                      }}
-                    />
-                  </label>
+                  <FileRows game={game} onLoaded={clearOverlays} />
                 </div>
-                <h3 className="ys-h"><Icon name="log" size={15} /> Named saves</h3>
-                <div className="more-rows">
-                  <button
-                    onClick={async () => {
-                      if (await saveGame()) setSheet(null);
-                    }}
-                  >
-                    <Icon name="save" size={16} /> Save current game
-                  </button>
-                  {listSaves().map((sv) => (
-                    <div key={sv.name} className="more-save">
-                      <span>{sv.name}</span>
-                      <button
-                        className="as-btn"
-                        onClick={() => {
-                          const st = loadNamedGame(sv.name);
-                          if (st) {
-                            game.loadGame(st);
-                            clearOverlays();
-                          }
-                        }}
-                      >
-                        Load
-                      </button>
-                      <button
-                        className="as-btn ys-danger"
-                        onClick={async () => {
-                          if (await ask({ title: `Delete "${sv.name}"?`, body: 'This saved game is removed from this device.', ok: 'Delete', danger: true })) {
-                            deleteNamedGame(sv.name);
-                            setToast('Deleted');
-                            setSheet(null);
-                          }
-                        }}
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                <NamedSaves game={game} onLoaded={clearOverlays} onDone={() => setSheet(null)} />
                 <h3 className="ys-h"><Icon name="supremacy" size={15} /> Beating the Harkonnen</h3>
                 <HarkonnenTips />
                 <p className="sheet-hint">
@@ -1295,6 +1157,17 @@ export function App2() {
                 }}
               >
                 Set up a new game
+              </button>
+              <button
+                type="button"
+                className="as-btn"
+                data-testid="start-muad"
+                onClick={() => {
+                  dismissWelcome();
+                  startMuad();
+                }}
+              >
+                Play the Harkonnen (Muad'Dib)
               </button>
               <button
                 type="button"

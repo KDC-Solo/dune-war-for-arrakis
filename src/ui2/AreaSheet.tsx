@@ -3,7 +3,8 @@
 // interface: actions that need a "where" hand back to the stage with glowing legal targets.
 
 import { terrainOf } from '../engine/boardChanges';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { yourTargets } from '../engine/muaddib/live';
 import type { GameState, Legion, UnitType } from '../engine/state';
 import { emptyLegion, unitCount, COMPONENTS } from '../engine/state';
 import { AREAS } from '../engine/board';
@@ -90,6 +91,7 @@ export function AreaSheet({
   onStartMove,
   onBattleHere,
   initialEdit,
+  extra,
 }: {
   game: Game;
   area: string;
@@ -97,6 +99,8 @@ export function AreaSheet({
   onStartMove: (pick: MovePick) => void;
   /** Open with this side's legion editor showing (a card's "place" shortcut). */
   initialEdit?: Legion['faction'] | null;
+  /** More actions for this area (Muad'Dib: scouting). */
+  extra?: ReactNode;
   /** Start a battle: attacker's area (adjacent, or here for legacy states) vs this area. */
   onBattleHere: (attackerArea: string, defenderArea: string, attackerFaction: Legion['faction']) => void;
 }) {
@@ -252,7 +256,7 @@ export function AreaSheet({
                   },
                 })
               }
-              disabled={total === 0}
+              disabled={total === 0 || (!!s.muad && l.faction === 'atreides')}
             >
               <Icon name="deployment" size={15} /> Move
             </button>
@@ -300,7 +304,7 @@ export function AreaSheet({
               <Icon name="settlement" size={13} /> Settlement {settlement.destroyed ? '· destroyed' : `· rank ${settlement.rank}`}
             </span>
           )}
-          {settlement && !settlement.destroyed && <RuleInfo id="garrison" />}
+          {!s.muad && settlement && !settlement.destroyed && <RuleInfo id="garrison" />}
           {s.targetSietchId === area && <span className="ap-tag target"><Icon name="objective" size={13} /> Target sietch</span>}
           {s.targetSietchId === area && <RuleInfo id="target-sietch" />}
           {station && <span className="ap-tag target"><Icon name="prescience" size={13} /> Station{station.revealed ? ' · taken' : ''}</span>}
@@ -313,22 +317,24 @@ export function AreaSheet({
           )}
         </div>
 
+        {extra}
         {legions.length === 0 ? <p className="sheet-hint">No legions here.</p> : legions.map(legionRow)}
         {(at || (sietch && !sietch.destroyed)) && (() => {
           // Battles come from adjacent Harkonnen legions (solo adjacency ignores impassable);
           // a co-located attacker (legacy states) fights in place. An undefended sietch can still
           // be attacked — the battle is then automatically won (rulebook p27).
           const nbrs = new Set(harkonnenNeighbors(area));
+          // Muad'Dib: you are the Harkonnen, so your borders and Ornithopters count (p23–24).
           const attackers = s.legions.filter(
-            (l) => l.faction === 'harkonnen' && unitCount(l) > 0 && (l.area === area || nbrs.has(l.area)),
+            (l) => l.faction === 'harkonnen' && unitCount(l) > 0 && (s.muad ? yourTargets(s, l.area).includes(area) : l.area === area || nbrs.has(l.area)),
           );
           return attackers.map((l) => (
             <button key={l.area} type="button" className="g-primary as-battle" onClick={() => onBattleHere(l.area, area, 'harkonnen')}>
-              ⚔ Battle — Harkonnen attack from {l.area === area ? 'here' : areaLabel(l.area)}{!at ? ' (undefended)' : ''}
+              ⚔ {s.muad ? 'Attack' : 'Battle — Harkonnen attack'} from {l.area === area ? 'here' : areaLabel(l.area)}{!at ? ' (undefended)' : ''}
             </button>
           ));
         })()}
-        {(hk || (settlement && !settlement.destroyed)) && (() => {
+        {!s.muad && (hk || (settlement && !settlement.destroyed)) && (() => {
           // The player can attack too: adjacent Atreides legions (physical adjacency — impassable
           // borders block you, unlike the Harkonnen AI) or a co-located legion (legacy states).
           // An undefended settlement is likewise an automatic win.
@@ -345,7 +351,7 @@ export function AreaSheet({
 
         {/* A wormsign under a Harkonnen legion is revealed at once (p30 on entry, p20 in Desert
             Hazards); a sandworm with the legion forces a retreat the Atreides pick, else it attacks. */}
-        {hk && worm >= 0 && (
+        {!s.muad && hk && worm >= 0 && (
           <div className="as-worm" role="group" aria-label="Reveal the wormsign">
             <p className="as-worm-head">
               <Icon name="wormsign" size={15} /> Wormsign under the Harkonnen legion — flip it. What does it show?
@@ -374,7 +380,7 @@ export function AreaSheet({
           </div>
         )}
         {(() => {
-          if (!legionUnderWorm(s, area)) return null;
+          if (s.muad || !legionUnderWorm(s, area)) return null;
           const options = wormRetreatOptions(s, area);
           return (
             <div className="as-worm" role="group" aria-label="Sandworm with the Harkonnen legion">
@@ -439,7 +445,7 @@ export function AreaSheet({
           </div>
         )}
 
-        {!wormResult && sand >= 0 && s.phase === 'action_resolution' && (() => {
+        {!s.muad && !wormResult && sand >= 0 && s.phase === 'action_resolution' && (() => {
           const targets = sandwormAttackTargets(s, area);
           if (!wormAttack)
             return (

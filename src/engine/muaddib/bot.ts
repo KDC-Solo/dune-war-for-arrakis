@@ -11,7 +11,7 @@ import { legalMoveDestinations } from '../moveTargets';
 import { atreidesDeploySietches, desertPowerWormsignAreas, deployAtreides, moveSandworm, sandwormDestinations, spendAtreidesDie } from '../atreidesTurn';
 import { leaderSpecialStatus, spendLeaderSpecial, aliaDiscardHarkonnenDie, WILD_MAKER } from '../atreidesLeaderSpecials';
 import { claimPrescience, familiesFleeSietches, prescienceCard, prescienceRequirement, prescienceRow, prescienceClaimed, prescienceClaimsLeft, tahaddiLegions, PAUL, type PrescienceId } from '../prescienceCards';
-import { dieFor, facesLeft } from '../atreidesDice';
+import { dieFor, facesLeft, FACE_NAME } from '../atreidesDice';
 import { endTurnTanks } from '../regenTank';
 import { sandwormAttack, sandwormAttackTargets } from '../sandwormAttack';
 import { sandwormPlaceAreas, standardSandworms, placeSandworm } from '../atreidesCardActions';
@@ -275,6 +275,7 @@ export function findAttack(t: Table, w: Want, mode: AttackMode): AttackOpt | nul
 }
 export function doAttack(t: Table, a: AttackOpt) {
   t.note(`attack ${a.from} > ${a.to}`);
+  t.say(a.mode.surprise ? 'The bot makes a Surprise Attack.' : 'The bot attacks.', [a.from, a.to]);
   t.battle('atreides', a.from, a.to, { surprise: a.mode.surprise, extraDie: a.mode.extraDie, cap4: a.mode.cap4 });
 }
 function attackAction(t: Table, w: Want): boolean {
@@ -302,6 +303,7 @@ export const canDeploy = (t: Table, area: string) => t.supply > 0 && atreidesDep
 const naibsLeft = (t: Table) => 12 - t.s.legions.reduce((n, l) => n + (l.faction === 'atreides' ? l.leaders.filter((x) => x.kind === 'generic').length : 0), 0);
 /** One blind token and one Leader (a named one if waiting). */
 export function placeDeployment(t: Table, area: string, leader?: string | null) {
+  t.say('The bot deploys: draw a Deployment token and place it facedown.', [area]);
   const who = leader !== undefined ? leader : (t.leadersWaiting()[0] ?? (naibsLeft(t) > 0 ? 'naib' : null));
   t.supply--;
   t.set(deployAtreides(t.s, area, who));
@@ -338,7 +340,9 @@ export function wormStrike(t: Table, only?: string): boolean {
     }
   }
   if (!best) return false;
-  const r = t.rollCombat(best.wild ? 6 : 4);
+  t.say(`${best.wild ? 'The Wild Maker' : 'A Sandworm'} attacks.`, [best.from, best.to]);
+  const lone = !at(s, 'harkonnen', best.to);
+  const r = lone ? t.sureStrike(best.wild ? 6 : 4) : t.rollCombat(best.wild ? 6 : 4, best.wild ? 'Wild Maker attack' : 'Sandworm attack', best.to);
   t.note(`worm ${best.from} > ${best.to}`);
   t.stats.wormAttacks++;
   t.set(sandwormAttack(s, best.from, best.to, { swords: r.hits, specials: r.specials }).state);
@@ -444,6 +448,7 @@ const openCards = (t: Table) =>
     .sort((a, b) => b.advance[t.bigGap] - a.advance[t.bigGap] || t.useful(b.advance) - t.useful(a.advance));
 
 function claim(t: Table, id: PrescienceId) {
+  t.say(`The bot claims the Prescience card ${prescienceCard(id)!.title}.`);
   const fear = t.s.prescienceFear === id;
   const paul = legions(t.s, 'atreides').find((l) => PAUL.some((n) => isNamed(l, n)));
   if (id === 'lisan_al_gaib' && paul) t.revealTokens(paul.area, 2);
@@ -452,7 +457,7 @@ function claim(t: Table, id: PrescienceId) {
   const actionTurn = t.s.actionTurn;
   const r = claimPrescience(t.s, id, {
     area: id === 'families_flee' ? fleeArea(t) : id === 'tahaddi_challenge' ? tahaddiLegions(t.s)[0] : undefined,
-    rank: si ? (t.ranks[si.home ?? si.area] ?? 1) : undefined,
+    rank: si ? t.rankOf(si.area) : undefined,
   });
   // The solo rule gives the Harkonnen a card for a voluntary reveal; in two-player nothing happens.
   let next: GameState = { ...r.state, actionTurn, decks: { ...r.state.decks, reinforcements: t.s.decks.reinforcements } };
@@ -628,7 +633,8 @@ function build(t: Table): boolean {
   if (has(t, 'house') && ready(t, 'Alia') && t.desertPower) {
     spend(t, 'house');
     t.set(aliaDiscardHarkonnenDie(spendLeaderSpecial(t.s, 'Alia')));
-    t.hkPool.shift();
+    const gone = t.hkPool.shift();
+    if (gone) t.say(`Alia discards one of your unused dice: ${FACE_NAME[gone]}.`);
     playFromHand(t, 'any', undefined, true);
     return true;
   }
@@ -637,6 +643,7 @@ function build(t: Table): boolean {
 
 /** Draw from the two decks in turn, House first. */
 export function draw(t: Table, n: number) {
+  t.say(`The bot draws ${n} Planning card${n === 1 ? '' : 's'}. The app deals ${n === 1 ? 'it' : 'them'}.`);
   for (let i = 0; i < n; i++) {
     const deck = i % 2 === 0 ? (t.house.length ? t.house : t.fremen) : t.fremen.length ? t.fremen : t.house;
     const c = deck.shift();
@@ -662,7 +669,8 @@ export function muaddibTurn(t: Table): string {
   if (atomicsAvailable(t.s)) detonate(t);
   freeClaims(t, 'action');
   let took = 'pass';
-  for (const [name, run] of STEPS) if (run(t)) { took = name; break; }
+  for (const [name, run] of STEPS) { t.trying = name; if (run(t)) { took = name; break; } }
+  t.trying = took;
   t.stats.steps[took] = (t.stats.steps[took] ?? 0) + 1;
   t.note(`— ${took}`);
   freeClaims(t, 'action');

@@ -71,6 +71,9 @@ function saveLog(log: LogEntry[]) {
   }
 }
 
+/** Track milestones a change crossed. A Muad'Dib job (muaddib/live.ts) has already dealt with its own. */
+const milestones = (a: GameState, b: GameState) => (a.muad?.job && a.muad.job !== b.muad?.job ? b : withTrackAlerts(a, b));
+
 export function useGame() {
   const [s, setS] = useState<GameState>(() => normalize(loadState() ?? sampleState()));
   const [past, setPast] = useState<PastStep[]>([]);
@@ -103,7 +106,7 @@ export function useGame() {
         note: l.note,
       },
     ]);
-    setS(withTrackAlerts(s, normalize(next)));
+    setS(milestones(s, normalize(next)));
     if (!l.quiet) {
       setToast(`${l.headline}`);
       play('apply');
@@ -123,7 +126,7 @@ export function useGame() {
         { id: nextId.current++, round: s.round, time: Date.now(), headline: label, text: '' },
       ]);
     }
-    setS(withTrackAlerts(s, normalize(next)));
+    setS(milestones(s, normalize(next)));
   };
 
   const undo = () => {

@@ -15,7 +15,8 @@ describe('rule explanations (ⓘ buttons)', () => {
     for (const [id, r] of Object.entries(RULES)) {
       expect(r.title, id).toBeTruthy();
       expect(r.body.length, id).toBeGreaterThan(40);
-      expect(r.source, id).toMatch(/Rulebook p\d+|FAQ/);
+      // Muad'Dib's own rules are in no book: they cite the fan-made playtest rules instead.
+      expect(r.source, id).toMatch(id.startsWith('muad-') ? /Rulebook p\d+|playtest rules/ : /Rulebook p\d+|FAQ/);
     }
   });
 

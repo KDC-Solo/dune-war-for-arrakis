@@ -318,6 +318,67 @@ export const RULES = {
       'At the start of each round, harvesters go into the Harvesting Sector in this order: empty Deep Desert areas not adjacent to an Atreides legion or sietch, then such Desert areas, then any free Deep Desert, then any free Desert. Any left over go to an adjacent sector (never the Target Sietch\'s). Carryalls then guard the most harvesters.',
     source: 'Rulebook p38 — Mahdi Solo Mode, Place Vehicles',
   },
+  'muad-mode': {
+    title: "Muad'Dib: an experimental fan-made mode",
+    body:
+      "You play the Harkonnen by the normal two-player rules and the app plays the Atreides. The bot follows playtest rules v0.2: each turn it does the first thing it can on a list of eight, from taking an undefended Settlement to saving a Sietch, attacking and building up. The app deals its cards and works out Leaders' Specials. Losses from Sandworms, storms and cards are taken in the cheapest order; to choose others, edit the Legion on the map afterwards.",
+    source: "Not an official mode: Muad'Dib playtest rules v0.2 (fan-made)",
+  },
+  'muad-setup': {
+    title: 'Harkonnen starting units',
+    body:
+      'Each Settlement gets 1 token from each of the two Harkonnen Starting Deployment sets, at random. Flip them, replace them with the figures they show and enter those here, so the bot can judge your Legions.',
+    source: 'Rulebook p14 — Setup step 6',
+  },
+  'muad-dice': {
+    title: 'Too many dice with one result',
+    body:
+      'The Harkonnen dashboard holds 3 dice per result, the Atreides one 2. Change each die over the limit to another result, starting with the ones that have the most free slots, one at a time in turns, you first. Enter the bot\'s dice as rolled; the app changes its extra ones.',
+    source: 'Rulebook p17 — Action Resolution',
+  },
+  'muad-harvester': {
+    title: 'Placing Harvesters',
+    body: 'Harvesters go in free Desert Areas, 1 per Area. An Area with an Atreides Legion, a Sietch or a Sandworm is not free for you.',
+    source: 'Rulebook p16 — Vehicle Placement; p22 — free Areas',
+  },
+  'muad-air': {
+    title: 'Placing Ornithopters and Carryalls',
+    body: 'Ornithopters and Carryalls go in Air Zones, 1 Vehicle per Zone. Ornithopters transport Legions or scout; Carryalls can save Harvesters from Sandworms during Desert Hazards.',
+    source: 'Rulebook p16 — Vehicle Placement; p19 — Scouting; p23 — Troop-Transport',
+  },
+  'muad-moves': {
+    title: 'Where your Legion can go',
+    body:
+      'A Legion moves to an adjacent Area, and attacks an adjacent one. Impassable borders stop it. One Ornithopter in an Air Zone connected to its Sector lets it move or attack 1 Area further, and across impassable borders; that Ornithopter is then removed. You get no free garrison when a Legion leaves a Settlement: that is a rule of the Mahdi solo mode.',
+    source: 'Rulebook p22–23 — Moving Legions, Troop-Transport; p24 — Battles',
+  },
+  'muad-surprise': {
+    title: 'Surprise Attack',
+    body: 'A Leadership die can make a Surprise Attack with a Legion that has a Leader: add 1 Special result to your first Combat roll. The app adds it, so do not count it in the dice you enter.',
+    source: 'Rulebook p18 — Leadership Action; p24 — Surprise Attack',
+  },
+  'muad-forced': {
+    title: 'A result you must use',
+    body: 'The bot played Truthtrance, which names one of your unused dice. You must use that result on this turn, so the other results are blocked until your next one.',
+    source: "Truthtrance (House Atreides card, two-player text); Muad'Dib playtest rules v0.2",
+  },
+  'muad-scout': {
+    title: 'Scouting',
+    body: 'As a Free Action, remove 1 Ornithopter to choose an Area in a connected Sector and reveal any Sietch and all Deployment tokens there. The Spacing Guild Ban forbids it.',
+    source: 'Rulebook p19 — Free Actions, Scouting',
+  },
+  'muad-retreat': {
+    title: 'Retreats',
+    body:
+      'After a combat round the attacker may cease the attack. If they go on, a defender outside a Settlement or Sietch may retreat; the opposing player chooses the adjacent free Area. A Harkonnen Legion cannot retreat onto a Wormsign. The attacker may then move in.',
+    source: 'Rulebook p24 and p26 — Continue the Battle, Retreat',
+  },
+  'muad-spice': {
+    title: 'Spending spice',
+    body:
+      'A Harvester on Desert gives 1 spice, on Deep Desert 2. Keeping an Imperium marker costs 2 and raising it 1 step costs 3; otherwise it drops 1 step and its Ban starts. While Supremacy is at 5 or lower you may also spend 3 for 1 Supremacy, once per round. You can save 1 spice for the next round; the rest is lost.',
+    source: 'Rulebook p21 — Spice Harvesting, Stockpiling, Spice Reserve, Imperium Bans',
+  },
 } satisfies Record<string, RuleRef>;
 
 export type RuleId = keyof typeof RULES;

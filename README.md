@@ -151,14 +151,19 @@ install it to your phone/tablet home screen and it works offline at the table.
 
 ## Experimental: the Muad'Dib bot
 
-> **Not in the app yet.** This is engine code and a simulator on the `feat/muaddib-bot` branch.
-> Each push there goes to the [beta site](https://solo.kdc.sh/dune-war-for-arrakis-beta/), which
-> keeps its saved games apart from the live app's.
+> **Beta only.** The mode is playable on the
+> [beta site](https://solo.kdc.sh/dune-war-for-arrakis-beta/), which follows the
+> `feat/muaddib-bot` branch and keeps its saved games apart from the live app's.
 
 *Muad'Dib* is a fan-made solo mode that turns the table around: **you play the Harkonnen and a bot
 plays the Atreides**. It is not an official mode. The bot follows playtest rules v0.2: each turn it
 works down an eight-step priority list, from undefended settlements to saving a sietch, sandworm
 strikes, pressing for the win and building up.
+
+Choose **Play the Harkonnen (Muad'Dib)** on the opening screen, or **More → New Muad'Dib game**. The
+app deals the bot's cards, takes its turns and tells you which pieces to move. When it needs something
+from the table, such as what a flipped token shows or a combat roll, it asks and then carries on. You
+play your own turns by the two-player rules: move and attack on the map, then tap the die you used.
 
 `src/engine/muaddib/` holds the bot, its rules for all 36 Atreides planning cards, and a simulator
 that plays whole games against a stand-in Harkonnen. To compare win rates across rule variants:
@@ -204,7 +209,7 @@ npm run screenshots # retake the README screenshots (needs a build)
 
 - **React 18 + TypeScript + Vite.** No UI framework dependencies beyond React.
 - `src/engine/` — the **headless, pure‑TS rules engine** (no React import); every rule is unit‑tested.
-- `src/engine/muaddib/` — the experimental Atreides bot and its simulator; the app does not import it.
+- `src/engine/muaddib/` — the experimental Atreides bot, its simulator, and `live.ts`, which plays it at a real table.
 - `src/ui2/` — the board‑first UI shell (stage, task panel, setup flow, sheets, battle screen).
 - `src/ui/` — shared React modules (board map, setup wizard, persistence, sound).
 - `src/engine/board.ts` & `boardPositions.ts` — the 101‑area board graph and map coordinates

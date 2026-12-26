@@ -10,8 +10,10 @@ import {
   moveEnemyLegion, ornithopterZones, placeSandworm, removeVehicle, rocketVehicles, standardSandworms, swapSietchTokens, tankEnemyLeader,
   wildMakerEnters, type VehicleRef,
 } from '../atreidesCardActions';
+import { ATREIDES_PLANNING_CARDS } from '../atreidesCards';
 import { moveSandworm, sandwormDestinations } from '../atreidesTurn';
 import { prescienceCard, prescienceDeck, prescienceRequirement, prescienceRow, prescienceClaimed, PAUL } from '../prescienceCards';
+import { FACE_NAME } from '../atreidesDice';
 import { sandwormAttackTargets } from '../sandwormAttack';
 import { resolveCoriolisStorms, stormTargets } from '../storms';
 import { terrainOf } from '../boardChanges';
@@ -23,6 +25,7 @@ import {
   placeDeployment, sietchNearest, spendAny, usefulMove, weakestSettlement, wormStrike, desertPowerFree, type AttackMode, type MoveFilter,
 } from './bot';
 
+const CARD_NAME = new Map(ATREIDES_PLANNING_CARDS.map((c) => [c.id, c.name]));
 export type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 type Play = (t: Table, step: Step, risk?: Risk) => (() => void) | null;
 
@@ -156,7 +159,7 @@ const PLAYS: Record<string, Play> = {
   fear_is_the_mind_killer: (t, step) => {
     if (step !== 2) return null;
     const c = open(t).find((x) => x.kind !== 'event' && prescienceRequirement(t.s, x.id).state === 'met');
-    return c ? () => t.set({ ...t.s, prescienceFear: c.id }) : null;
+    return c ? () => { t.say(`It goes on the Prescience card ${prescienceCard(c.id)!.title}: claiming that one advances any marker 2 more.`); t.set({ ...t.s, prescienceFear: c.id }); } : null;
   },
   adab_the_demanding_memory: (t, step) => {
     if (step !== 8) return null;
@@ -188,7 +191,7 @@ const PLAYS: Record<string, Play> = {
   tested_with_the_gom_jabbar: (t, step) => {
     if (step !== 8 || t.s.atreidesObjective2) return null;
     const rest = t.parts.objectives.filter((o) => o.join() !== t.s.atreidesObjective!.join());
-    return () => { t.set({ ...t.s, atreidesObjective2: [...t.pick(rest)] }); draw(t, 2); };
+    return () => { t.set({ ...t.s, atreidesObjective2: [...t.ask({ kind: 'objective' }, () => t.pick(rest))] as [number, number, number] }); draw(t, 2); };
   },
   // Two-player text (the app's own card data holds the Mahdi solo version, p42): "Choose 1 unused
   // opponent Action die. On the next turn, the Harkonnen player must use that die. Then, draw 2
@@ -197,6 +200,7 @@ const PLAYS: Record<string, Play> = {
     if (step !== 8 || t.hkPool.length === 0) return null;
     return () => {
       t.forcedHk = (['mentat', 'deployment', 'house', 'strategy', 'leadership'] as ActionResult[]).find((f) => t.hkPool.includes(f)) ?? null;
+      t.say(`On your next turn you must use a ${FACE_NAME[t.forcedHk!]} die.`);
       if (!playFromHand(t, 'any', undefined, true)) draw(t, 2);
     };
   },
@@ -205,8 +209,8 @@ const PLAYS: Record<string, Play> = {
     return step === 8 && p ? () => { t.set(lowerImperium(t.s, p)); next(t); } : null;
   },
   the_voice: (t, step) =>
-    step === 8 && t.s.decks.reinforcements > 0
-      ? () => { t.set({ ...t.s, decks: { ...t.s.decks, reinforcements: t.s.decks.reinforcements - 1 } }); next(t); }
+    step === 8 && t.ask({ kind: 'yesno', text: 'Do you hold any Planning card?' }, () => t.s.decks.reinforcements > 0)
+      ? () => { t.say('Discard 1 Planning card of your choice.'); t.set({ ...t.s, decks: { ...t.s.decks, reinforcements: Math.max(0, t.s.decks.reinforcements - 1) } }); next(t); }
       : null,
 
   // --- Fremen Ally
@@ -246,7 +250,7 @@ const PLAYS: Record<string, Play> = {
     const best = [...new Set(legions(t.s, 'atreides').map((l) => AREAS[l.area].sector))].map((x) => rocketVehicles(t.s, x)).sort((a, b) => b.length - a.length)[0];
     if (!best || best.length < 2) return null;
     return () => {
-      const r = t.rollCombat(3);
+      const r = t.rollCombat(3, 'Fremen Rockets');
       for (const v of best.sort(vehicleOrder).slice(0, r.hits + r.specials)) t.set(removeVehicle(t.s, v));
     };
   },
@@ -258,14 +262,14 @@ const PLAYS: Record<string, Play> = {
     const o = (threat.length || risk ? threat : opts).sort((a, b) => strength(b.l) - strength(a.l))[0];
     return o ? () => {
       t.set(removeVehicle(t.s, { type: 'ornithopter', location: o.zone }));
-      const r = t.rollCombat(3);
+      const r = t.rollCombat(3, 'Captured Ornithopter', o.l.area);
       t.set(hitHarkonnenLegion(t.s, o.l.area, r.hits + r.specials).state);
     } : null;
   },
   grandmother_of_a_storm: (t, step) => {
     const x = stormTargets(t.s);
     return (step === 4 || step === 8) && (x.length >= 2 || x.some((y) => y.deep))
-      ? () => t.set(resolveCoriolisStorms(t.s, () => { const r = t.rollCombat(2); return { swords: r.hits, specials: r.specials }; }).state)
+      ? () => t.set(resolveCoriolisStorms(t.s, (x) => { const r = t.rollCombat(2, 'Coriolis Storm', x.area); return { swords: r.hits, specials: r.specials }; }).state)
       : null;
   },
   sandtides: (t, step, risk) => {
@@ -357,6 +361,7 @@ export function playFromHand(t: Table, step: Step | 'any', risk?: Risk, free = f
       t.hand.splice(t.hand.lastIndexOf(id), 1);
       t.stats.cards[id] = (t.stats.cards[id] ?? 0) + 1;
       t.note(`card ${id} (step ${x})`);
+      t.say(`The bot plays ${CARD_NAME.get(id) ?? id}.`);
       run();
       return true;
     }

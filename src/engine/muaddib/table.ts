@@ -3,7 +3,10 @@
 // Mahdi solo has the app run the Harkonnen; Muad'Dib is the other way round: the player is the
 // Harkonnen and the bot runs the Atreides under normal TWO-PLAYER rules. GameState only models what
 // the Mahdi needs, so the bot's own pieces (hand, decks, facedown token contents, hidden ranks and
-// station symbols, its coins) live here next to it. Nothing in the app imports this folder yet.
+// station symbols, its coins) live here next to it.
+//
+// Everything the bot cannot know in advance goes through `ask`: the simulator answers with its own
+// dice and tokens, and at a real table (live.ts) the player reads the answer off the pieces.
 
 import { ADJACENCY, AREAS, AREA_IDS } from '../board';
 import { ATREIDES_UNIT_TOTALS } from '../figureBudget';
@@ -16,6 +19,7 @@ import { revealDeploymentTokens, syncTokenPool } from '../revealTokens';
 import { syncLeaderEntries } from '../leaderEntry';
 import { syncTankReplacements } from '../regenTank';
 import { withTrackAlerts } from '../trackTriggers';
+import { isStormVulnerable } from '../storms';
 import { takeTestingStation, gameOutcome } from '../victory';
 import { atreidesLeaderByName } from '../atreidesLeaders';
 import { atreidesDiceLeft } from '../atreidesTurn';
@@ -130,8 +134,10 @@ export const dist = (a: string, b: string) => DIST[a]?.[b] ?? 99;
 /** Harkonnen Legions that could attack `area` now, from next door or by one Troop-Transport. */
 export function threatsTo(s: GameState, area: string): Legion[] {
   const zones = s.vehicles.filter((v) => v.type === 'ornithopter').map((v) => v.location);
+  // The brains the simulator plays against walk through impassable borders like the Mahdi (p36); a player does not.
+  const near = (a: string) => (s.muad ? (ADJACENCY[a] ?? []).includes(area) : harkonnenAreAdjacent(a, area));
   return legions(s, 'harkonnen').filter(
-    (l) => unitCount(l) > 0 && (harkonnenAreAdjacent(l.area, area) || (zones.length > 0 && canTroopTransport(AREAS[l.area].sector, zones) && withinAttackReach(l.area, area, true))),
+    (l) => unitCount(l) > 0 && (near(l.area) || (zones.length > 0 && canTroopTransport(AREAS[l.area].sector, zones) && withinAttackReach(l.area, area, true))),
   );
 }
 export const strongest = (ls: Legion[]) => ls.reduce<Legion | undefined>((m, l) => (!m || strength(l) > strength(m) ? l : m), undefined);
@@ -169,6 +175,24 @@ export interface Stats {
   spiceSupremacy: number;
 }
 
+/** Something only the table can answer. */
+export type Ask =
+  /** What a facedown Atreides token shows. */
+  | { kind: 'token'; area: string }
+  | { kind: 'hkTokens'; area: string; n: number }
+  | { kind: 'rank'; area: string }
+  | { kind: 'station'; area: string }
+  | { kind: 'wormsign'; area: string }
+  | { kind: 'objective' }
+  /** Combat dice outside a battle. */
+  | { kind: 'roll'; dice: number; why: string; area?: string; yours?: boolean }
+  /** One combat round, both sides. `discards`: cards the bot throws in for extra dice (already counted). */
+  | { kind: 'battle'; round: number; area: string; attacker: Faction; bot: Legion; you: Legion; botDice: number; yourDice: number; yourCap: number; discards: string[]; surprise: boolean; rank: number }
+  /** The player takes casualties; `suggested` is the usual cheapest way. */
+  | { kind: 'losses'; legion: Legion; hits: number; suggested: Legion; why: string }
+  | { kind: 'retreat'; area: string; options: string[]; who: 'you' | 'bot' }
+  | { kind: 'yesno'; text: string; area?: string; yes?: string; no?: string };
+
 export interface BattleOpts { surprise?: boolean; extraDie?: number; cap4?: boolean }
 export interface BattleOutcome { won: boolean; hits: number }
 
@@ -198,6 +222,8 @@ export class Table {
   /** What this turn did, for Prescience cards that name an event. */
   turn = { harvesters: 0, namedRide: false, settlementAttack: false, fieldHit: false };
   spentDie = false;
+  /** The step of the turn being tried. */
+  trying = '';
   tactical = '';
   stats: Stats = {
     steps: {}, cards: {}, hkActions: {}, pressRounds: 0, settlementAttacks: 0, settlementsDestroyed: 0, sietchesDestroyed: 0,
@@ -210,6 +236,10 @@ export class Table {
     this.tokenBag = parts.atreidesTokens.map((x) => ({ ...x }));
   }
 
+  /** Everything unknown passes through here. The simulator makes the answer up. */
+  ask<T>(_q: Ask, sim: () => T): T { return sim(); }
+  /** An instruction for a player at a real table; the simulator needs none. */
+  say(_text: string, _areas: string[] = []) {}
   note(x: string) { this.log.push(`R${this.s.round} ${x}`); }
   pick<T>(xs: readonly T[]): T { return xs[Math.floor(this.rng() * xs.length)]; }
   get atLeft() { return atreidesDiceLeft(this.s); }
@@ -217,8 +247,9 @@ export class Table {
   /** Desert Power needs fewer unused dice than the Harkonnen (p18). */
   get desertPower() { return this.atLeft < this.hkLeft; }
 
-  /** Commit a new state and everything that follows from it (leaders entering play, milestones). */
-  set(next: GameState) {
+  /** Commit a new state and everything that follows from it (leaders entering play, milestones).
+   *  `_told`: what the player already sees on the table, if that is not the state before. */
+  set(next: GameState, _told?: GameState) {
     const before = this.s;
     let n = syncLeaderEntries(next);
     n = { ...withTrackAlerts(before, n), trackAlerts: [] };
@@ -258,9 +289,14 @@ export class Table {
     for (const l of this.s.legions) if (l.faction === 'atreides') for (const k of ['regular', 'elite', 'special_elite'] as const) free[k] -= l.units[k];
     return free;
   }
-  drawToken(): Units {
-    const i = Math.floor(this.rng() * this.tokenBag.length);
-    return this.tokenBag.splice(i, 1)[0] ?? u(1);
+  drawToken(area: string): Units {
+    return this.ask({ kind: 'token', area }, () => this.tokenBag.splice(Math.floor(this.rng() * this.tokenBag.length), 1)[0] ?? u(1));
+  }
+  /** The rank a Sietch token turns out to have. */
+  rankOf(area: string): 1 | 2 | 3 {
+    const si = sietchAt(this.s, area);
+    if (si?.revealed && si.rank) return si.rank as 1 | 2 | 3;
+    return this.ask({ kind: 'rank', area }, () => this.ranks[si?.home ?? area] ?? 1);
   }
   /** Units added to an Atreides Legion: capped by the figures left and the stacking limit (weakest go first). */
   addUnits(area: string, add: Units, leaders: Legion['leaders'] = []) {
@@ -278,7 +314,7 @@ export class Table {
     for (let i = 0; i < n; i++) {
       const l = at(this.s, 'atreides', area);
       if (!l || l.deploymentTokens === 0) return;
-      const got = this.drawToken();
+      const got = this.drawToken(area);
       this.s = { ...this.s, legions: this.s.legions.map((x) => (x === l ? { ...x, deploymentTokens: x.deploymentTokens - 1 } : x)) };
       this.addUnits(area, got);
     }
@@ -286,13 +322,15 @@ export class Table {
   revealHarkonnen(area: string) {
     const l = at(this.s, 'harkonnen', area);
     if (!l || l.deploymentTokens === 0) return;
-    const sum = u(0);
-    let bashars = 0;
-    for (let i = 0; i < l.deploymentTokens; i++) {
-      const t = this.pick(this.parts.harkonnenTokens);
-      for (const k of ['regular', 'elite', 'special_elite'] as const) sum[k] += t.units[k];
-      bashars += t.bashars;
-    }
+    const { units: sum, bashars } = this.ask({ kind: 'hkTokens', area, n: l.deploymentTokens }, () => {
+      const got = { units: u(0), bashars: 0 };
+      for (let i = 0; i < l.deploymentTokens; i++) {
+        const t = this.pick(this.parts.harkonnenTokens);
+        for (const k of ['regular', 'elite', 'special_elite'] as const) got.units[k] += t.units[k];
+        got.bashars += t.bashars;
+      }
+      return got;
+    });
     const r = this.s.harkonnenReserve.units;
     for (const k of ['regular', 'elite', 'special_elite'] as const) sum[k] = Math.min(sum[k], r[k]);
     if (unitCount(l) - l.deploymentTokens + sum.regular + sum.elite + sum.special_elite === 0) sum.regular = 1;
@@ -308,13 +346,18 @@ export class Table {
   /** After any Atreides move or advance into `area`. */
   arrive(area: string) {
     if (!at(this.s, 'atreides', area) || !stationAt(this.s, area)) return;
-    this.set(takeTestingStation(this.s, area, this.stations[area] ?? 0));
+    this.set(takeTestingStation(this.s, area, this.ask({ kind: 'station', area }, () => this.stations[area] ?? 0)));
     this.stats.stations++;
   }
 
   // --- Dice and battles
 
-  rollCombat(n: number): RawRoll {
+  rollCombat(n: number, why: string, area?: string): RawRoll {
+    return this.ask({ kind: 'roll', dice: n, why, area }, () => this.dieRolls(n));
+  }
+  /** A strike on a lone Harvester needs no roll; the simulator still throws its dice. */
+  sureStrike(n: number): RawRoll { return this.dieRolls(n); }
+  dieRolls(n: number): RawRoll {
     const r = { hits: 0, shields: 0, specials: 0 };
     for (let i = 0; i < n; i++) {
       const f = this.pick(this.parts.combatDie);
@@ -348,7 +391,7 @@ export class Table {
     const df = other(f);
     const si = df === 'atreides' ? sietchAt(this.s, to) : undefined;
     if (si && !si.revealed) {
-      const rank = this.ranks[si.home ?? si.area] ?? 1;
+      const rank = this.rankOf(si.area);
       this.set({ ...this.s, sietches: this.s.sietches.map((x) => (x === si ? { ...x, revealed: true, rank } : x)) });
     }
     const attackerHadNamed = f === 'atreides' && isNamed(at(this.s, f, from)!);
@@ -365,25 +408,35 @@ export class Table {
     let hits = 0;
     let used = 0;
     let retreat = false;
+    let fledTo: string | null = null;
     const canDiscard = !combatDiceDiscardBanned(this.s.spice.activeBans);
-    const hit = (l: Legion, n: number) => (l.faction === 'harkonnen' ? applyHarkonnenHits(l, n).legion : this.atreidesHits(l, n, this.unitsFree().regular));
+    const hit = (l: Legion, n: number) => (l.faction === 'harkonnen' ? this.yourLosses(l, n) : this.botLosses(l, n));
     const se = (l: Legion) => l.units.special_elite;
     const sorted = (l: Legion) => [...l.leaders].sort((a, b) => (atreidesLeaderByName(b.name ?? '')?.combatAbility.hits ?? 1) - (atreidesLeaderByName(a.name ?? '')?.combatAbility.hits ?? 1));
     for (let r = 0; r < 20 && unitCount(D) > 0 && unitCount(A) > 0; r++) {
       if (r > 0) {
         // Continue? The Harkonnen use the Mahdi's rule; the bot must survive the cost and still match.
-        const next = inSettlement ? hit(A, 1) : A;
-        if (unitCount(next) === 0) break;
-        if (f === 'harkonnen' ? !harkonnenShouldContinueAttack(next, D) : strength(next) < strength(D) + rank) break;
-        A = next;
+        const cost = inSettlement ? (f === 'harkonnen' ? applyHarkonnenHits(A, 1).legion : this.atreidesHits(A, 1, this.unitsFree().regular)) : A;
+        if (unitCount(cost) === 0) break;
+        const goes = f === 'harkonnen'
+          ? this.ask({ kind: 'yesno', area: to, text: inSettlement ? 'Keep attacking? It costs you 1 Hit first.' : 'Keep attacking?', yes: 'Attack again', no: 'Cease the attack' }, () => harkonnenShouldContinueAttack(cost, D))
+          : strength(cost) >= strength(D) + rank;
+        if (!goes) { if (f === 'atreides') this.say('The bot ceases its attack.', [from]); break; }
+        if (inSettlement) A = hit(A, 1);
+        if (f === 'atreides') this.say('The bot keeps attacking.', [to]);
+        if (df === 'harkonnen' && !inSettlement) {
+          const outs = this.retreatAreas(to, 'harkonnen');
+          if (outs.length > 0 && this.ask({ kind: 'yesno', area: to, text: 'Do you retreat? The bot picks where you go.', yes: 'Retreat', no: 'Stand and fight' }, () => false)) { fledTo = this.sendsYouTo(outs); break; }
+        }
         if (df === 'atreides' && !inSettlement && strength(D) < strength(A)) { retreat = true; break; }
       }
+      const discards: string[] = [];
       const dice = (l: Legion, bonusRank: number) => {
         let n = Math.min(6, unitCount(l) + bonusRank);
         if (l.faction === 'atreides') {
           if (o.extraDie) n = Math.min(6, n + o.extraDie);
           let more = inSettlement ? 6 - n : Math.min(1, 6 - n);
-          while (more-- > 0 && this.hand.length > 0) { this.hand.shift(); n++; }
+          while (more-- > 0 && this.hand.length > 0) { discards.push(this.hand.shift()!); n++; }
         } else {
           const cap = o.cap4 && r === 0 ? 4 : 6;
           n = Math.min(cap, n);
@@ -391,8 +444,14 @@ export class Table {
         }
         return n;
       };
-      const ra = resolveCombatRoll(withSurprise(this.rollCombat(dice(A, 0)), !!o.surprise && r === 0), sorted(A), se(D));
-      const rd = resolveCombatRoll(this.rollCombat(dice(D, rank)), sorted(D), se(A));
+      const [na, nd] = [dice(A, 0), dice(D, rank)];
+      const bot = f === 'atreides';
+      const rolls = this.ask(
+        { kind: 'battle', round: r + 1, area: to, attacker: f, bot: bot ? A : D, you: bot ? D : A, botDice: bot ? na : nd, yourDice: bot ? nd : na, yourCap: o.cap4 && r === 0 ? 4 : 6, discards, surprise: !!o.surprise && r === 0, rank },
+        () => { const a = this.dieRolls(na); const d = this.dieRolls(nd); return bot ? { bot: a, you: d } : { bot: d, you: a }; },
+      );
+      const ra = resolveCombatRoll(withSurprise(bot ? rolls.bot : rolls.you, !!o.surprise && r === 0), sorted(A), se(D));
+      const rd = resolveCombatRoll(bot ? rolls.you : rolls.bot, sorted(D), se(A));
       const onD = Math.max(0, ra.hits - rd.shields);
       const onA = Math.max(0, rd.hits - ra.shields);
       hits += onD;
@@ -401,10 +460,11 @@ export class Table {
       D = nextD;
     }
     const wiped = unitCount(D) === 0 && unitCount(A) > 0;
+    const goIn = f === 'atreides' || !wiped || inSettlement || this.ask({ kind: 'yesno', area: to, text: 'You won. Do you advance into the Area?', yes: 'Advance', no: 'Stay' }, () => true);
     const worth = f === 'harkonnen' || !!settlementAt(this.s, to) || !!stationAt(this.s, to) || harvesterIn(this.s, to);
     // The bot never empties a Sietch: one Unit stays behind, so a lone Unit cannot advance.
     const home = f === 'atreides' ? sietchAt(this.s, from) : settlementAt(this.s, from);
-    const advance = wiped && worth && (!home || unitCount(A) > 1 || f === 'harkonnen');
+    const advance = wiped && goIn && worth && (!home || unitCount(A) > 1 || f === 'harkonnen');
     const razed = f === 'atreides' && advance && harvesterIn(this.s, to);
     const strip = (l: Legion): Legion => (unitCount(l) === 0 ? { ...l, leaders: [] } : l);
     const session: BattleSession = {
@@ -412,7 +472,11 @@ export class Table {
       status: advance ? 'attacker_won' : unitCount(A) === 0 ? 'attacker_eliminated' : 'defender_survived',
     };
     const before = this.s;
-    this.set(commitBattle(this.s, session, this.rng).state);
+    const seen = (l: Legion) => (live(l) ? [l] : []);
+    this.set(commitBattle(this.s, session, this.rng).state, {
+      ...before,
+      legions: [...before.legions.filter((l) => !(l.faction === f && l.area === from) && !(l.faction === df && l.area === to)), ...seen(session.attacker), ...seen(session.defender)],
+    });
     if (advance && home) this.leaveOneBehind(f, from, to, before);
     if (razed) { this.turn.harvesters++; this.stats.harvesters++; }
     if (f === 'atreides') {
@@ -421,14 +485,40 @@ export class Table {
       if (!inSettlement && hits > 0) this.turn.fieldHit = true;
     }
     if (retreat) {
-      const outs = (ADJACENCY[to] ?? []).filter((a) => !at(this.s, 'harkonnen', a) && !settlementAt(this.s, a) && !this.s.sandworms.some((w) => w.area === a) && !at(this.s, 'atreides', a));
+      const outs = this.retreatAreas(to, 'atreides');
       if (outs.length > 0) {
-        const where = this.pick(outs);
+        const where = this.ask({ kind: 'retreat', area: to, options: outs, who: 'bot' }, () => this.pick(outs));
         this.set({ ...this.s, legions: this.s.legions.map((l) => (l.faction === 'atreides' && l.area === to ? { ...l, area: where } : l)) });
+        this.followIn('harkonnen', from, to);
       }
+    }
+    if (fledTo) {
+      const where = fledTo;
+      this.set({ ...this.s, legions: this.s.legions.map((l) => (l.faction === 'harkonnen' && l.area === to ? { ...l, area: where } : l)) });
+      this.followIn('atreides', from, to);
     }
     return { won: wiped, hits };
   }
+
+  /** Casualties, as each side takes them. */
+  yourLosses(l: Legion, n: number): Legion {
+    const cheapest = applyHarkonnenHits(l, n).legion;
+    return n === 0 || unitCount(l) === 0 ? cheapest : this.ask({ kind: 'losses', legion: l, hits: n, suggested: cheapest, why: 'battle' }, () => cheapest);
+  }
+  botLosses(l: Legion, n: number): Legion { return this.atreidesHits(l, n, this.unitsFree().regular); }
+  /** Where a beaten defender can go (rulebook p26). */
+  retreatAreas(from: string, f: Faction): string[] {
+    return (ADJACENCY[from] ?? []).filter((a) => !at(this.s, 'harkonnen', a) && !at(this.s, 'atreides', a) && !this.s.sandworms.some((w) => w.area === a)
+      && (f === 'atreides' ? !settlementAt(this.s, a) : !sietchAt(this.s, a) && !this.s.wormsigns.some((w) => w.area === a)));
+  }
+  /** The bot sends a retreating Harkonnen Legion somewhere storm-exposed, then far from any Sietch. */
+  sendsYouTo(outs: string[]): string {
+    const alive = this.s.sietches.filter((x) => !x.destroyed).map((x) => x.area);
+    const far = (a: string) => Math.min(...alive.map((b) => dist(a, b)), 99);
+    return [...outs].sort((a, b) => Number(isStormVulnerable(b, this.s)) - Number(isStormVulnerable(a, this.s)) || far(b) - far(a))[0];
+  }
+  /** After a retreat the attacker may walk in (p26). The simulator keeps both sides where they are. */
+  followIn(_f: Faction, _from: string, _to: string) {}
 
   /**
    * Two-player garrisons: nobody gets the solo Harkonnen's 2 free tokens for walking out of a
