@@ -41,7 +41,7 @@ export interface CommitBattleResult {
  * cleared as the current target). Reinforcement cards used are removed from the deck and the
  * Harkonnen reserve is replenished with the attacker's casualties.
  */
-export function commitBattle(s: GameState, session: BattleSession): CommitBattleResult {
+export function commitBattle(s: GameState, session: BattleSession, rng: () => number = Math.random): CommitBattleResult {
   const atk = session.ctx.attacker;
   const def = session.ctx.defender;
   const hkAttacking = atk.faction === 'harkonnen';
@@ -112,7 +112,7 @@ export function commitBattle(s: GameState, session: BattleSession): CommitBattle
     if (destroyedSietch && targetSietchId === def.area) {
       const gone = (id: string) => id === def.area || s.sietches.some((x) => x.area === id && x.destroyed);
       targetSietchId = s.harvestingSector
-        ? reselectTargetSietch(shuffle(TACTICAL_CARDS), s.harvestingSector, gone)
+        ? reselectTargetSietch(shuffle(TACTICAL_CARDS, rng), s.harvestingSector, gone)
         : null;
       if (targetSietchId) advanceNotes.push(`New Target Sietch drawn: ${areaLabel(targetSietchId)}.`);
     }
