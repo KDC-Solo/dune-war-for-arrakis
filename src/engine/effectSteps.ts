@@ -5,7 +5,7 @@
 // Used by cardEffects.ts (planning cards) and leaderEffects.ts (named-leader specials).
 
 import type { GameState, PlanningDeck, UnitType, VehicleType } from "./state";
-import { emptyLegion } from "./state";
+import { emptyLegion, unitCount } from "./state";
 import { upsertLegion } from "./applyAction";
 import {
   placeHarvesters,
@@ -29,7 +29,13 @@ export interface EffectStep {
   airLocations?: string[];
   /** Units a placement step asks for from the reserve (see flagReserveShortages). */
   wants?: Partial<Record<UnitType, number>>;
+  /** Area a Leader goes to: skipped if no Unit is there for them to join (see placeLeader). */
+  leaderArea?: string;
 }
+
+/** A Leader can't stand alone: when a Legion has no Units left, its Leaders are removed (p26). */
+const hasUnits = (s: GameState, area: string) =>
+  s.legions.some((l) => l.faction === 'harkonnen' && l.area === area && unitCount(l) > 0);
 
 const UNIT_NAME: Record<UnitType, [string, string]> = {
   regular: ['Regular', 'Regulars'],
@@ -64,6 +70,8 @@ export function flagReserveShortages(s: GameState, steps: EffectStep[]): EffectS
         if (note) out = { ...out, text: `${out.text} ⚠ ${note}` };
       }
     }
+    if (st.leaderArea && !hasUnits(acc, st.leaderArea))
+      out = { ...st, text: `${st.text} ⚠ No Unit is there for the Leader to join (p26) — skip the Leader.` };
     if (st.auto && st.apply) acc = st.apply(acc);
     return out;
   });
@@ -327,7 +335,9 @@ export function placeLeader(leader: string, area: string): EffectStep {
     text: `Place ${label} in ${areaLabel(area)}.`,
     auto: true,
     groundLocations: [area],
+    leaderArea: area,
     apply: (s) => {
+      if (!hasUnits(s, area)) return s;
       const r = s.harkonnenReserve;
       let reserve = r;
       if (leader === "Bashar") {

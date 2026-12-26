@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.44.0] — 2026-12-26
+
+### Fixed
+- **Harkonnen cards no longer place figures in a destroyed Settlement** (p27). Arsunt Legion,
+  Polar Cap Factories, Carthag, Forced Recruitment, Hard Times and the Baron's Personal Guard kept
+  placing units there, even on top of your own legion. The step now says the Settlement is
+  destroyed and to skip it, with an ⓘ for the rule; the rest of the card still happens.
+- **A Leader is no longer placed on his own** when the reserve has no Unit left to go with him; the
+  step says to skip the Leader.
+
 ## [1.43.0] — 2026-12-17
 
 ### Fixed

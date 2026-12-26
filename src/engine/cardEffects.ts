@@ -250,13 +250,30 @@ function moveLegionsWith(s: GameState, n: number, pred: (l: Legion) => boolean, 
 
 type CardBuilder = (s: GameState) => EffectStep[];
 
+/** A destroyed Settlement's area "is no longer considered to contain a Settlement for any
+ *  purposes" (p27), so a card that places in that Settlement places nothing there. */
+const gone = (s: GameState, area: string) => s.settlements.some((st) => st.area === area && st.destroyed);
+const goneStep = (area: string): EffectStep =>
+  manual(`The ${areaLabel(area)} Settlement is destroyed — nothing can be placed there (p27); skip.`);
+
+/** One unit in each of the named Settlements still standing, plus a line naming the destroyed ones. */
+function placeInStanding(s: GameState, type: "regular" | "elite", areas: string[], label: string): EffectStep[] {
+  const up = areas.filter((a) => !gone(s, a));
+  const down = areas.filter((a) => gone(s, a));
+  if (down.length === 0) return [placeOneEach(type, areas, label)];
+  return [
+    ...(up.length > 0 ? [placeOneEach(type, up, up.map((a) => areaLabel(a)).join(", "))] : []),
+    ...down.map(goneStep),
+  ];
+}
+
 const CARD_STEPS: Record<string, CardBuilder> = {
   // --- House Harkonnen deck ---
-  hard_times_and_oppression: () => [
-    placeOneEach("regular", VILLAGES, "each Village"),
-    placeOneEach("elite", [CARTHAG, ARRAKEEN], "both Carthag and Arrakeen"),
+  hard_times_and_oppression: (s) => [
+    ...placeInStanding(s, "regular", VILLAGES, "each Village"),
+    ...placeInStanding(s, "elite", [CARTHAG, ARRAKEEN], "both Carthag and Arrakeen"),
   ],
-  forced_recruitment: (s) => [
+  forced_recruitment: (s) => gone(s, ARRAKEEN) ? [goneStep(ARRAKEEN)] : [
     placeUnits({ elite: 3 }, ARRAKEEN),
     deployLeaderStep(
       s,
@@ -291,6 +308,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     return [placeOneEach("regular", areas, label)];
   },
   arsunt_legion: (s) => {
+    if (gone(s, "arsunt")) return [goneStep("arsunt")];
     const steps: EffectStep[] = [
       placeUnits({ elite: 1, regular: 1 }, "arsunt"),
       deployLeaderStep(
@@ -311,7 +329,9 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   },
   barons_personal_guard: (s) => {
     const area =
-      chooseSettlementForUnits(s, 2, [CARTHAG, ARRAKEEN]) ?? CARTHAG;
+      chooseSettlementForUnits(s, 2, [CARTHAG, ARRAKEEN]) ?? [CARTHAG, ARRAKEEN].find((a) => !gone(s, a));
+    if (!area)
+      return [goneStep(CARTHAG), goneStep(ARRAKEEN), moveStep(s, "Then move any Legion — no useful move found; you may skip.")];
     const steps: EffectStep[] = [
       placeUnits({ elite: 2 }, area, "(Carthag or Arrakeen — Mahdi's pick)"),
     ];
@@ -349,12 +369,13 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     ];
   },
   polar_cap_factories: (s) => {
-    const steps: EffectStep[] = [
+    const steps: EffectStep[] = gone(s, NORTH_POLE) ? [goneStep(NORTH_POLE)] : [
       placeUnits({ regular: 2, elite: 1 }, NORTH_POLE),
       s.harkonnenReserve.bashars > 0
         ? placeLeader("Bashar", NORTH_POLE)
         : manual("No Bashar left in the reserve — skip the leader placement."),
     ];
+    if (gone(s, NORTH_POLE)) return steps; // no Settlement, so no "Areas adjacent to" it either
     const adjacent = new Set(harkonnenNeighbors(NORTH_POLE));
     const signs = s.wormsigns.filter((w) => adjacent.has(w.area)).map((w) => w.area);
     steps.push(
@@ -364,7 +385,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     );
     return steps;
   },
-  carthag_the_former_capital: (s) => [
+  carthag_the_former_capital: (s) => gone(s, CARTHAG) ? [goneStep(CARTHAG)] : [
     placeUnits({ regular: 3, elite: 1 }, CARTHAG),
     deployLeaderStep(
       s,
@@ -454,7 +475,8 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   // --- Corrino Ally deck ---
   rage_overcame_shaddam_iv_a: (s) => {
     if (inPlay(s, SHADDAM)) {
-      const area = chooseSettlementForUnits(s, 4) ?? ARRAKEEN;
+      const area = chooseSettlementForUnits(s, 4) ?? s.settlements.find((st) => !st.destroyed)?.area;
+      if (!area) return [manual("Every Harkonnen Settlement is destroyed — nothing can be placed (p27); skip.")];
       return [
         placeUnits({ regular: 4 }, area, "(the Emperor is already in play — Mahdi's pick)"),
         placeNamedLeader(s, SHADDAM, area),

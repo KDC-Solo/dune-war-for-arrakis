@@ -18,6 +18,12 @@ export const RULES = {
       'An area holds at most 6 Units (5 for the Harkonnen under the CHOAM Ban); leaders don\'t count. A facedown token counts as 1 Unit, but flipped it can show 2–3 figures, so a full legion can end up over the limit. Remove the excess at once, starting from the lowest Combat Power (Regulars first); the figures go back to the reserve. The same applies when a card places units in a settlement that is already full.',
     source: 'Rulebook p13 — Units Stacking Limit; p42 — Harkonnen Deployment tokens',
   },
+  'settlement-gone': {
+    title: 'Cards that name a destroyed Settlement',
+    body:
+      "Once a Settlement is destroyed its token leaves the board, and the area is no longer considered to contain a Settlement for any purposes. A Harkonnen card that places figures in that Settlement (Carthag, Arrakeen, Arsunt, the North Pole, each Village) places nothing there; do whatever else the card says. If no part of the card can be resolved, it goes on the Reinforcements deck.",
+    source: 'Rulebook p27 — Destroying Settlements; p40 — cards that cannot be resolved',
+  },
   'mahdi-picks': {
     title: 'Who makes the Harkonnen choices',
     body:

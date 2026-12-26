@@ -224,3 +224,45 @@ describe('reserve shortages', () => {
     expect(ok.steps[0].text).not.toMatch(/⚠/);
   });
 });
+
+describe('cards that name a destroyed Settlement (p27)', () => {
+  const raze = (s: GameState, ...areas: string[]): GameState => ({
+    ...s,
+    legions: s.legions.filter((l) => !areas.includes(l.area)),
+    settlements: s.settlements.map((x) => (areas.includes(x.area) ? { ...x, destroyed: true } : x)),
+  });
+  const play = (s: GameState, id: string) => applyCardSteps(s, resolveCardPlay(id, s)!.steps);
+
+  it.each([
+    ['arsunt_legion', 'arsunt'],
+    ['polar_cap_factories', 'north_pole'],
+    ['carthag_the_former_capital', 'carthag'],
+    ['forced_recruitment', 'arrakeen'],
+  ])('%s places nothing once %s is gone', (id, area) => {
+    const s = raze(sampleState(), area);
+    expect(harkAt(play(s, id), area)).toBeUndefined();
+    expect(resolveCardPlay(id, s)!.steps[0].text).toContain('destroyed');
+  });
+
+  it('Hard Times still places in the Settlements left standing', () => {
+    const s = raze(sampleState(), 'hagga_basin', 'carthag');
+    const after = play(s, 'hard_times_and_oppression');
+    expect(harkAt(after, 'hagga_basin')).toBeUndefined();
+    expect(harkAt(after, 'carthag')).toBeUndefined();
+    expect(harkAt(after, 'arsunt')!.units.regular).toBe((harkAt(s, 'arsunt')?.units.regular ?? 0) + 1);
+  });
+
+  it('a Leader is not placed where no Unit could be', () => {
+    const base = raze(sampleState());
+    const s: GameState = {
+      ...base,
+      legions: base.legions.filter((l) => l.area !== 'carthag'),
+      harkonnenReserve: { ...base.harkonnenReserve, units: { regular: 0, elite: 0, special_elite: 0 }, bashars: 2 },
+    };
+    const r = resolveCardPlay('carthag_the_former_capital', s)!;
+    expect(r.steps[1].text).toContain('skip the Leader');
+    const after = applyCardSteps(s, r.steps);
+    expect(harkAt(after, 'carthag')?.leaders ?? []).toEqual([]);
+    expect(after.harkonnenReserve.bashars).toBe(2);
+  });
+});
