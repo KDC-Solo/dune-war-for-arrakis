@@ -19,80 +19,75 @@ truth; the app is the co‑processor.**
 ## Screenshots
 
 ### The board is the app
-The full‑viewport stage shows all 101 areas as their real traced shapes, colored by terrain with
-sand‑grain texture, deep‑desert ripples, the double‑red impassable walls, air zones — and your whole
-game state as **original hand‑drawn silhouettes** (troopers with stack counts, sietch arches,
-settlement keeps, harvesters, sandworm maws vs wormsign ripples). The map and the task each get
-their own space: a **task panel** docked beside the map (under it on narrow screens, where it folds
-to a one‑line turn strip; on wide screens it tucks away to a slim rail with ›) shows the one next
-thing to do; on wide screens its foot shows the round at a glance (target, harvesting sector, dice
-left on both sides, reinforcements). The Harkonnen target sietch carries a crimson crosshair on the map, and the Vehicles
-step names it with the round's harvesting sector. In the action phase the current turn owns
-it — "Your turn · Atreides" with one primary action, then "Harkonnen turn · Roll one action die" with
-the die faces. Locations an instruction names are marked on the map and kept in view, with the
-piece to move ringed and an arrow to where it goes. The status ribbon tracks round · phase ·
-supremacy · prescience. Harkonnen, Atreides, Log and More open everything else: on phones from the
-bottom dock as bottom sheets; on wide screens as a fold‑out menu in the docked panel, between the step
-and the glance. Each row shows a summary when closed (dice left, the latest log entry, the app
-version) and opens to the essentials, with a link to the full sheet.
+The map shows all 101 areas as their real traced shapes, with every legion, sietch, settlement,
+harvester, wormsign and sandworm in your game drawn on it. The task panel beside it shows the one
+next thing to do, and the round at a glance: target sietch, harvesting sector, dice left on both
+sides, reinforcements. The crimson crosshair marks the Harkonnen target. On a phone the panel sits
+under the map and folds to one line.
 
-![The stage](screenshots/stage.png)
+![The stage](screenshots/stage.jpg)
 
 ### Run the Harkonnen turn
-Roll the physical action die and tap the face: the AI's directive appears as a card — the areas it
-touches glow on the stage, mechanical effects apply with one tap, and attacks hand off to the battle
-screen. The app counts the dice for you (they disable when the round's pool is spent).
+Roll the physical action die and tap the face. The AI's directive appears as a card, the areas it
+touches are marked on the map, one tap applies it, and attacks hand off to the battle screen. The
+app counts the dice for you.
 
-![A directive](screenshots/directive.png)
+![A directive](screenshots/directive.jpg)
+
+### Take your own turn
+Pick an action and tap the board. Enter your roll at the start of the round, if you like, and only
+the actions your dice allow are offered. Moves light up the legal destinations, and you can split a
+legion before it leaves.
+
+![Your actions](screenshots/your-turn.jpg)
+![Choosing a destination](screenshots/move.jpg)
 
 ### Battles, both directions
-A full‑screen night‑palette takeover for each fight — the Harkonnen AI attacking you, or **you
-attacking an adjacent Harkonnen legion**. Facedown tokens flip first, each side's units are labeled,
-the dice math is explained inline (units roll; leaders convert ✴ Specials via their combat strips —
-all 15 named leader cards from both sides are modeled), and the engine applies casualty priorities,
-reinforcements, the sietch/settlement assault rules, and the victor's advance.
+Each fight gets its own screen, whether the Harkonnen attack you or you attack them. The app says
+how many dice to roll and why; you enter the results. It then applies casualty priorities, leader
+abilities, reinforcements, sietch and settlement assault rules, and the victor's advance.
 
-![Battle screen](screenshots/battle.png)
+![Battle screen](screenshots/battle.jpg)
 
 ### Tap any area
 The area sheet shows what's there and edits it in place: unit steppers, deployment tokens,
 **named‑leader chips for both factions**, wormsign/sandworm tools, rule‑filtered legion moves
 (legal destinations glow on the stage), and one‑tap battles against adjacent enemies.
 
-![Area sheet](screenshots/area-sheet.png)
+![Area sheet](screenshots/area-sheet.jpg)
 
-### Your side of the table
-The You sheet tracks the Atreides: action dice (with the **Desert Power gate** computed live),
-prescience dials and your Secret Objective, testing stations, sietch reveals, settlement
-destruction, your **Bene Gesserit tokens** (you start with 1; Supremacy 4 and 7 add one; place one
-at the start of an action phase for a 5th die that round) — and a reference for **all 36 of your
-planning cards**. Take your action offers each leader's **special action** from its card
-(Lady Jessica, Paul, Stilgar, Chani, Alia, …), spent for the round once used. The log is saved
-with the game, so it survives a reload.
-The Turn sheet mirrors it for the Harkonnen: imperium markers, the reserve, and every House
-Harkonnen / Corrino card and named‑leader special, with auto‑applicable steps.
+### Both sides, tracked
+The Atreides sheet holds your action dice, the live **Desert Power** check, Bene Gesserit tokens,
+prescience and Secret Objective, prescience cards, the Regeneration Tank and a reference for all 36
+of your planning cards. The Harkonnen sheet mirrors it: imperium markers, the reserve, named
+leaders, and every House Harkonnen and Corrino card, with the steps the app can apply for you.
 
-![You sheet](screenshots/you-sheet.png)
-![Turn sheet](screenshots/turn-sheet.png)
+![Atreides sheet](screenshots/you-sheet.jpg)
+![Harkonnen sheet](screenshots/turn-sheet.jpg)
 
-### New‑game setup
-The app opens on two choices: **Set up a new game** or **Try the Round 3 demo**. Setup is one
-continuous flow in the task panel, beside the map: each step gives the rulebook instruction and
-marks its areas on the map, and the steps that need data collect it right there — the six
-settlements' starting units and your Secret Objective's three scores. Its last step, **Start
-Round 1**, really starts round 1.
+### New-game setup
+The app opens on two choices: **Set up a new game** or **Try the Round 3 demo**. Each setup step
+gives the instruction, marks its areas on the map and collects what it needs. The last step starts
+round 1.
 
+![New-game setup](screenshots/guided-setup.jpg)
+
+### Settings
+The More sheet has the Harkonnen difficulty, an optional Advisor that suggests your move, text
+size, a keep-awake switch for the table, sound, saves, and tips for beating the Harkonnen.
+
+![More sheet](screenshots/more-sheet.jpg)
 
 ### Night on Arrakis
 A dark theme for evening play (in the More sheet), swept for contrast across every surface.
 
-![Dark mode](screenshots/dark-mode.png)
+![Dark mode](screenshots/dark-mode.jpg)
 
 ### Works on a phone — and installs as an app
 The stage adapts its camera to the viewport; sheets and steppers are tap‑friendly. It's a **PWA**:
 install it to your phone/tablet home screen and it works offline at the table.
 
-![Mobile](screenshots/mobile.png)
+![Mobile](screenshots/mobile.jpg)
 
 ---
 
@@ -102,6 +97,10 @@ install it to your phone/tablet home screen and it works offline at the table.
   House) via the solo priority cascade, shortest‑path movement with all tie‑breakers, stacking
   limits (CHOAM ban aware), the "cease attack" rule, deployment, vehicle placement, and
   planning‑card / named‑leader special abilities.
+- **Five Harkonnen opponents** — the official Mahdi bot, or four human-like difficulty levels:
+  Recruit, Bashar, Baron and Mentat.
+- **ⓘ rule buttons** — wherever the app blocks or limits something, a button explains the rule and
+  gives its rulebook page.
 - **Both victory paths** — the Harkonnen supremacy track *and* the Atreides Secret Objective:
   track your 3 prescience markers, take testing stations, destroy settlements, and the app
   announces the winner with a proper end‑of‑game screen.
@@ -146,10 +145,33 @@ install it to your phone/tablet home screen and it works offline at the table.
   dark theme, tap‑friendly steppers.
 - **Persistence & install** — auto‑save, multiple named saves, JSON export/import, and a PWA
   service worker so it installs and runs offline.
-- **Built to be trustworthy** — a headless, pure‑TypeScript engine covered by **290 unit tests**,
-  plus a **full‑game Playwright E2E suite** (desktop + phone‑portrait projects, thirteen player
-  journeys, including a complete campaign
-  from round 1 to victory, run on every push in CI).
+- **Built to be trustworthy** — a headless, pure-TypeScript engine with more than 550 unit tests,
+  plus a Playwright suite, run in CI, that plays through the real UI: every planning card and
+  leader special, complete campaigns, and a phone layout.
+
+## Experimental: the Muad'Dib bot
+
+> **Not in the app yet.** This is engine code and a simulator on the `feat/muaddib-bot` branch.
+
+*Muad'Dib* is a fan-made solo mode that turns the table around: **you play the Harkonnen and a bot
+plays the Atreides**. It is not an official mode. The bot follows playtest rules v0.2: each turn it
+works down an eight-step priority list, from undefended settlements to saving a sietch, sandworm
+strikes, pressing for the win and building up.
+
+`src/engine/muaddib/` holds the bot, its rules for all 36 Atreides planning cards, and a simulator
+that plays whole games against a stand-in Harkonnen. To compare win rates across rule variants:
+
+```bash
+npm run sim:muaddib -- 100 4   # 100 games per variant, on 4 threads
+```
+
+Read the results with care:
+
+- The stand-in Harkonnen is simplified and is not a human player, so its win rates only compare
+  variants with each other.
+- Some component details are **assumptions**, not taken from the rulebook: the combat die faces, the
+  sietch ranks, the wormsign mix and the Atreides deployment tokens. The simulator includes variants
+  that show how much each one matters.
 
 ## How it works
 
@@ -173,12 +195,14 @@ npm run preview    # serve the production build
 npm test           # run the engine test suite (vitest)
 npm run test:e2e   # full-game Playwright suite (needs a build; CI installs its own chromium)
 npm run typecheck  # tsc --noEmit
+npm run screenshots # retake the README screenshots (needs a build)
 ```
 
 ## Tech & layout
 
 - **React 18 + TypeScript + Vite.** No UI framework dependencies beyond React.
 - `src/engine/` — the **headless, pure‑TS rules engine** (no React import); every rule is unit‑tested.
+- `src/engine/muaddib/` — the experimental Atreides bot and its simulator; the app does not import it.
 - `src/ui2/` — the board‑first UI shell (stage, task panel, setup flow, sheets, battle screen).
 - `src/ui/` — shared React modules (board map, setup wizard, persistence, sound).
 - `src/engine/board.ts` & `boardPositions.ts` — the 101‑area board graph and map coordinates
@@ -186,9 +210,8 @@ npm run typecheck  # tsc --noEmit
 
 ## Deployment & releases
 
-- **Continuous deploy:** every push to `main` runs `.github/workflows/deploy.yml` (type‑check →
-  tests → build → publish `dist/` to GitHub Pages at **https://solo.kdc.sh/dune-war-for-arrakis**). The
-  custom domain is pinned by `public/CNAME`, which Vite copies into every build.
+- **Continuous deploy:** every push to `main` runs `.github/workflows/deploy.yml` (tests → build →
+  publish `dist/` to Cloudflare Pages), live at **https://solo.kdc.sh/dune-war-for-arrakis**.
 - **Versioned releases:** pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, which builds,
   tests, and publishes a GitHub Release with auto‑generated notes and a zipped `dist/`. See
   [RELEASING.md](RELEASING.md) for the one‑command flow, and [CHANGELOG.md](CHANGELOG.md) for history.
@@ -200,11 +223,8 @@ and conventions (game rules live in the tested pure‑TS engine; the UI stays ru
 
 ## Status
 
-**v1.0.0** — the board‑first interface is the app: the full Harkonnen AI, battles in both
-directions, both victory paths, all 4 planning decks and 15 named‑leader cards modeled, dice
-accounting for both sides, guided onboarding, and a CI‑run end‑to‑end suite that plays complete
-campaigns through the UI. Next up: a configurable human‑like Harkonnen AI with difficulty levels
-(see `PLAN.md`).
+The Mahdi companion is complete and in regular use; [CHANGELOG.md](CHANGELOG.md) lists what each
+release changed. In progress: the experimental [Muad'Dib bot](#experimental-the-muaddib-bot).
 
 ## Disclaimer
 

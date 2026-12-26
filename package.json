@@ -14,6 +14,7 @@
     "gen:board": "python3 scripts/gen_board.py > src/engine/board.ts",
     "gen:map": "python3 scripts/gen_map.py | neato -Tpng -Gdpi=150 -o board_map.png && python3 scripts/gen_map.py | neato -Tsvg -o board_map.svg",
     "sim:muaddib": "esbuild scripts/muaddib_report.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=node_modules/.cache/muaddib_report.cjs && node node_modules/.cache/muaddib_report.cjs",
+    "screenshots": "node scripts/screenshots.mjs",
     "test:e2e": "playwright test",
     "test:e2e:build": "npm run build && playwright test"
   },

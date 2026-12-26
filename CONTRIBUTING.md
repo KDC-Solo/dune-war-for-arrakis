@@ -39,7 +39,7 @@ npm run build      # production build must succeed
 - **Match the surrounding code** — naming, comment density, and idioms. The engine favors small pure
   functions returning new state.
 - **UI changes** that affect behavior: verify in the running app and, when helpful, attach a
-  screenshot (the `screenshots/` ones are produced with Playwright against the prod build).
+  screenshot (retake the README ones with `npm run build && npm run screenshots`).
 
 ## Commits & PRs
 
