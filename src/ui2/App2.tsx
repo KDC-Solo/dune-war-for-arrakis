@@ -9,20 +9,21 @@ import '@fontsource/rajdhani/700.css';
 import '../ui/styles.css';
 import './tokens.css';
 import './shell.css';
-import type { ActionResult, GameState } from '../engine/state';
+import type { ActionResult } from '../engine/state';
 import { mustReroll } from '../engine/state';
 import { atreidesDicePool, atreidesBgHeld, canPlaceBeneGesserit, placeBeneGesserit } from '../engine/beneGesserit';
 import { adviseAtreides } from '../engine/atreidesAdvisor';
 import { AdvisorFloat } from './AdvisorFloat';
 import { RuleInfo } from './RuleInfo';
+import { Dock, LogSheet, NewGameRows, Ribbon, StepTitle, TrackAlerts, type Tab } from './Shell';
 import { TaskPanel, type PanelTone } from './TaskPanel';
 import { RoundGlance } from './RoundGlance';
-import { SideMenu, type MenuKey } from './SideMenu';
+import { mahdiSides, SideMenu, type MenuKey } from './SideMenu';
 import { PrescienceList, PrescienceRowPicker } from './PrescienceCards';
 import { prescienceRow, prescienceCard, prescienceStatus } from '../engine/prescienceCards';
-import { setupRound, startNextRound, nextPhase, SUPREMACY_WIN, PHASE_ORDER, desertPowerStatus } from '../engine/round';
+import { setupRound, startNextRound, nextPhase, desertPowerStatus } from '../engine/round';
 import { harkonnenDiceAvailable } from '../engine/spiceMustFlow';
-import { gameOutcome, PRESCIENCE_MARKERS } from '../engine/victory';
+import { gameOutcome } from '../engine/victory';
 import { legalMoveDestinations } from '../engine/moveTargets';
 import { transportNeeded } from '../engine/movement';
 import { removeOrnithopterForSector } from '../engine/vehiclePlacement';
@@ -76,14 +77,12 @@ const DIE: { face: ActionResult; icon: IconName; label: string }[] = [
 type SheetId = 'turn' | 'you' | 'log' | 'more' | null;
 const SHEET_LABEL: Record<Exclude<SheetId, null>, string> = { turn: 'Harkonnen', you: 'Atreides', log: 'Log', more: 'More' };
 
-const PHASE_SHORT: Record<GameState['phase'], string> = {
-  start: 'Setup',
-  vehicle_placement: 'Vehicles',
-  action_resolution: 'Actions',
-  desert_hazards: 'Hazards',
-  spice_harvesting: 'Spice',
-  end: 'End',
-};
+const TABS: Tab<Exclude<SheetId, null>>[] = [
+  { id: 'turn', icon: 'leadership', label: 'Harkonnen', tone: 'hk' },
+  { id: 'you', icon: 'prescience', label: 'Atreides', tone: 'at' },
+  { id: 'log', icon: 'log', label: 'Log' },
+  { id: 'more', icon: 'settings', label: 'More' },
+];
 
 export function App2() {
   const game = useGame();
@@ -92,7 +91,7 @@ export function App2() {
 
 /** The official solo mode: you play the Atreides, the app runs the Harkonnen. */
 function MahdiApp({ game }: { game: Game }) {
-  const { s, commit, undo, canUndo, toast, setToast, startNew } = game;
+  const { s, commit, toast, setToast, startNew } = game;
   const [sheet, setSheet] = useState<SheetId>(null);
   // The docked panel's sheets menu (wide screens): which row is folded open.
   const [menuOpen, setMenuOpen] = useState<MenuKey | null>(null);
@@ -102,7 +101,7 @@ function MahdiApp({ game }: { game: Game }) {
   };
   const { ask } = useConfirm();
   const display = useDisplay(setToast);
-  const { atmosphere, fullscreen, flipFullscreen } = display;
+  const { atmosphere } = display;
   const { exportGame, saveGame } = useSaves(game);
   // Area of an untaken testing station an Atreides move just landed on — arms the You sheet's
   // marker pick when it opens; cleared once consumed so later opens start clean.
@@ -558,11 +557,8 @@ function MahdiApp({ game }: { game: Game }) {
         title: `Harkonnen · ${actionHeadline(directive)}`,
         body: (
           <>
-            <span className="tp-kicker">Harkonnen turn</span>
+            <StepTitle kicker="Harkonnen turn">{actionHeadline(directive)}</StepTitle>
       <div className="directive-card">
-        <div className="dc-head">
-          <Icon name="leadership" size={16} /> {actionHeadline(directive)}
-        </div>
         <p className="dc-text">
           {directive.kind === 'attack_sietch' ? (
             <>Attack the sietch at <AreaRef id={directive.sietch} /> with the legion in <AreaRef id={directive.attacker} />{directive.useOrnithopter ? ' (troop-transport)' : ''}.</>
@@ -596,6 +592,7 @@ function MahdiApp({ game }: { game: Game }) {
         )}
         {directive.kind === 'mentat' && <MentatPlay game={game} onDone={() => { setDirective(null); setHkTurnOver(true); }} />}
         <div className="dc-actions">
+          <button className="as-btn" onClick={() => { setDirective(null); setHkTurnOver(true); }}>Dismiss</button>
           {directive.kind === 'attack_sietch' || directive.kind === 'attack_legion' ? (
             <button className="g-primary dc-battle" onClick={directiveToBattle}>⚔ To battle</button>
           ) : isAutoApplied(directive) ? (
@@ -603,7 +600,6 @@ function MahdiApp({ game }: { game: Game }) {
           ) : directive.kind === 'none' || directive.kind === 'mentat' ? null : (
             <span className="dc-manual">Resolve this on the board, then record any changes.</span>
           )}
-          <button className="as-btn" onClick={() => { setDirective(null); setHkTurnOver(true); }}>Dismiss</button>
         </div>
       </div>
           </>
@@ -617,12 +613,8 @@ function MahdiApp({ game }: { game: Game }) {
         title: `Harkonnen · ${leaderTurn.leader}`,
         body: (
           <>
-            <span className="tp-kicker">Harkonnen turn</span>
+            <StepTitle kicker="Harkonnen turn">{leaderTurn.leader}: special action <RuleInfo id="leader-special" /></StepTitle>
       <div className="directive-card">
-        <div className="dc-head">
-          <Icon name="leader" size={16} /> {leaderTurn.leader}: special action
-          <RuleInfo id="leader-special" />
-        </div>
         <LeaderSpecialPlay
           key={leaderTurn.leader}
           game={game}
@@ -643,20 +635,16 @@ function MahdiApp({ game }: { game: Game }) {
         key: 'deploy',
         tone: 'harkonnen',
         title: 'Choose where to deploy',
-        strip: <button className="g-primary" onClick={() => setDeployPick(null)}>Cancel</button>,
+        strip: <button type="button" className="as-btn" onClick={() => setDeployPick(null)}>Cancel</button>,
         body: (
       <>
-        <div className="g-text">
-          <span className="g-now">Choose where to deploy</span>
-          <span className="g-detail">
-            Glowing areas can take the reserve units: live settlements or existing Harkonnen
-            legions with stacking room.
-            <RuleInfo id="move-rules" label="stacking" />
-          </span>
-        </div>
-        <button className="g-primary" onClick={() => setDeployPick(null)}>
-          Cancel
-        </button>
+        <StepTitle
+          kicker="Harkonnen turn"
+          detail={<>Tap a glowing area. The reserve units can go to a live settlement or join a Harkonnen legion with stacking room. <RuleInfo id="move-rules" label="stacking" /></>}
+        >
+          Choose where to deploy
+        </StepTitle>
+        <div className="dc-actions"><button type="button" className="as-btn" onClick={() => setDeployPick(null)}>Cancel</button></div>
       </>
         ),
       };
@@ -666,25 +654,27 @@ function MahdiApp({ game }: { game: Game }) {
         key: 'move',
         tone: movePick.faction === 'atreides' ? 'atreides' : 'harkonnen',
         title: 'Choose a destination',
-        strip: <button className="g-primary" onClick={() => setMovePick(null)}>Cancel</button>,
+        strip: <button type="button" className="as-btn" onClick={() => setMovePick(null)}>Cancel</button>,
         body: (
       <>
-        <div className="g-text">
-          <span className="g-now">Choose a destination</span>
-          <span className="g-detail">
-            Glowing areas are the legal moves for the {movePick.faction === 'harkonnen' ? 'Harkonnen' : 'Atreides'} legion at{' '}
-            <AreaRef id={movePick.from} /> (ground, transport or sandride, with stacking room).
-            <RuleInfo id="move-rules" />
-            {movePick.faction === 'harkonnen' && <RuleInfo id="troop-transport" label="transport" />}
-          </span>
-        </div>
+        <StepTitle
+          kicker={movePick.faction === 'harkonnen' ? 'Harkonnen turn' : 'Your turn'}
+          detail={
+            <>
+              Tap a glowing area: a legal move for the {movePick.faction === 'harkonnen' ? 'Harkonnen' : 'Atreides'} legion at{' '}
+              <AreaRef id={movePick.from} /> (ground, transport or sandride, with stacking room).{' '}
+              <RuleInfo id="move-rules" />
+              {movePick.faction === 'harkonnen' && <RuleInfo id="troop-transport" label="transport" />}
+            </>
+          }
+        >
+          Choose a destination
+        </StepTitle>
         {(() => {
           const l = s.legions.find((x) => x.faction === movePick.faction && x.area === movePick.from);
           return l ? <MoveSplit legion={l} pick={movePick} onChange={setMovePick} /> : null;
         })()}
-        <button className="g-primary" onClick={() => setMovePick(null)}>
-          Cancel
-        </button>
+        <div className="dc-actions"><button type="button" className="as-btn" onClick={() => setMovePick(null)}>Cancel</button></div>
       </>
         ),
       };
@@ -701,16 +691,18 @@ function MahdiApp({ game }: { game: Game }) {
       return { key: 'setup', tone: 'neutral', title: 'New game setup', body: <SetupFlow game={game} onMarks={onSetupMarks} /> };
     }
     const head = (
-      <div className="g-text">
-        <span className="g-now">{guide.now}</span>
-        {guide.detail && (
-          <span className="g-detail">
+      <StepTitle
+        kicker={guide.kicker ?? (s.phase === 'start' ? 'New round' : `Round ${s.round}`)}
+        detail={guide.detail && (
+          <>
             {guide.detail}
             {turn === 'harkonnen' && <> <RuleInfo id="harkonnen-dice" /></>}
             {(turn === 'atreides' || turn === 'over') && <> <RuleInfo id="action-turns" /></>}
-          </span>
+          </>
         )}
-      </div>
+      >
+        {guide.heading ?? guide.now}
+      </StepTitle>
     );
     if (turn === 'atreides') {
       // The Bene Gesserit offer is only open before your first action: show the whole panel then
@@ -769,7 +761,7 @@ function MahdiApp({ game }: { game: Game }) {
                     type="button"
                     className="as-btn"
                     data-testid="bg-place"
-                    onClick={() => commit(placeBeneGesserit(s), { headline: 'Bene Gesserit token placed', text: `An extra action die this round (${atreidesDicePool(s) + 1} dice)` })}
+                    onClick={() => commit(placeBeneGesserit(s), { headline: 'Bene Gesserit token placed', text: `An extra Action die this round (${atreidesDicePool(s) + 1} dice)` })}
                   >
                     Place Bene Gesserit token
                   </button>
@@ -858,7 +850,7 @@ function MahdiApp({ game }: { game: Game }) {
           {s.phase === 'end' && !outcome.winner && (
             <div className="bg-offer" data-testid="prescience-reminder">
               <span className="g-detail">
-                <b>End of the Round prescience cards</b> — claim any whose requirements are met now
+                <b>End of the Round Prescience cards</b> — claim any whose requirements are met now
                 (max 2 claims a round, counting the action phase). Your Secret Objective is checked right
                 after. Claimed cards and any you remove leave the game; the rest are shuffled back.{' '}
                 {prescienceRow(s).length === 0 && <RuleInfo id="prescience-claims" />}
@@ -866,7 +858,7 @@ function MahdiApp({ game }: { game: Game }) {
               {prescienceRow(s).length > 0 ? (
                 <PrescienceList game={game} discard compact />
               ) : (
-                <PrescienceRowPicker game={game} title="Enter this round's prescience cards to check them." />
+                <PrescienceRowPicker game={game} title="Enter this round's Prescience cards to check them." />
               )}
               <button type="button" className="as-btn" data-testid="prescience-reminder-open" onClick={() => setSheet('you')}>
                 Advance prescience markers →
@@ -883,50 +875,12 @@ function MahdiApp({ game }: { game: Game }) {
     };
   })();
 
-  const phaseIndex = PHASE_ORDER.indexOf(s.phase);
-
   return (
     <StageFocusContext.Provider value={focusStage}>
     <div className="ui2">
       {atmosphere && <div className="dunes" aria-hidden />}
 
-      <header className="ribbon" onClick={() => setSheet('turn')}>
-        <span className="rb-round">R{s.round}</span>
-        <span className="rb-phases">
-          {PHASE_ORDER.map((p, i) => (
-            <span key={p} className={`rb-phase${i === phaseIndex ? ' on' : i < phaseIndex ? ' done' : ''}`}>
-              {PHASE_SHORT[p]}
-            </span>
-          ))}
-          <span className="rb-step" aria-hidden>{phaseIndex + 1}/{PHASE_ORDER.length}</span>
-        </span>
-        <span className="rb-tracks">
-          <span
-            title="Supremacy — the Harkonnen win at 10"
-            aria-label={`Supremacy ${s.tracks.supremacy} of ${SUPREMACY_WIN}`}
-          >
-            <Icon name="supremacy" size={15} /> <span className="rb-lbl">Supremacy</span> {s.tracks.supremacy}/{SUPREMACY_WIN}
-          </span>
-          <span
-            title={PRESCIENCE_MARKERS.map((m, i) => `${m.label}: ${s.tracks.prescience[i]}`).join(' · ')}
-            aria-label={`Prescience — ${PRESCIENCE_MARKERS.map((m, i) => `${m.label} ${s.tracks.prescience[i]}`).join(', ')}`}
-          >
-            <Icon name="prescience" size={15} /> <span className="rb-lbl">Prescience</span> {s.tracks.prescience.join('·')}
-          </span>
-        </span>
-        {fullscreen.available && (
-          <button
-            type="button"
-            className="rb-fs"
-            data-testid="fullscreen-toggle"
-            onClick={(e) => { e.stopPropagation(); void flipFullscreen(); }}
-            aria-label={fullscreen.on ? 'Exit full screen' : 'Full screen'}
-            title={fullscreen.on ? 'Exit full screen' : 'Full screen (hides the status bar)'}
-          >
-            <Icon name={fullscreen.on ? 'fullscreenExit' : 'fullscreen'} size={16} />
-          </button>
-        )}
-      </header>
+      <Ribbon s={s} phase={s.phase} display={display} onOpen={() => setSheet('turn')} />
 
       <div className="workspace">
       <main className="stage">
@@ -962,9 +916,8 @@ function MahdiApp({ game }: { game: Game }) {
             game={game}
             open={menuOpen}
             onToggle={(k) => setMenuOpen(menuOpen === k ? null : k)}
+            sides={mahdiSides(game)}
             onOpenSheet={openSheetFromMenu}
-            canUndo={canUndo}
-            onUndo={undo}
             onSave={() => void saveGame()}
             onExport={exportGame}
           />
@@ -974,12 +927,7 @@ function MahdiApp({ game }: { game: Game }) {
       </TaskPanel>
       </div>
 
-      <nav className="dock">
-        <DockBtn icon="leadership" label="Harkonnen" tone="hk" on={sheet === 'turn'} onClick={() => setSheet(sheet === 'turn' ? null : 'turn')} />
-        <DockBtn icon="prescience" label="Atreides" tone="at" on={sheet === 'you'} onClick={() => setSheet(sheet === 'you' ? null : 'you')} />
-        <DockBtn icon="log" label="Log" on={sheet === 'log'} onClick={() => setSheet(sheet === 'log' ? null : 'log')} />
-        <DockBtn icon="settings" label="More" on={sheet === 'more'} onClick={() => setSheet(sheet === 'more' ? null : 'more')} />
-      </nav>
+      <Dock tabs={TABS} open={sheet} onOpen={setSheet} />
 
       {areaOpen && (
         <AreaSheet
@@ -1011,30 +959,7 @@ function MahdiApp({ game }: { game: Game }) {
               />
             )}
             {sheet === 'you' && <YouSheet game={game} initialStationPick={stationPrompt} />}
-            {sheet === 'log' && (
-              <>
-                <h2><Icon name="log" size={18} /> Log</h2>
-                <button className="as-btn" disabled={!canUndo} onClick={undo}>
-                  <Icon name="undo" size={15} /> Undo last
-                </button>
-                {game.log.length === 0 ? (
-                  <p className="sheet-hint">Nothing applied yet.</p>
-                ) : (
-                  <ol className="chron">
-                    {[...game.log].reverse().map((e) => (
-                      <li key={e.id}>
-                        <span className="chron-round">R{e.round}</span>
-                        <div>
-                          <strong>{e.headline}</strong>
-                          {e.text && <div className="chron-text">{e.text}</div>}
-                          {e.note && <div className="chron-note">{e.note}</div>}
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </>
-            )}
+            {sheet === 'log' && <LogSheet game={game} />}
             {sheet === 'more' && (
               <>
                 <h2><Icon name="settings" size={18} /> More</h2>
@@ -1063,33 +988,7 @@ function MahdiApp({ game }: { game: Game }) {
                   >
                     <Icon name="prescience" size={16} /> Advisor (suggest my move) {advisorOn ? 'on' : 'off'}
                   </button>
-                  <button
-                    onClick={async () => {
-                      const ok = await ask({
-                        title: 'Set up a new game?',
-                        body: 'This replaces the current game. Save it first under Named saves if you want to come back to it.',
-                        ok: 'Set up a new game',
-                        danger: true,
-                      });
-                      if (ok) { clearOverlays(); startNew(); }
-                    }}
-                  >
-                    <Icon name="objective" size={16} /> New game
-                  </button>
-                  <button
-                    data-testid="new-muad"
-                    onClick={async () => {
-                      const ok = await ask({
-                        title: 'Play the Harkonnen?',
-                        body: "Muad'Dib is an experimental fan-made mode: you play the Harkonnen and the app plays the Atreides. It starts a new game and replaces the current one. Save it first under Named saves if you want to come back to it.",
-                        ok: "Set up a Muad'Dib game",
-                        danger: true,
-                      });
-                      if (ok) startMuad();
-                    }}
-                  >
-                    <Icon name="sandworm" size={16} /> New Muad'Dib game (experimental)
-                  </button>
+                  <NewGameRows onAtreides={() => { clearOverlays(); startNew(); }} onHarkonnen={startMuad} />
                   <button
                     onClick={async () => {
                       const ok = await ask({
@@ -1141,22 +1040,23 @@ function MahdiApp({ game }: { game: Game }) {
           <div className="opening" role="dialog" aria-label="Start">
             <Icon name="prescience" size={28} />
             <h1>Dune: War for Arrakis</h1>
-            <p className="opening-sub">Mahdi solo companion</p>
+            <p className="opening-sub">Solo companion</p>
             <p>
-              You play the Atreides on your physical board. This app runs the Harkonnen and always shows
-              the one next thing to do.
+              Play one side on your physical board. This app runs the other and always shows the one next
+              thing to do.
             </p>
             <div className="opening-choices">
               <button
                 type="button"
                 className="g-primary"
+                data-testid="start-mahdi"
                 onClick={() => {
                   dismissWelcome();
                   clearOverlays();
                   startNew();
                 }}
               >
-                Set up a new game
+                Play the Atreides (Mahdi)
               </button>
               <button
                 type="button"
@@ -1167,7 +1067,7 @@ function MahdiApp({ game }: { game: Game }) {
                   startMuad();
                 }}
               >
-                Play the Harkonnen (Muad'Dib)
+                Play the Harkonnen (Muad'Dib, experimental)
               </button>
               <button
                 type="button"
@@ -1188,6 +1088,8 @@ function MahdiApp({ game }: { game: Game }) {
       {outcome.winner && !sceneDismissed && (
         <VictoryScene
           s={s}
+          winner={outcome.winner}
+          reason={outcome.reason}
           onNewGame={() => {
             setSceneDismissed(false);
             clearOverlays();
@@ -1197,38 +1099,10 @@ function MahdiApp({ game }: { game: Game }) {
         />
       )}
 
-      {!outcome.winner && (s.trackAlerts?.length ?? 0) > 0 && (() => {
-        // One milestone at a time so the card never buries the dice bar.
-        const a = s.trackAlerts![0];
-        const more = s.trackAlerts!.length - 1;
-        return (
-          <div className="track-alerts" role="alert" data-testid="track-alerts">
-            <div key={a.id} className={`track-alert ${a.track}`}>
-              <div className="ta-head">
-                <Icon name={a.track === 'supremacy' ? 'supremacy' : 'prescience'} size={16} />
-                <b>{a.title}</b>
-                <RuleInfo id="track-triggers" />
-              </div>
-              <p>{a.text}</p>
-              <button type="button" className="g-primary" onClick={() => game.dismissAlert(a.id)}>
-                {more > 0 ? `Done (${more} more)` : 'Done'}
-              </button>
-            </div>
-          </div>
-        );
-      })()}
+      {!outcome.winner && <TrackAlerts alerts={s.trackAlerts ?? []} onDone={game.dismissAlert} />}
 
       {toast && <div className="toast2" role="status">✓ {toast}</div>}
     </div>
     </StageFocusContext.Provider>
-  );
-}
-
-function DockBtn({ icon, label, on, onClick, tone }: { icon: IconName; label: string; on: boolean; onClick: () => void; tone?: 'hk' | 'at' }) {
-  return (
-    <button className={`dock-btn${on ? ' on' : ''}${tone ? ` ${tone}` : ''}`} onClick={onClick}>
-      <Icon name={icon} size={22} />
-      <span>{label}</span>
-    </button>
   );
 }

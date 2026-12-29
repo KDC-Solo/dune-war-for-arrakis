@@ -160,8 +160,8 @@ plays the Atreides**. It is not an official mode. The bot follows playtest rules
 works down an eight-step priority list, from undefended settlements to saving a sietch, sandworm
 strikes, pressing for the win and building up.
 
-Choose **Play the Harkonnen (Muad'Dib)** on the opening screen, or **More → New Muad'Dib game**. The
-app deals the bot's cards, takes its turns and tells you which pieces to move. When it needs something
+Choose **Play the Harkonnen (Muad'Dib, experimental)** on the opening screen, or **More → New game
+as the Harkonnen**. The app deals the bot's cards, takes its turns and tells you which pieces to move. When it needs something
 from the table, such as what a flipped token shows or a combat roll, it asks and then carries on. You
 play your own turns by the two-player rules: move and attack on the map, then tap the die you used.
 

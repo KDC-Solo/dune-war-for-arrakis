@@ -19,21 +19,21 @@ export const RULES = {
     source: 'Rulebook p13 — Units Stacking Limit; p42 — Harkonnen Deployment tokens',
   },
   'settlement-gone': {
-    title: 'Cards that name a destroyed Settlement',
+    title: 'Cards that name a destroyed settlement',
     body:
-      "Once a Settlement is destroyed its token leaves the board, and the area is no longer considered to contain a Settlement for any purposes. A Harkonnen card that places figures in that Settlement (Carthag, Arrakeen, Arsunt, the North Pole, each Village) places nothing there; do whatever else the card says. If no part of the card can be resolved, it goes on the Reinforcements deck.",
+      "Once a settlement is destroyed its token leaves the board, and the area is no longer considered to contain a settlement for any purposes. A Harkonnen card that places figures in that settlement (Carthag, Arrakeen, Arsunt, the North Pole, each Village) places nothing there; do whatever else the card says. If no part of the card can be resolved, it goes on the Reinforcements deck.",
     source: 'Rulebook p27 — Destroying Settlements; p40 — cards that cannot be resolved',
   },
   'mahdi-picks': {
     title: 'Who makes the Harkonnen choices',
     body:
-      'When a Harkonnen card or action leaves a choice ("of your choice", "any Legion"), solo play lets you pick the option best for the Harkonnen. The app makes that pick for you with the same criteria the dice use — closest to the Target Sietch, strongest legion — so you never choose against yourself. Picks are marked "Mahdi\'s pick".',
+      'When a Harkonnen card or action leaves a choice ("of your choice", "any legion"), solo play lets you pick the option best for the Harkonnen. The app makes that pick for you with the same criteria the dice use — closest to the target sietch, strongest legion — so you never choose against yourself. Picks are marked "Mahdi\'s pick".',
     source: 'Rulebook p37 — Mahdi Solo Mode, "If you can, you choose"; p40 (card effects resolve toward the Target Sietch)',
   },
   'harkonnen-dice': {
-    title: 'Harkonnen action dice',
+    title: 'Harkonnen Action dice',
     body:
-      'The Harkonnen dice are not rolled together: after each of your action turns, roll 1 unused Harkonnen die and resolve it at once. How many dice they get comes from the lowest Imperium marker on The Spice Must Flow board.',
+      'The Harkonnen dice are not rolled together: after each of your action turns, roll 1 unused Harkonnen die and resolve it at once. How many dice they get comes from the lowest imperium marker on The Spice Must Flow board.',
     source: 'Rulebook p38 — Mahdi Solo Mode, 2. Action Resolution',
   },
   'action-turns': {
@@ -49,15 +49,15 @@ export const RULES = {
     source: 'Rulebook p38 — Mahdi Solo Mode, 2. Action Resolution; p42 — Truthtrance',
   },
   'target-sietch': {
-    title: 'Target Sietch & temporary targets',
+    title: 'Target sietch & temporary targets',
     body:
-      'Each round two tactical cards are drawn and placed faceup, so you always know them: the first sets the Harkonnen Harvesting Sector, the second names the Target Sietch the Harkonnen march on. If it is destroyed mid-round, a new card is drawn at once (different sector from the harvesting sector, sietch still in play). If no Harkonnen legion can beat its defenders, the legions temporarily head for the nearest beatable sietch instead.',
+      'Each round two tactical cards are drawn and placed faceup, so you always know them: the first sets the Harkonnen Harvesting Sector, the second names the target sietch the Harkonnen march on. If it is destroyed mid-round, a new card is drawn at once (different sector from the harvesting sector, sietch still in play). If no Harkonnen legion can beat its defenders, the legions temporarily head for the nearest beatable sietch instead.',
     source: 'Rulebook p37 — Start of the Round; p40 — Harkonnen Movement Criteria',
   },
   'imperium-bans': {
     title: 'Imperium Bans',
     body:
-      'A marker on the bottom row of The Spice Must Flow activates its ban: CHOAM lowers the Harkonnen stacking limit to 5, the Spacing Guild stops voluntary reveals from feeding the Reinforcements deck, the Landsraad stops the Harkonnen discarding Reinforcements for combat dice.',
+      'A marker on the bottom row of The Spice Must Flow activates its ban: CHOAM lowers the Harkonnen stacking limit to 5, the Spacing Guild stops voluntary reveals from feeding the Reinforcements deck, the Landsraad stops the Harkonnen discarding Reinforcements for Combat dice.',
     source: 'Rulebook p21 — Imperium Bans; p42 — Spacing Guild / Landsraad Ban (solo)',
   },
   'card-draws': {
@@ -79,15 +79,15 @@ export const RULES = {
     source: 'Rulebook p40 — Mentat Action',
   },
   'battle-dice': {
-    title: 'How many combat dice',
+    title: 'How many Combat dice',
     body:
-      'Each side rolls 1 die per unit (deployment tokens count, after being revealed) plus 1 per planning card discarded this round; a defender in a settlement or sietch adds its rank. Never more than 6. Leaders add no dice — each one turns a ✴ special into its combat ability.',
+      'Each side rolls 1 die per unit (deployment tokens count, after being revealed) plus 1 per Planning card discarded this round; a defender in a settlement or sietch adds its rank. Never more than 6. Leaders add no dice — each one turns a ✴ special into its combat ability.',
     source: 'Rulebook p24–26 — Battles, Battle Sequence & Leader Combat Abilities',
   },
   'round-start-draws': {
     title: 'Start-of-round card draws',
     body:
-      'Every round begins with: you draw 2 planning cards (1 House Atreides, 1 Fremen Ally) into your hand, and draw and reveal 2 prescience cards (3 in the 2-player game) — you may claim up to 2 per round. The Harkonnen draw 1 Corrino Ally + 1 House Harkonnen card facedown onto their reinforcements deck; the app counts these for you. Exhausted Atreides decks are not reshuffled.',
+      'Every round begins with: you draw 2 Planning cards (1 House Atreides, 1 Fremen Ally) into your hand, and draw and reveal 2 Prescience cards (3 in the 2-player game) — you may claim up to 2 per round. The Harkonnen draw 1 Corrino Ally + 1 House Harkonnen card facedown onto their reinforcements deck; the app counts these for you. Exhausted Atreides decks are not reshuffled.',
     source: 'Rulebook p15 — Start of the Round; p37 — Mahdi Solo Mode, Start of the Round; p28 — Prescience Cards',
   },
   'leader-entry': {
@@ -117,7 +117,7 @@ export const RULES = {
   'sandworm-attack': {
     title: 'Sandworm attack (Desert Power)',
     body:
-      'One Desert Power action lets you attack with 1 sandworm (or move 2 worms, or place 2 wormsigns). Remove the worm and target an area up to 2 away — at distance 2 the area in between must be Desert. A lone harvester is removed with the worm, no roll, and no carryall can save it outside Desert Hazards. A Harkonnen legion takes 4 dice (6 for the Wild Maker): 1 hit per sword, per special 2 in Deep Desert, 1 in Desert, 0 on Plateau / Minor Erg; if it is wiped out its harvester goes too. Mountains and settlements are out of reach.',
+      'One Desert Power action lets you attack with 1 sandworm (or move 2 worms, or place 2 wormsigns). Remove the worm and target an area up to 2 away — at distance 2 the area in between must be Desert. A lone harvester is removed with the worm, no roll, and no carryall can save it outside Desert hazards. A Harkonnen legion takes 4 dice (6 for the Wild Maker): 1 hit per sword, per special 2 in Deep Desert, 1 in Desert, 0 on Plateau / Minor Erg; if it is wiped out its harvester goes too. Mountains and settlements are out of reach.',
     source: 'Rulebook p18 — Desert Power Action; p31 — Sandworm Attack',
   },
   reinforcements: {
@@ -127,9 +127,9 @@ export const RULES = {
     source: 'Rulebook p37 — Start of the Round; p41 — Harkonnen Planning Cards in Combat; p42 — Landsraad Ban',
   },
   'hand-discards': {
-    title: 'Discarding your planning cards in battle',
+    title: 'Discarding your Planning cards in battle',
     body:
-      'At the start of each combat round, starting with the attacker, either player may discard planning cards from hand for +1 combat die each (still max 6 dice).',
+      'At the start of each combat round, starting with the attacker, either player may discard Planning cards from hand for +1 Combat die each (still max 6 dice).',
     source: 'Rulebook p24 — Battle Sequence, step 1',
   },
   'continue-hit': {
@@ -159,7 +159,7 @@ export const RULES = {
   atomics: {
     title: 'The Family Atomics',
     body:
-      'Once any Prescience marker is on step 8+, you may detonate them as a free action on one of your turns — or Our Family Atomics detonates them at once if a marker is on step 4+. Choose 1 of the 3 tokens and place it over its Mountain area: Splintered Rock, Hole in the Rock or Rimwall West. That area becomes Desert for the rest of the game (wormsigns, sandworms, storms). Splintered Rock exposes Hagga Basin; Hole in the Rock exposes Imperial Basin; Rimwall West exposes Imperial Basin and Arrakeen — Harkonnen legions there can be hit by storms and sandworms (the settlement is not conquered). A legion in the area moves to an adjacent free area chosen by its opponent, or is destroyed if there is none.',
+      'Once any prescience marker is on step 8+, you may detonate them as a free action on one of your turns — or Our Family Atomics detonates them at once if a marker is on step 4+. Choose 1 of the 3 tokens and place it over its Mountain area: Splintered Rock, Hole in the Rock or Rimwall West. That area becomes Desert for the rest of the game (wormsigns, sandworms, storms). Splintered Rock exposes Hagga Basin; Hole in the Rock exposes Imperial Basin; Rimwall West exposes Imperial Basin and Arrakeen — Harkonnen legions there can be hit by storms and sandworms (the settlement is not conquered). A legion in the area moves to an adjacent free area chosen by its opponent, or is destroyed if there is none.',
     source: 'Rulebook p28 — Step 8; p29–30 — The Family Atomics; House Atreides card "Our Family Atomics"',
   },
   'the-voice-solo': {
@@ -177,13 +177,13 @@ export const RULES = {
   'battle-language': {
     title: 'Battle Language',
     body:
-      'House Atreides card: move or make a Surprise Attack with a legion with a Leader. If a battle starts, in its first round your opponent cannot roll more than 4 Combat dice — units, stronghold rank and Harkonnen reinforcement discards all count toward that 4, so the bot discards only enough cards to reach it. From the second round the normal limit of 6 applies again.',
+      'House Atreides card: move or make a surprise attack with a legion with a Leader. If a battle starts, in its first round your opponent cannot roll more than 4 Combat dice — units, stronghold rank and Harkonnen reinforcement discards all count toward that 4, so the bot discards only enough cards to reach it. From the second round the normal limit of 6 applies again.',
     source: 'House Atreides Planning card "Battle Language"; Rulebook p24 — Battle Sequence; solo p40 — reinforcements',
   },
   surprise: {
     title: 'Surprise attack',
     body:
-      'Some actions and cards allow a Surprise Attack: in the first battle round only, the attacker adds 1 Special result to their Combat roll. It is a result, not a die, so it counts even at 6 dice. Like any Special it needs a Leader in the legion to become hits or shields, and an opposing Sardaukar or Fedaykin can cancel it.',
+      'Some actions and cards allow a surprise attack: in the first battle round only, the attacker adds 1 Special result to their Combat roll. It is a result, not a die, so it counts even at 6 dice. Like any Special it needs a Leader in the legion to become hits or shields, and an opposing Sardaukar or Fedaykin can cancel it.',
     source: 'Rulebook p24 — Battle Sequence, "Surprise attack"',
   },
   undefended: {
@@ -217,7 +217,7 @@ export const RULES = {
     source: 'Rulebook p30 — Wormsigns & Sandworms',
   },
   'wormsign-flip': {
-    title: 'Resolving wormsigns (Desert Hazards)',
+    title: 'Resolving wormsigns (Desert hazards)',
     body:
       'Flip every sign: Sand = false alarm. Sandworm = place a sandworm. Burrowing worm = sandworm only in deep desert. At most 4 signs spawn worms per phase (you discard the excess). Then: a harvester alone is destroyed (unless a carryall saves it); a Harkonnen legion must retreat, and if it can\'t, the worm attacks it. All tokens then shuffle back into the pool.',
     source: 'Rulebook p20 — 3. Desert Hazards; FAQ 3.1 (Harkonnen do retreat from sandworms)',
@@ -225,31 +225,31 @@ export const RULES = {
   'carryall-save': {
     title: 'Carryall rescue',
     body:
-      'Only during Desert Hazards: when a sandworm would destroy a harvester, remove a carryall from an air zone connected to that sector instead. The harvester stays and the sandworm is still placed.',
+      'Only during Desert hazards: when a sandworm would destroy a harvester, remove a carryall from an air zone connected to that sector instead. The harvester stays and the sandworm is still placed.',
     source: 'Rulebook p20 — Carryalls; p30 (not during Action Resolution)',
   },
   storms: {
     title: 'Coriolis storms',
     body:
-      'Every Harkonnen legion on plateau, minor erg or desert is exposed (except the 5 central plateaus ringed by mountains; mountains are always safe). Roll 2 combat dice per legion: each sword is 1 hit, each ✴ is 2 hits in deep desert, 1 in desert, 0 on plateau/minor erg. Hits follow the Harkonnen casualty order.',
+      'Every Harkonnen legion on plateau, minor erg or desert is exposed (except the 5 central plateaus ringed by mountains; mountains are always safe). Roll 2 Combat dice per legion: each sword is 1 hit, each ✴ is 2 hits in deep desert, 1 in desert, 0 on plateau/minor erg. Hits follow the Harkonnen casualty order.',
     source: 'Rulebook p20 — 2. Resolve Coriolis Storms; p38 (solo hit criteria)',
   },
   'spice-harvest': {
     title: 'Spending Harkonnen spice',
     body:
-      'Collect 1 spice per desert harvester, 2 per deep desert. Spend it all to stop Imperium markers dropping (3 raises, 2 keeps, 0 drops), lowest first; extra spice raises the lowest. With every marker at the top and 7+ spice, the Harkonnen score 1 Supremacy instead. Leftover goes to the Spice Reserve (max 1). No stockpiling in solo.',
+      'Collect 1 spice per desert harvester, 2 per deep desert. Spend it all to stop imperium markers dropping (3 raises, 2 keeps, 0 drops), lowest first; extra spice raises the lowest. With every marker at the top and 7+ spice, the Harkonnen score 1 Supremacy instead. Leftover goes to the Spice Reserve (max 1). No stockpiling in solo.',
     source: 'Rulebook p21 — 4. Spice Harvesting; p38 — solo spending criteria',
   },
   'desert-power': {
     title: 'Desert Power availability',
     body:
-      'A Desert Power action costs no die, but you may only take it when you have fewer unused action dice than the Harkonnen (or a card/special grants it). Harkonnen "unused" dice are those not yet rolled and not locked on The Spice Must Flow board. Spending a die lowers both sides by 1, while Desert Power lowers only the Harkonnen, so the gap between the two counts is how many Desert Power actions are left this round. Keep "Used" up to date with the dice you have spent.',
+      'A Desert Power action costs no die, but you may only take it when you have fewer unused Action dice than the Harkonnen (or a card/special grants it). Harkonnen "unused" dice are those not yet rolled and not locked on The Spice Must Flow board. Spending a die lowers both sides by 1, while Desert Power lowers only the Harkonnen, so the gap between the two counts is how many Desert Power actions are left this round. Keep "Used" up to date with the dice you have spent.',
     source: 'Rulebook p18 — Desert Power; p42 — Harkonnen Unused Action Dice',
   },
   'voluntary-reveal': {
     title: 'Voluntary reveals feed the bot',
     body:
-      'Each sietch or Atreides deployment token you reveal voluntarily (Guerrilla Training) adds 1 Harkonnen planning card to the Reinforcements deck — unless the Spacing Guild Ban is active. Reveals forced by an attack don\'t count.',
+      'Each sietch or Atreides deployment token you reveal voluntarily (Guerrilla Training) adds 1 Harkonnen Planning card to the Reinforcements deck — unless the Spacing Guild Ban is active. Reveals forced by an attack don\'t count.',
     source: 'Rulebook p42 — Revealing a Sietch or a Deployment Token',
   },
   'reveal-ornithopter': {
@@ -265,7 +265,7 @@ export const RULES = {
     source: 'Rulebook p31 — Ecological Testing Stations',
   },
   'atreides-roll': {
-    title: 'Your action dice',
+    title: 'Your Action dice',
     body:
       'Roll your 4 Action dice and place them on your dashboard by result. It has 2 slots per result: a 3rd die of the same result must be changed to another result, choosing those with the most free slots first. Each action spends a die showing its result; a House die counts as any result. Playing a Planning card spends any die. If you enter your roll, the app offers only the actions your dice allow.',
     source: 'Rulebook p17 — Action Resolution, Action Turns; p18 — House Action (Atreides)',
@@ -273,13 +273,13 @@ export const RULES = {
   'bene-gesserit-atreides': {
     title: 'Your Bene Gesserit tokens',
     body:
-      'You start with 1 token and take 1 more from the reserve each time the Supremacy marker reaches a Bene Gesserit step (4 and 7). At the start of the Action Resolution phase, after rolling, you may place 1 token (only 1) on an empty dashboard slot — on the result with the fewest of your dice (tie: you choose). It is an extra action die for this round: take that result\'s action, play 1 Planning card, or any other use of a die, and it counts as a die for every dice rule (e.g. Desert Power). Once used it is removed from play. The app counts it as a 5th die; if the round ends with a die unused, it gives the token back.',
+      'You start with 1 token and take 1 more from the reserve each time the Supremacy marker reaches a Bene Gesserit step (4 and 7). At the start of the Action Resolution phase, after rolling, you may place 1 token (only 1) on an empty dashboard slot — on the result with the fewest of your dice (tie: you choose). It is an extra Action die for this round: take that result\'s action, play 1 Planning card, or any other use of a die, and it counts as a die for every dice rule (e.g. Desert Power). Once used it is removed from play. The app counts it as a 5th die; if the round ends with a die unused, it gives the token back.',
     source: 'Rulebook p33 — Bene Gesserit Tokens; p14 — Setup step 16; p10 — Supremacy Track',
   },
   'bene-gesserit': {
     title: 'Harkonnen Bene Gesserit tokens',
     body:
-      'When the Harkonnen would gain a Bene Gesserit token, they take 1 action die from The Spice Must Flow board into their unused dice instead; if none is left there, Supremacy advances 1 step.',
+      'When the Harkonnen would gain a Bene Gesserit token, they take 1 Action die from The Spice Must Flow board into their unused dice instead; if none is left there, Supremacy advances 1 step.',
     source: 'Rulebook p42 — Harkonnen Bene Gesserit Tokens',
   },
   'game-setup': {
@@ -289,9 +289,9 @@ export const RULES = {
     source: 'Rulebook p14 — Setup step 6 (solo: flip the tokens faceup); p15 — Setup step 14',
   },
   'prescience-claims': {
-    title: 'Claiming prescience cards',
+    title: 'Claiming Prescience cards',
     body:
-      'Each prescience card names the phase it is claimed in. Action Resolution cards: claim one the moment its requirements are met, on your turn or a Harkonnen turn (a card that says "spend 1 Action die" takes your action for that turn). End of the Round cards: check them only at the start of the round end — if the requirements are not met right then, the card cannot be claimed. At most 2 claims per round, from either phase, and claiming is optional. Your Secret Objective is checked straight after. Then claimed cards leave the game; choose which unclaimed ones to remove too and shuffle the rest back into the deck.',
+      'Each Prescience card names the phase it is claimed in. Action Resolution cards: claim one the moment its requirements are met, on your turn or a Harkonnen turn (a card that says "spend 1 Action die" takes your action for that turn). End of the Round cards: check them only at the start of the round end — if the requirements are not met right then, the card cannot be claimed. At most 2 claims per round, from either phase, and claiming is optional. Your Secret Objective is checked straight after. Then claimed cards leave the game; choose which unclaimed ones to remove too and shuffle the rest back into the deck.',
     source: 'Rulebook p28 — Prescience Cards (Claim Timing, Discard or Reshuffle); p16 — End of the Round; FAQ 3.1 p3',
   },
   victory: {
@@ -315,19 +315,19 @@ export const RULES = {
   'harvester-placement': {
     title: 'Where Harkonnen harvesters go',
     body:
-      'At the start of each round, harvesters go into the Harvesting Sector in this order: empty Deep Desert areas not adjacent to an Atreides legion or sietch, then such Desert areas, then any free Deep Desert, then any free Desert. Any left over go to an adjacent sector (never the Target Sietch\'s). Carryalls then guard the most harvesters.',
+      'At the start of each round, harvesters go into the Harvesting Sector in this order: empty Deep Desert areas not adjacent to an Atreides legion or sietch, then such Desert areas, then any free Deep Desert, then any free Desert. Any left over go to an adjacent sector (never the target sietch\'s). Carryalls then guard the most harvesters.',
     source: 'Rulebook p38 — Mahdi Solo Mode, Place Vehicles',
   },
   'muad-mode': {
     title: "Muad'Dib: an experimental fan-made mode",
     body:
-      "You play the Harkonnen by the normal two-player rules and the app plays the Atreides. The bot follows playtest rules v0.2: each turn it does the first thing it can on a list of eight, from taking an undefended Settlement to saving a Sietch, attacking and building up. The app deals its cards and works out Leaders' Specials. Losses from Sandworms, storms and cards are taken in the cheapest order; to choose others, edit the Legion on the map afterwards.",
+      "You play the Harkonnen by the normal two-player rules and the app plays the Atreides. The bot follows playtest rules v0.2: each turn it does the first thing it can on a list of eight, from taking an undefended settlement to saving a sietch, attacking and building up. The app deals its cards and works out Leaders' Specials. Losses from sandworms, storms and cards are taken in the cheapest order; to choose others, edit the legion on the map afterwards.",
     source: "Not an official mode: Muad'Dib playtest rules v0.2 (fan-made)",
   },
   'muad-setup': {
     title: 'Harkonnen starting units',
     body:
-      'Each Settlement gets 1 token from each of the two Harkonnen Starting Deployment sets, at random. Flip them, replace them with the figures they show and enter those here, so the bot can judge your Legions.',
+      'Each settlement gets 1 token from each of the two Harkonnen Starting Deployment sets, at random. Flip them, replace them with the figures they show and enter those here, so the bot can judge your legions.',
     source: 'Rulebook p14 — Setup step 6',
   },
   'muad-dice': {
@@ -337,24 +337,24 @@ export const RULES = {
     source: 'Rulebook p17 — Action Resolution',
   },
   'muad-harvester': {
-    title: 'Placing Harvesters',
-    body: 'Harvesters go in free Desert Areas, 1 per Area. An Area with an Atreides Legion, a Sietch or a Sandworm is not free for you.',
+    title: 'Placing harvesters',
+    body: 'Harvesters go in free Desert areas, 1 per area. An area with an Atreides legion, a sietch or a sandworm is not free for you.',
     source: 'Rulebook p16 — Vehicle Placement; p22 — free Areas',
   },
   'muad-air': {
-    title: 'Placing Ornithopters and Carryalls',
-    body: 'Ornithopters and Carryalls go in Air Zones, 1 Vehicle per Zone. Ornithopters transport Legions or scout; Carryalls can save Harvesters from Sandworms during Desert Hazards.',
+    title: 'Placing ornithopters and carryalls',
+    body: 'Ornithopters and carryalls go in Air Zones, 1 vehicle per Zone. Ornithopters transport legions or scout; carryalls can save harvesters from sandworms during Desert hazards.',
     source: 'Rulebook p16 — Vehicle Placement; p19 — Scouting; p23 — Troop-Transport',
   },
   'muad-moves': {
-    title: 'Where your Legion can go',
+    title: 'Where your legion can go',
     body:
-      'A Legion moves to an adjacent Area, and attacks an adjacent one. Impassable borders stop it. One Ornithopter in an Air Zone connected to its Sector lets it move or attack 1 Area further, and across impassable borders; that Ornithopter is then removed. You get no free garrison when a Legion leaves a Settlement: that is a rule of the Mahdi solo mode.',
+      'A legion moves to an adjacent area, and attacks an adjacent one. Impassable borders stop it. One ornithopter in an Air Zone connected to its Sector lets it move or attack 1 area further, and across impassable borders; that ornithopter is then removed. You get no free garrison when a legion leaves a settlement: that is a rule of the Mahdi solo mode.',
     source: 'Rulebook p22–23 — Moving Legions, Troop-Transport; p24 — Battles',
   },
   'muad-surprise': {
-    title: 'Surprise Attack',
-    body: 'A Leadership die can make a Surprise Attack with a Legion that has a Leader: add 1 Special result to your first Combat roll. The app adds it, so do not count it in the dice you enter.',
+    title: 'Surprise attack',
+    body: 'A Leadership die can make a surprise attack with a legion that has a Leader: add 1 Special result to your first Combat roll. The app adds it, so do not count it in the dice you enter.',
     source: 'Rulebook p18 — Leadership Action; p24 — Surprise Attack',
   },
   'muad-forced': {
@@ -364,19 +364,19 @@ export const RULES = {
   },
   'muad-scout': {
     title: 'Scouting',
-    body: 'As a Free Action, remove 1 Ornithopter to choose an Area in a connected Sector and reveal any Sietch and all Deployment tokens there. The Spacing Guild Ban forbids it.',
+    body: 'As a Free Action, remove 1 ornithopter to choose an area in a connected Sector and reveal any sietch and all Deployment tokens there. The Spacing Guild Ban forbids it.',
     source: 'Rulebook p19 — Free Actions, Scouting',
   },
   'muad-retreat': {
     title: 'Retreats',
     body:
-      'After a combat round the attacker may cease the attack. If they go on, a defender outside a Settlement or Sietch may retreat; the opposing player chooses the adjacent free Area. A Harkonnen Legion cannot retreat onto a Wormsign. The attacker may then move in.',
+      'After a combat round the attacker may cease the attack. If they go on, a defender outside a settlement or sietch may retreat; the opposing player chooses the adjacent free area. A Harkonnen legion cannot retreat onto a wormsign. The attacker may then move in.',
     source: 'Rulebook p24 and p26 — Continue the Battle, Retreat',
   },
   'muad-spice': {
     title: 'Spending spice',
     body:
-      'A Harvester on Desert gives 1 spice, on Deep Desert 2. Keeping an Imperium marker costs 2 and raising it 1 step costs 3; otherwise it drops 1 step and its Ban starts. While Supremacy is at 5 or lower you may also spend 3 for 1 Supremacy, once per round. You can save 1 spice for the next round; the rest is lost.',
+      'A harvester on Desert gives 1 spice, on Deep Desert 2. Keeping an imperium marker costs 2 and raising it 1 step costs 3; otherwise it drops 1 step and its Ban starts. While Supremacy is at 5 or lower you may also spend 3 for 1 Supremacy, once per round. You can save 1 spice for the next round; the rest is lost.',
     source: 'Rulebook p21 — Spice Harvesting, Stockpiling, Spice Reserve, Imperium Bans',
   },
 } satisfies Record<string, RuleRef>;

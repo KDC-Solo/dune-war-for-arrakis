@@ -24,12 +24,12 @@ export async function openSheet(page: Page, name: keyof typeof MENU_KEY) {
 
 /** Start a new game: the opening choice on a first visit, else More → New game (confirmed). */
 export async function openNewGame(page: Page) {
-  const opening = page.getByRole('button', { name: 'Set up a new game' });
+  const opening = page.getByTestId('start-mahdi');
   if (await opening.isVisible().catch(() => false)) {
     await opening.click();
   } else {
     await openSheet(page, 'More');
-    await page.getByRole('button', { name: /New game/ }).click();
+    await page.getByTestId('new-mahdi').click();
     await page.getByRole('button', { name: 'Set up a new game', exact: true }).click();
   }
   await expect(page.getByTestId('setup-flow')).toBeVisible();

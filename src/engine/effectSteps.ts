@@ -370,7 +370,7 @@ export function placeLeader(leader: string, area: string): EffectStep {
 export function discardWormsigns(areas: string[]): EffectStep {
   const labels = areas.map((a) => areaLabel(a)).join(", ");
   return {
-    text: `Discard ${areas.length} Wormsign${areas.length === 1 ? "" : "s"}: ${labels}.`,
+    text: `Discard ${areas.length} wormsign${areas.length === 1 ? "" : "s"}: ${labels}.`,
     auto: true,
     groundLocations: [...new Set(areas)],
     apply: (s) => {

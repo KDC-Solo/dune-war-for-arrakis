@@ -7,7 +7,7 @@
 // discards) and the Atreides player attacking (no auto-cease — a "Cease the attack" button;
 // taking a settlement destroys it and advances the prescience markers).
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Legion } from '../engine/state';
 import { emptyLegion } from '../engine/state';
 import {
@@ -30,20 +30,50 @@ import type { Game } from './useGame';
 const emptyRaw = (): RawRoll => ({ hits: 0, shields: 0, specials: 0 });
 const NAME: Record<Legion['faction'], string> = { harkonnen: 'Harkonnen', atreides: 'Atreides' };
 
-function Count({ label, value, onChange, max = 8 }: { label: string; value: number; onChange: (n: number) => void; max?: number }) {
+/** The full-screen battle, in both modes. */
+export function BattleFrame({ area, from, onClose, closeLabel = 'Close', children }: { area: string; from?: string; onClose: () => void; closeLabel?: string; children: ReactNode }) {
+  return (
+    <div className="battle-screen" role="dialog" aria-label={`Battle at ${areaLabel(area)}`}>
+      <header className="bs-head">
+        <Icon name="strategy" size={20} />
+        <h2>
+          Battle — {areaLabel(area)}
+          {from && <span className="bs-from"> ⚔ {from}</span>}
+        </h2>
+        <button type="button" className="ap-close bs-close" onClick={onClose} aria-label={closeLabel}>✕</button>
+      </header>
+      {children}
+    </div>
+  );
+}
+
+/** One side's combat dice, as rolled. `who` prefixes the steppers' names when both sides have the same. */
+export function RollRow({ side, title, roll, max, who, onChange }: { side: Legion['faction']; title: string; roll: RawRoll; max?: number; who?: string; onChange: (r: RawRoll) => void }) {
+  const left = max === undefined ? undefined : max - roll.hits - roll.shields - roll.specials;
+  return (
+    <div className={`bs-rollrow ${side}`}>
+      <strong>{title}</strong>
+      {([['Swords', 'hits'], ['Shields', 'shields'], ['Specials', 'specials']] as const).map(([label, k]) => (
+        <Count key={k} label={label} aria={who && `${who} ${label}`} value={roll[k]} max={left === undefined ? undefined : roll[k] + left} onChange={(n) => onChange({ ...roll, [k]: n })} />
+      ))}
+    </div>
+  );
+}
+
+export function Count({ label, aria = label, value, onChange, max = 8 }: { label: string; aria?: string; value: number; onChange: (n: number) => void; max?: number }) {
   return (
     <label className="bs-count">
       {label}
       <span className="mini-stepper">
-        <button type="button" aria-label={`${label} −1`} disabled={value <= 0} onClick={() => onChange(value - 1)}>−</button>
+        <button type="button" aria-label={`${aria} −1`} disabled={value <= 0} onClick={() => onChange(value - 1)}>−</button>
         <b>{value}</b>
-        <button type="button" aria-label={`${label} +1`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
+        <button type="button" aria-label={`${aria} +1`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
       </span>
     </label>
   );
 }
 
-function LegionCol({ l, side }: { l: Legion; side: 'harkonnen' | 'atreides' }) {
+export function LegionCol({ l, side }: { l: Legion; side: 'harkonnen' | 'atreides' }) {
   const special = side === 'harkonnen' ? 'Sardaukar' : 'Fedaykin';
   const named = l.leaders.filter((x) => x.kind === 'named' && x.name && x.name !== 'Named').map((x) => x.name);
   const generic = l.leaders.filter((x) => x.kind === 'generic').length;
@@ -51,7 +81,7 @@ function LegionCol({ l, side }: { l: Legion; side: 'harkonnen' | 'atreides' }) {
     <div className={`bs-col ${side}`}>
       <h3>{NAME[side]}</h3>
       <div className="bs-units">
-        {l.units.regular > 0 && <span><Icon name="trooper" size={16} /> {l.units.regular} <em>Reg</em></span>}
+        {l.units.regular > 0 && <span><Icon name="trooper" size={16} /> {l.units.regular} <em>Regular</em></span>}
         {l.units.elite > 0 && <span><Icon name="elite" size={16} /> {l.units.elite} <em>Elite</em></span>}
         {l.units.special_elite > 0 && <span><Icon name="specialElite" size={16} /> {l.units.special_elite} <em>{special}</em></span>}
         {l.deploymentTokens > 0 && <span><Icon name="token" size={16} /> {l.deploymentTokens} <em>Token{l.deploymentTokens === 1 ? '' : 's'}</em></span>}
@@ -225,16 +255,7 @@ export function BattleScreen({
   const defName = NAME[defenderFaction];
 
   return (
-    <div className="battle-screen" role="dialog" aria-label={`Battle at ${areaLabel(area)}`}>
-      <header className="bs-head">
-        <Icon name="strategy" size={20} />
-        <h2>
-          Battle — {areaLabel(area)}
-          {attackerArea !== area && <span className="bs-from"> ⚔ {atkName} from {areaLabel(attackerArea)}</span>}
-        </h2>
-        <button className="ap-close bs-close" onClick={() => onClose()} aria-label="Close">✕</button>
-      </header>
-
+    <BattleFrame area={area} from={attackerArea !== area ? `${atkName} from ${areaLabel(attackerArea)}` : undefined} onClose={() => onClose()}>
       {!attacker || !defender ? (
         <p className="bs-note">The attacking {atkName} legion or the {defName} defenders are missing.</p>
       ) : (
@@ -255,11 +276,11 @@ export function BattleScreen({
             <div className="bs-panel">
               <p className="bs-note">
                 The attack flips the sietch's rank token — what does it show? (The defender adds
-                the rank to their combat dice.)
+                the rank to their Combat dice.)
               </p>
               <div className="bs-rankrow">
                 {[1, 2, 3].map((r) => (
-                  <button key={r} className="g-primary bs-rank" onClick={() => chooseRank(r as 1 | 2 | 3)}>
+                  <button key={r} type="button" className="as-btn bs-rank" onClick={() => chooseRank(r as 1 | 2 | 3)}>
                     Rank {r}
                   </button>
                 ))}
@@ -278,7 +299,7 @@ export function BattleScreen({
               {attacker.deploymentTokens > 0 && (
                 <div className="bs-rollrow">
                   <strong>{atkName} ×{attacker.deploymentTokens}</strong>
-                  <Count label="Reg" value={reveal.atk.regular} onChange={(n) => setReveal({ ...reveal, atk: { ...reveal.atk, regular: n } })} />
+                  <Count label="Regular" value={reveal.atk.regular} onChange={(n) => setReveal({ ...reveal, atk: { ...reveal.atk, regular: n } })} />
                   <Count label="Elite" value={reveal.atk.elite} onChange={(n) => setReveal({ ...reveal, atk: { ...reveal.atk, elite: n } })} />
                   <Count label={attackerFaction === 'harkonnen' ? 'Sardaukar' : 'Fedaykin'} value={reveal.atk.special_elite} onChange={(n) => setReveal({ ...reveal, atk: { ...reveal.atk, special_elite: n } })} />
                   {attackerFaction === 'harkonnen' && (
@@ -289,7 +310,7 @@ export function BattleScreen({
               {defender.deploymentTokens > 0 && (
                 <div className="bs-rollrow">
                   <strong>{defName} ×{defender.deploymentTokens}</strong>
-                  <Count label="Reg" value={reveal.def.regular} onChange={(n) => setReveal({ ...reveal, def: { ...reveal.def, regular: n } })} />
+                  <Count label="Regular" value={reveal.def.regular} onChange={(n) => setReveal({ ...reveal, def: { ...reveal.def, regular: n } })} />
                   <Count label="Elite" value={reveal.def.elite} onChange={(n) => setReveal({ ...reveal, def: { ...reveal.def, elite: n } })} />
                   <Count label={defenderFaction === 'harkonnen' ? 'Sardaukar' : 'Fedaykin'} value={reveal.def.special_elite} onChange={(n) => setReveal({ ...reveal, def: { ...reveal.def, special_elite: n } })} />
                   {defenderFaction === 'harkonnen' && (
@@ -358,7 +379,7 @@ export function BattleScreen({
                 </label>
               )}
               <div className="bs-rollrow atreides">
-                <strong>Your planning cards</strong>
+                <strong>Your Planning cards</strong>
                 <Count label="Discards" value={atCards} onChange={setAtCards} max={Math.max(0, 6 - atBase - atBonus)} />
                 <span className="bs-note">+1 die each — discard them from your hand</span>
                 <RuleInfo id="hand-discards" />
@@ -377,18 +398,8 @@ export function BattleScreen({
                 {attackerFaction === 'harkonnen' && <RuleInfo id="harkonnen-cease" label="when it stops" />}
                 {attackerFaction === 'harkonnen' && sietch && <RuleInfo id="continue-hit" label="no continue cost" />}
               </p>
-              <div className={`bs-rollrow ${attackerFaction}`}>
-                <strong>{atkName}</strong>
-                <Count label="Swords" value={att.hits} onChange={(n) => setAtt({ ...att, hits: n })} />
-                <Count label="Shields" value={att.shields} onChange={(n) => setAtt({ ...att, shields: n })} />
-                <Count label="Specials" value={att.specials} onChange={(n) => setAtt({ ...att, specials: n })} />
-              </div>
-              <div className={`bs-rollrow ${defenderFaction}`}>
-                <strong>{defName}</strong>
-                <Count label="Swords" value={def.hits} onChange={(n) => setDef({ ...def, hits: n })} />
-                <Count label="Shields" value={def.shields} onChange={(n) => setDef({ ...def, shields: n })} />
-                <Count label="Specials" value={def.specials} onChange={(n) => setDef({ ...def, specials: n })} />
-              </div>
+              <RollRow side={attackerFaction} title={atkName} roll={att} onChange={setAtt} />
+              <RollRow side={defenderFaction} title={defName} roll={def} onChange={setDef} />
               <button className="g-primary" onClick={applyRound}>Apply round</button>
               {attackerFaction === 'atreides' && session.rounds > 0 && (
                 <button className="as-btn bs-cease" onClick={() => setSession(ceaseAttack(session))}>
@@ -425,6 +436,6 @@ export function BattleScreen({
           )}
         </>
       )}
-    </div>
+    </BattleFrame>
   );
 }

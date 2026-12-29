@@ -91,21 +91,21 @@ export function describeChange(a: GameState, b: GameState): Line[] {
     const n = rollCount(a.atreidesRoll, f) - rollCount(b.atreidesRoll, f);
     if (a.atreidesRoll && b.atreidesRoll && n > 0) add(`Spend ${n === 1 ? 'a' : n} bot ${FACE_NAME[f]} ${n === 1 ? 'die' : 'dice'}${a.atreidesBgSlotted ? ' (or its Bene Gesserit token showing that result)' : ''}.`);
   }
-  // Kitab al-Ibar picks a whole Sietch up; its Legion is moved by the Legion lines.
+  // Kitab al-Ibar picks a whole Sietch up; its legion is moved by the legion lines.
   a.sietches.forEach((x, i) => {
     const y = b.sietches[i];
     if (!y) return;
-    if (x.area !== y.area) add(`Move the Sietch token from ${areaLabel(x.area)} to ${areaLabel(y.area)}.`, [x.area, y.area]);
-    if (!x.revealed && y.revealed && !y.destroyed) add(`Leave the Sietch in ${areaLabel(y.area)} faceup (rank ${y.rank}).`, [y.area]);
-    if (!x.destroyed && y.destroyed) add(`Remove the destroyed Sietch from ${areaLabel(y.area)}.`, [y.area]);
+    if (x.area !== y.area) add(`Move the sietch token from ${areaLabel(x.area)} to ${areaLabel(y.area)}.`, [x.area, y.area]);
+    if (!x.revealed && y.revealed && !y.destroyed) add(`Leave the sietch in ${areaLabel(y.area)} faceup (rank ${y.rank}).`, [y.area]);
+    if (!x.destroyed && y.destroyed) add(`Remove the destroyed sietch from ${areaLabel(y.area)}.`, [y.area]);
   });
   out.push(...legionLines('atreides', a, b), ...legionLines('harkonnen', a, b));
 
   const w = tokens(a.wormsigns.map((x) => x.area), b.wormsigns.map((x) => x.area));
-  for (const x of w.come) add(`Place a facedown Wormsign in ${areaLabel(x)}.`, [x]);
-  for (const x of w.gone) add(`Return the Wormsign in ${areaLabel(x)} to the pool.`, [x]);
+  for (const x of w.come) add(`Place a facedown wormsign in ${areaLabel(x)}.`, [x]);
+  for (const x of w.gone) add(`Return the wormsign in ${areaLabel(x)} to the pool.`, [x]);
   for (const wild of [true, false]) {
-    const who = wild ? 'the Wild Maker' : 'a Sandworm';
+    const who = wild ? 'the Wild Maker' : 'a sandworm';
     const s = tokens(a.sandworms.filter((x) => !!x.wild === wild).map((x) => x.area), b.sandworms.filter((x) => !!x.wild === wild).map((x) => x.area));
     if (s.gone.length === 1 && s.come.length === 1) add(`Move ${who} from ${areaLabel(s.gone[0])} to ${areaLabel(s.come[0])}.`, [s.gone[0], s.come[0]]);
     else {
@@ -118,9 +118,9 @@ export function describeChange(a: GameState, b: GameState): Line[] {
   for (const x of v.gone) { const k = vehicle(x); add(`Remove your ${k.name} from ${k.where}.`, AREAS[k.at] ? [k.at] : []); }
   for (const x of v.come) { const k = vehicle(x); add(`Return your ${k.name} to ${k.where}.`, AREAS[k.at] ? [k.at] : []); }
 
-  for (const x of b.settlements) if (x.destroyed && !a.settlements.find((y) => y.area === x.area)?.destroyed) add(`Remove the destroyed Settlement from ${areaLabel(x.area)}.`, [x.area]);
+  for (const x of b.settlements) if (x.destroyed && !a.settlements.find((y) => y.area === x.area)?.destroyed) add(`Remove the destroyed settlement from ${areaLabel(x.area)}.`, [x.area]);
   for (const x of b.testingStations) if (x.revealed && !a.testingStations.find((y) => y.area === x.area)?.revealed) add(`Remove the Station token from ${areaLabel(x.area)}.`, [x.area]);
-  if (b.atomicsArea && b.atomicsArea !== a.atomicsArea) add(`The Family Atomics go off: cover ${areaLabel(b.atomicsArea)} with its Atomics token. It is a Desert Area now.`, [b.atomicsArea]);
+  if (b.atomicsArea && b.atomicsArea !== a.atomicsArea) add(`The Family Atomics go off: cover ${areaLabel(b.atomicsArea)} with its Atomics token. It is a Desert area now.`, [b.atomicsArea]);
 
   PRESCIENCE_MARKERS.forEach((m, i) => { const [x, y] = [a.tracks.prescience[i], b.tracks.prescience[i]]; if (x !== y) add(`${m.label} (${m.color}) marker: ${x} → ${y}.`); });
   if (a.tracks.supremacy !== b.tracks.supremacy) add(`Your Supremacy: ${a.tracks.supremacy} → ${b.tracks.supremacy}.`);
@@ -137,7 +137,7 @@ export function describeChange(a: GameState, b: GameState): Line[] {
   return out;
 }
 
-/** One Legion's casualties. */
+/** One legion's casualties. */
 export const legionChange = (before: Legion, after: Legion): Line[] => {
   const only = (l: Legion) => ({ legions: [l] }) as unknown as GameState;
   return legionLines(before.faction, only(before), only(after));

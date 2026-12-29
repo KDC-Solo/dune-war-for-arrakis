@@ -11,6 +11,9 @@ import { atreidesDicePool } from '../engine/beneGesserit';
 export interface GuideStep {
   /** Short imperative headline shown in the guide bar. */
   now: string;
+  /** The open panel shows `now` as two lines when these are set: whose turn, then what to do. */
+  kicker?: string;
+  heading?: string;
   /** Optional supporting line. */
   detail?: string;
   /** Primary action: 'begin-round' | 'game-setup' | 'next-phase' | 'next-round' | null (die faces render instead). */
@@ -61,7 +64,7 @@ export function guideFor(s: GameState): GuideStep {
       return {
         now: `Begin round ${s.round}`,
         detail:
-          'Draws the harvesting sector, target sietch and 2 Harkonnen reinforcement cards, and places the vehicles. You draw your 2 planning cards and reveal 2 prescience cards.',
+          'Draws the harvesting sector, target sietch and 2 Harkonnen reinforcement cards, and places the vehicles. You draw your 2 Planning cards and reveal 2 Prescience cards.',
         action: 'begin-round',
         actionLabel: `Begin round ${s.round}`,
       };
@@ -88,7 +91,9 @@ export function guideFor(s: GameState): GuideStep {
       }
       if (turn === 'harkonnen') {
         return {
-          now: 'Harkonnen turn · Roll one action die',
+          now: 'Harkonnen turn · Roll one Action die',
+          kicker: 'Harkonnen turn',
+          heading: 'Roll one Action die',
           detail: `Roll 1 unused Harkonnen die and tap the face you rolled — ${avail - used} of ${avail} left.`,
           action: 'next-phase',
           actionLabel: 'Actions done →',
@@ -101,10 +106,12 @@ export function guideFor(s: GameState): GuideStep {
       const left = Math.max(0, pool - (s.atreidesDiceUsed ?? 0));
       return {
         now: 'Your turn · Atreides',
+        kicker: 'Your turn',
+        heading: left > 0 ? 'Take one action' : 'Your dice are spent',
         detail:
           left > 0
             ? `Take 1 action — ${left} of ${pool} dice left${s.atreidesBgSlotted ? ' (Bene Gesserit included)' : ''}. The Harkonnen roll after you.`
-            : 'Your dice are spent — take Desert Power or pass to the Harkonnen.',
+            : 'Take Desert Power or pass to the Harkonnen.',
         action: 'next-phase',
         actionLabel: 'Actions done →',
         actionQuiet: true,

@@ -415,7 +415,7 @@ export function AreaSheet({
                       commit(wormAttacksLegion(s, area), {
                         headline: 'Sandworm attacks',
                         text: areaLabel(area),
-                        note: 'Roll 4 combat dice (6 for the Wild Maker); hits depend on the terrain (p31). Remove the casualties with the legion editor. The sandworm leaves the board.',
+                        note: 'Roll 4 Combat dice (6 for the Wild Maker); hits depend on the terrain (p31). Remove the casualties with the legion editor. The sandworm leaves the board.',
                       })
                     }
                   >
@@ -491,7 +491,7 @@ export function AreaSheet({
                               commit(res.state, {
                                 headline: 'Sandworm devours the harvester',
                                 text: `${areaLabel(area)} → ${areaLabel(t.area)}`,
-                                note: 'No roll: the harvester and the sandworm are both removed (no carryall outside Desert Hazards).',
+                                note: 'No roll: the harvester and the sandworm are both removed (no carryall outside Desert hazards).',
                               });
                               setWormAttack(null);
                               setWormResult({ title: `Harvester devoured in ${areaLabel(t.area)}`, steps: res.tableSteps });
@@ -514,7 +514,7 @@ export function AreaSheet({
               {tgt && legionTarget && legionTarget.deploymentTokens === 0 && (
                 <>
                   <p className="sheet-hint">
-                    Roll 4 combat dice (6 for the Wild Maker) at {areaLabel(tgt)}: 1 hit per sword, {specialHitValue(tgt, s)} per special here.
+                    Roll 4 Combat dice (6 for the Wild Maker) at {areaLabel(tgt)}: 1 hit per sword, {specialHitValue(tgt, s)} per special here.
                   </p>
                   <div className="as-worm-actions">
                     {(['swords', 'specials'] as const).map((k) => (
@@ -659,7 +659,7 @@ export function AreaSheet({
             <p className="sheet-hint">
               Flip the {hk.deploymentTokens} facedown token{hk.deploymentTokens === 1 ? '' : 's'} — enter what
               they show (units and/or a Bashar). The markers shuffle back into the pool. Needed when a
-              Planning card requires it, e.g. a Legion that must contain a Sardaukar.
+              Planning card requires it, e.g. a legion that must contain a Sardaukar.
             </p>
             {(() => {
               const pre = revealDeploymentTokensNoted(

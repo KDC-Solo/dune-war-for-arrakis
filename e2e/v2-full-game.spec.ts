@@ -77,14 +77,14 @@ test('v2: a full round plays through the guide bar', async ({ page }) => {
 
   // The action phase opens on your turn: one primary action, no Harkonnen dice yet.
   const panel = page.getByTestId('task-panel');
-  await expect(panel).toContainText('Your turn · Atreides');
+  await expect(panel).toContainText('Take one action');
   await expect(page.locator('.g-dice')).toHaveCount(0);
   await expect(panel.getByRole('button', { name: /Actions done/ })).toHaveClass(/g-quiet/);
 
   // All five dice, alternating with your turns; handle whichever directive appears.
   for (const face of ['Deployment', 'House', 'Mentat', 'Strategy', 'Leadership']) {
     await harkonnenTurn(page);
-    await expect(panel).toContainText('Harkonnen turn · Roll one action die');
+    await expect(panel).toContainText('Roll one Action die');
     await page.locator('.g-dice').getByRole('button', { name: face }).click();
     const card = page.locator('.directive-card');
     await expect(card).toBeVisible();
@@ -113,12 +113,12 @@ test('v2: a full round plays through the guide bar', async ({ page }) => {
   await page.getByRole('button', { name: /Continue to round end/ }).click();
   // Round end: the End of the Round prescience claim reminder, with its rule and a way to the dials.
   const reminder = page.getByTestId('prescience-reminder');
-  await expect(reminder).toContainText('End of the Round prescience cards');
+  await expect(reminder).toContainText('End of the Round Prescience cards');
   // Each revealed card with its live check; unclaimed ones can be removed from the game.
   await expect(reminder.getByTestId('pc-stunted_worms')).toContainText('Legions in 0 of 2 Minor Erg areas');
   await expect(reminder.getByTestId('pc-new_sayyadina')).toContainText('Claimed only during the Action Resolution phase');
   await reminder.getByTestId('pc-stunted_worms').getByRole('checkbox').check();
-  await expect(reminder.getByRole('button', { name: 'Rule: Claiming prescience cards' })).toBeVisible();
+  await expect(reminder.getByRole('button', { name: 'Rule: Claiming Prescience cards' })).toBeVisible();
   await page.getByTestId('prescience-reminder-open').click();
   await expect(page.locator('.sheet')).toContainText('Kwisatz Haderach');
   await page.keyboard.press('Escape');
@@ -533,8 +533,8 @@ test('v2: deploy-from-reserve places units via the stage pick and the drift mete
   await openSheet(page, 'Harkonnen');
   const sheet = page.locator('.sheet');
   await expect(sheet.locator('.ts-budget')).toContainText('✓'); // balanced before
-  await sheet.getByRole('button', { name: 'Deploy Reg +1' }).click();
-  await sheet.getByRole('button', { name: 'Deploy Reg +1' }).click();
+  await sheet.getByRole('button', { name: 'Deploy Regular +1' }).click();
+  await sheet.getByRole('button', { name: 'Deploy Regular +1' }).click();
   await sheet.locator('.ts-depleader').selectOption('Bashar');
   await sheet.getByRole('button', { name: /Choose where/ }).click();
   await expect(page.locator('.guide')).toContainText('Choose where to deploy');
@@ -837,7 +837,7 @@ test('v2: Your action → Move glows my legions, moves part of one and spends th
   await expect(page.getByTestId('at-turn')).toBeHidden();
   expect((await readState(page)).atreidesDiceUsed).toBe(1);
   // Your turn is over: the panel hands over to the Harkonnen roll.
-  await expect(page.getByTestId('task-panel')).toContainText('Harkonnen turn · Roll one action die');
+  await expect(page.getByTestId('task-panel')).toContainText('Roll one Action die');
   expect((await readState(page)).actionTurn).toBe('harkonnen');
 });
 
@@ -984,7 +984,7 @@ test('v2: the action phase alternates turns, and the phase advance leads only wh
   // The optional roll entry opens the phase; skip it (dice are only counted).
   await page.getByTestId('roll-skip').click();
   // Your turn: one primary action; the Harkonnen dice wait; "Actions done" is a quiet side door.
-  await expect(panel).toContainText('Your turn · Atreides');
+  await expect(panel).toContainText('Take one action');
   await expect(panel).not.toContainText('Roll');
   await expect(page.locator('.g-dice')).toHaveCount(0);
   await expect(panel.locator('.g-primary')).toHaveCount(1);
@@ -993,21 +993,21 @@ test('v2: the action phase alternates turns, and the phase advance leads only wh
   await page.getByTestId('at-pass').click();
   await expect(page.getByTestId('table-ask')).toBeVisible();
   await page.getByTestId('at-pass-dp').click();
-  await expect(panel).toContainText('Harkonnen turn · Roll one action die');
+  await expect(panel).toContainText('Roll one Action die');
   expect((await readState(page)).atreidesDiceUsed ?? 0).toBe(0);
   // Back to my turn (a mis-tap) and forward again — this time a die was used.
   await panel.getByRole('button', { name: /Back to my turn/ }).click();
-  await expect(panel).toContainText('Your turn · Atreides');
+  await expect(panel).toContainText('Take one action');
   await page.getByTestId('at-pass').click();
   await page.getByTestId('at-pass-die').click();
-  await expect(panel).toContainText('Harkonnen turn · Roll one action die');
+  await expect(panel).toContainText('Roll one Action die');
   expect((await readState(page)).atreidesDiceUsed).toBe(1);
   // Rolling the die is the Harkonnen turn: once its directive is dealt with, it's yours again.
   await page.locator('.g-dice').getByRole('button', { name: 'Mentat' }).click();
   await expect(page.locator('.directive-card')).toBeVisible();
   await expect(panel).toContainText('Harkonnen turn');
   await page.locator('.directive-card').getByRole('button', { name: 'Dismiss' }).click();
-  await expect(panel).toContainText('Your turn · Atreides');
+  await expect(panel).toContainText('Take one action');
   // After the Harkonnen's last die the phase is over and "Actions done" becomes the primary step.
   const st = await readState(page);
   await seed(page, { ...st, harkonnenDiceUsed: 99, actionTurn: 'atreides' });
@@ -1039,11 +1039,11 @@ test('v2: both Regeneration Tanks move at the end of each turn that spends a die
   // Your die: Stilgar moves to the last slot.
   await page.getByTestId('at-pass').click();
   await page.getByTestId('at-pass-die').click();
-  await expect(panel).toContainText('Harkonnen turn · Roll one action die');
+  await expect(panel).toContainText('Roll one Action die');
   // The Harkonnen die: once the action is dealt with, Aramsham leaves their tank for the pool.
   await page.locator('.g-dice').getByRole('button', { name: 'Mentat' }).click();
   await page.locator('.directive-card').getByRole('button', { name: 'Dismiss' }).click();
-  await expect(panel).toContainText('Your turn · Atreides');
+  await expect(panel).toContainText('Take one action');
   await expect.poll(async () => (await readState(page)).harkonnenReserve.namedLeaders).toContain('Captain Aramsham');
   expect((await readState(page)).harkonnenReserve.regenerationTank).toEqual([]);
   await expect(panel.getByTestId('turn-tank')).toContainText('Stilgar (slot 3 of 3)');
@@ -1061,7 +1061,7 @@ test('v2: the docked task panel tucks away to a rail and comes back (remembered)
   await seed(page, s);
   await page.goto('/');
   const panel = page.getByTestId('task-panel');
-  await expect(panel).toContainText('Your turn · Atreides');
+  await expect(panel).toContainText('Take one action');
   const mapBefore = (await page.locator('.stage').boundingBox())!.width;
   await expect(page.locator('.dock')).toBeHidden();
   await page.getByTestId('panel-hide').click();

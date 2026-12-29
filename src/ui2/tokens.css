@@ -15,6 +15,10 @@
   --harkonnen: #8b1f30;
   --atreides: #2f5d50;
   --fremen: #b7783a;
+  /* The 3 prescience markers, wherever they are shown */
+  --pm-kwisatz: #3f8a5a;
+  --pm-dwellers: #c98a1c;
+  --pm-jihad: #b8323e;
   /* Text */
   --bone: #fbf6ec;
   --ink: #2b2117;

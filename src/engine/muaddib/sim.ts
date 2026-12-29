@@ -220,7 +220,7 @@ export function problems(t: Table): string[] {
   for (const l of t.s.legions) {
     if (!live(l)) continue;
     const k = `${l.faction}@${l.area}`;
-    if (seen.has(k)) out.push(`two Legions ${k}`);
+    if (seen.has(k)) out.push(`two legions ${k}`);
     seen.add(k);
     if (where.has(l.area)) out.push(`both sides in ${l.area}`);
     where.add(l.area);

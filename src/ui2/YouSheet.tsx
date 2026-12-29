@@ -95,7 +95,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
         you. Tapping an area still opens its sheet for edits. This sheet tracks everything else.
       </p>
 
-      <h3 className="ys-h"><Icon name="mentat" size={15} /> Your action dice <span className="sheet-hint">(tap as you spend them)</span></h3>
+      <h3 className="ys-h"><Icon name="mentat" size={15} /> Your Action dice <span className="sheet-hint">(tap as you spend them)</span></h3>
       <div className="as-tools ys-dice">
         <label className="bs-count">
           Used
@@ -154,7 +154,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
           {s.atreidesBgSlotted && ' · 1 on your dashboard this round'}
         </span>
         {canPlaceBeneGesserit(s) && (
-          <button type="button" className="as-btn" data-testid="bg-place-sheet" onClick={() => commit(placeBeneGesserit(s, bgFaces(s)[0]), { headline: 'Bene Gesserit token placed', text: 'An extra action die this round' })}>
+          <button type="button" className="as-btn" data-testid="bg-place-sheet" onClick={() => commit(placeBeneGesserit(s, bgFaces(s)[0]), { headline: 'Bene Gesserit token placed', text: 'An extra Action die this round' })}>
             Place on dashboard
           </button>
         )}
@@ -190,7 +190,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
         ))}
       </div>
       <p className="sheet-hint">
-        Advance a marker when you claim a prescience card (max 2/round). Enter your Secret
+        Advance a marker when you claim a Prescience card (max 2/round). Enter your Secret
         Objective's targets — the app announces your victory when all three are met.{' '}
         <RuleInfo id="prescience-claims" />
       </p>
@@ -199,7 +199,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
       <RegenTank game={game} faction="atreides" />
 
       <h3 className="ys-h"><Icon name="prescience" size={15} /> Prescience cards <RuleInfo id="prescience-claims" /></h3>
-      <PrescienceRowPicker game={game} title="Which prescience cards are revealed?" />
+      <PrescienceRowPicker game={game} title="Which Prescience cards are revealed?" />
       <PrescienceList game={game} />
 
       <h3 className="ys-h"><Icon name="spice" size={15} /> Testing stations <RuleInfo id="testing-station" /></h3>
@@ -318,7 +318,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
         );
       })()}
 
-      <h3 className="ys-h"><Icon name="log" size={15} /> Your planning cards <span className="sheet-hint">(reference — resolve on the board)</span></h3>
+      <h3 className="ys-h"><Icon name="log" size={15} /> Your Planning cards <span className="sheet-hint">(reference — resolve on the board)</span></h3>
       <select className="ts-select" value={cardRef} onChange={(e) => setCardRef(e.target.value)}>
         <option value="">— look up a card —</option>
         <optgroup label="House Atreides">

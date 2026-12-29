@@ -78,12 +78,12 @@ export function wormMeetsLegion(t: Table, area: string) {
   const outs = wormRetreatOptions(t.s, area).filter((a) => !at(t.s, 'harkonnen', a) && !sietchAt(t.s, a));
   if (outs.length > 0) {
     const to = t.sendsYouTo(outs);
-    t.say('Your Legion under the Sandworm must retreat. The bot picks where.', [area, to]);
+    t.say('Your legion under the sandworm must retreat. The bot picks where.', [area, to]);
     t.set(retreatFromWorm(t.s, area, to));
     return;
   }
   const w = t.s.sandworms.find((x) => x.area === area)!;
-  t.say('Your Legion cannot retreat, so the Sandworm attacks it.', [area]);
+  t.say('Your legion cannot retreat, so the sandworm attacks it.', [area]);
   const r = t.rollCombat(w.wild ? 6 : 4, 'Sandworm attack', area);
   t.set(sandwormAttack(t.s, area, area, { swords: r.hits, specials: r.specials }).state);
 }
@@ -102,7 +102,7 @@ export function hazards(t: Table) {
     worms++;
     if (harvesterIn(t.s, area)) {
       const sector = AREAS[area].sector;
-      if (hasCarryallForSector(t.s, sector) && t.ask({ kind: 'yesno', area, text: 'A Sandworm takes your Harvester. Spend a Carryall to save it?', yes: 'Save it', no: 'Let it go' }, () => true)) { t.set(removeCarryallForSector(t.s, sector)!); saved.push({ type: 'harvester', location: area }); }
+      if (hasCarryallForSector(t.s, sector) && t.ask({ kind: 'yesno', area, text: 'A sandworm takes your harvester. Spend a carryall to save it?', yes: 'Save it', no: 'Let it go' }, () => true)) { t.set(removeCarryallForSector(t.s, sector)!); saved.push({ type: 'harvester', location: area }); }
       t.set({ ...t.s, vehicles: t.s.vehicles.filter((v) => !(v.type === 'harvester' && v.location === area)) });
     }
     if (legionUnderWorm(t.s, area)) wormMeetsLegion(t, area);

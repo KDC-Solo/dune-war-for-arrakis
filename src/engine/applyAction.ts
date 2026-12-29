@@ -36,7 +36,7 @@ export function tokenPoolShortNote(shortfall: number): string {
 
 /** Note for a Harkonnen legion entering a wormsign area — the reveal happens physically. */
 export const WORMSIGN_ENTRY_NOTE =
-  'The legion enters a Wormsign — flip it now and tap what it shows in the area sheet ' +
+  'The legion enters a wormsign — flip it now and tap what it shows in the area sheet ' +
   '(Sand / Sandworm / Burrowing worm); a sandworm makes the legion retreat or attacks it.';
 
 function mergeInto(target: Legion, src: Legion): Legion {
@@ -439,19 +439,19 @@ export function applyHarkonnenAction(
       return {
         state: s,
         applied: false,
-        note: "Resolve the battle on the board (roll combat dice).",
+        note: "Resolve the battle on the board (roll Combat dice).",
       };
     case "attack_legion":
       return {
         state: s,
         applied: false,
-        note: "Resolve the battle on the board (roll combat dice).",
+        note: "Resolve the battle on the board (roll Combat dice).",
       };
     case "mentat":
       return {
         state: s,
         applied: false,
-        note: "Draw 2 planning cards and play them (card rules).",
+        note: "Draw 2 Planning cards and play them (card rules).",
       };
     case "none":
       return { state: s, applied: false, note: a.reason };

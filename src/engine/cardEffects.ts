@@ -94,8 +94,8 @@ export function legionAreaOf(s: GameState, name: string): string | null {
   return leg?.area ?? null;
 }
 
-const WORM_HINT = " A Wormsign is there — tap the area and reveal it.";
-const SURPRISE = "Make it a Surprise Attack (tick Surprise in the battle screen).";
+const WORM_HINT = " A wormsign is there — tap the area and reveal it.";
+const SURPRISE = "Make it a surprise attack (tick Surprise in the battle screen).";
 
 /**
  * "Place <named leader> in …": Place takes a piece from wherever it is — the pool, or relocated
@@ -238,7 +238,7 @@ function moveLegionsWith(s: GameState, n: number, pred: (l: Legion) => boolean, 
   for (let i = 0; i < n; i++) {
     const mv = recommendMove(cur, (l) => pred(l) && !moved.has(l.area));
     if (!mv) {
-      steps.push(manual(`${i === 0 ? "Move" : "Then move"} a ${what} — none can move closer to the Target Sietch (the way on is full or blocked); skip.`));
+      steps.push(manual(`${i === 0 ? "Move" : "Then move"} a ${what} — none can move closer to the target sietch (the way on is full or blocked); skip.`));
       break;
     }
     steps.push(autoMove(cur, mv));
@@ -254,7 +254,7 @@ type CardBuilder = (s: GameState) => EffectStep[];
  *  purposes" (p27), so a card that places in that Settlement places nothing there. */
 const gone = (s: GameState, area: string) => s.settlements.some((st) => st.area === area && st.destroyed);
 const goneStep = (area: string): EffectStep =>
-  manual(`The ${areaLabel(area)} Settlement is destroyed — nothing can be placed there (p27); skip.`);
+  manual(`The ${areaLabel(area)} settlement is destroyed — nothing can be placed there (p27); skip.`);
 
 /** One unit in each of the named Settlements still standing, plus a line naming the destroyed ones. */
 function placeInStanding(s: GameState, type: "regular" | "elite", areas: string[], label: string): EffectStep[] {
@@ -301,7 +301,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     if (areas.length === 0)
       return [
         manual(
-          "Place 3 Regular Units in empty Desert Areas (1 per Area) — no empty Desert Area available.",
+          "Place 3 Regular Units in empty Desert areas (1 per area) — no empty Desert area available.",
         ),
       ];
     const label = `${areas.map((a) => areaLabel(a)).join(", ")}${PICK}`;
@@ -321,7 +321,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     steps.push(
       moveOrAttackStep(
         after,
-        "Then move or attack with the Legion in the Arsunt Settlement.",
+        "Then move or attack with the legion in the Arsunt settlement.",
         (l) => l.area === "arsunt",
       ),
     );
@@ -331,13 +331,13 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     const area =
       chooseSettlementForUnits(s, 2, [CARTHAG, ARRAKEEN]) ?? [CARTHAG, ARRAKEEN].find((a) => !gone(s, a));
     if (!area)
-      return [goneStep(CARTHAG), goneStep(ARRAKEEN), moveStep(s, "Then move any Legion — no useful move found; you may skip.")];
+      return [goneStep(CARTHAG), goneStep(ARRAKEEN), moveStep(s, "Then move any legion — no useful move found; you may skip.")];
     const steps: EffectStep[] = [
       placeUnits({ elite: 2 }, area, "(Carthag or Arrakeen — Mahdi's pick)"),
     ];
     steps.push(placeNamedLeader(s, "Baron Harkonnen", area));
     const after = applyEffectSteps(s, steps);
-    steps.push(moveStep(after, "Then move any Legion — no useful move found; you may skip."));
+    steps.push(moveStep(after, "Then move any legion — no useful move found; you may skip."));
     return steps;
   },
   // Solo override (p42): the first copy waits beside the board; the second triggers the effect.
@@ -364,7 +364,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     return [
       area
         ? placeUnits({ elite: 2 }, area, PICK.trim())
-        : manual("Place 2 Elite Units in any Settlement — no Settlement has room."),
+        : manual("Place 2 Elite Units in any settlement — no settlement has room."),
       draw("house_harkonnen", 2),
     ];
   },
@@ -375,13 +375,13 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         ? placeLeader("Bashar", NORTH_POLE)
         : manual("No Bashar left in the reserve — skip the leader placement."),
     ];
-    if (gone(s, NORTH_POLE)) return steps; // no Settlement, so no "Areas adjacent to" it either
+    if (gone(s, NORTH_POLE)) return steps; // no settlement, so no "Areas adjacent to" it either
     const adjacent = new Set(harkonnenNeighbors(NORTH_POLE));
     const signs = s.wormsigns.filter((w) => adjacent.has(w.area)).map((w) => w.area);
     steps.push(
       signs.length > 0
         ? discardWormsigns(signs)
-        : manual("No Wormsigns adjacent to the North Pole Settlement — nothing to discard."),
+        : manual("No wormsigns adjacent to the North Pole settlement — nothing to discard."),
     );
     return steps;
   },
@@ -402,7 +402,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     return [
       picks.length > 0
         ? discardWormsigns(picks)
-        : manual("No Wormsigns on the board — nothing to discard."),
+        : manual("No wormsigns on the board — nothing to discard."),
       draw("house_harkonnen", 2),
     ];
   },
@@ -410,12 +410,12 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     const mv = recommendMove(s);
     const target = artilleryTarget(mv ? applyHarkonnenAction(s, mv).state : s);
     return [
-      mv ? autoMove(s, mv) : manual("Move any Legion — no useful move found; you may skip."),
+      mv ? autoMove(s, mv) : manual("Move any legion — no useful move found; you may skip."),
       manual(
         `Then make a special attack against ${
           target
             ? `the Atreides legion in ${areaLabel(target)}${PICK}`
-            : "an adjacent enemy Legion (none in reach — skip)"
+            : "an adjacent enemy legion (none in reach — skip)"
         }: roll 4 Combat dice, 1 Hit per sword and special result.`,
         target ? { ground: [target] } : undefined,
       ),
@@ -430,7 +430,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     const rabban = leaderStatus(s, RABBAN);
     if (rabban === "removed") {
       // "If Rabban has been removed from play: Place 1 Leader and 2 Elite Units in any Legion."
-      if (!area) return [manual("Place 1 Leader and 2 Elite Units in any Legion — no Harkonnen Legion on the board; skip.")];
+      if (!area) return [manual("Place 1 Leader and 2 Elite Units in any legion — no Harkonnen legion on the board; skip.")];
       return [
         placeUnits({ elite: 2 }, area, "(Rabban is out of the game — Mahdi's pick)"),
         deployLeaderStep(s, area, "No Leader left in the reserve — skip the leader placement."),
@@ -445,7 +445,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
       steps.push(
         moveOrAttackStep(
           after,
-          `Make a Surprise Attack with the legion in ${areaLabel(area)} — no favourable target in reach, so no attack.`,
+          `Make a surprise attack with the legion in ${areaLabel(area)} — no favourable target in reach, so no attack.`,
           (l) => l.area === area,
           { attackOnly: true, surprise: true },
         ),
@@ -455,8 +455,8 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     return [
       manual(
         `Move Beast Rabban${rabban === "board" ? " from his current legion" : ""} and 1 Elite Unit into ${
-          area ? `the legion in ${areaLabel(area)} (Mahdi's pick)` : "any Legion"
-        }, then make a Surprise Attack with it. ${SURPRISE}`,
+          area ? `the legion in ${areaLabel(area)} (Mahdi's pick)` : "any legion"
+        }, then make a surprise attack with it. ${SURPRISE}`,
         area ? { ground: [area] } : undefined,
       ),
     ];
@@ -467,7 +467,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
       t
         ? tankStep(`Place ${t.leader} (in ${areaLabel(t.area)}) in the Regeneration Tank${PICK}.`, t.leader, t.area)
         : manual(
-            "No enemy Named Leader shares a Sector with a Harkonnen Legion — no effect.",
+            "No enemy Named Leader shares a Sector with a Harkonnen legion — no effect.",
           ),
     ];
   },
@@ -476,7 +476,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   rage_overcame_shaddam_iv_a: (s) => {
     if (inPlay(s, SHADDAM)) {
       const area = chooseSettlementForUnits(s, 4) ?? s.settlements.find((st) => !st.destroyed)?.area;
-      if (!area) return [manual("Every Harkonnen Settlement is destroyed — nothing can be placed (p27); skip.")];
+      if (!area) return [manual("Every Harkonnen settlement is destroyed — nothing can be placed (p27); skip.")];
       return [
         placeUnits({ regular: 4 }, area, "(the Emperor is already in play — Mahdi's pick)"),
         placeNamedLeader(s, SHADDAM, area),
@@ -502,7 +502,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
       return [
         manual(
           `Emperor Shaddam IV is already in play: place him and 2 Sardaukar Units in the legion in ${
-            area ? areaLabel(area) : "any Area"
+            area ? areaLabel(area) : "any area"
           }${area ? PICK : ""}.`,
           area ? { ground: [area] } : undefined,
         ),
@@ -521,13 +521,13 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     if (inPlay(s, SHADDAM)) {
       const area = chooseLegionForLeader(s, hasSardaukar);
       if (!area)
-        return [manual(`Emperor Shaddam IV is already in play: place him in a Legion containing a Sardaukar — none visible. ${TOKEN_HINT}`)];
+        return [manual(`Emperor Shaddam IV is already in play: place him in a legion containing a Sardaukar — none visible. ${TOKEN_HINT}`)];
       const steps: EffectStep[] = [placeNamedLeader(s, SHADDAM, area)];
       const after = applyEffectSteps(s, steps);
       steps.push(
         ...moveThenAttackSteps(
           after,
-          `Then move and make a Surprise Attack with the legion in ${areaLabel(area)} — no useful move; it holds.`,
+          `Then move and make a surprise attack with the legion in ${areaLabel(area)} — no useful move; it holds.`,
           (l) => l.area === area,
           { surprise: true },
         ),
@@ -562,13 +562,13 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     return [
       mv
         ? {
-            text: `Move the legion in ${areaLabel(mv.from)} directly to ${areaLabel(mv.to)}${PICK} (leaving a live Settlement drops its 2 garrison tokens there).`,
+            text: `Move the legion in ${areaLabel(mv.from)} directly to ${areaLabel(mv.to)}${PICK} (leaving a live settlement drops its 2 garrison tokens there).`,
             auto: true,
             groundLocations: [mv.from, mv.to],
             apply: (st: GameState) => applyHarkonnenAction(st, { kind: "move", legion: mv.from, path: [mv.from, mv.to] }).state,
           }
         : manual(
-            "Move a Legion from a Settlement directly to an Area containing one of your Legions — no settlement legion is behind the front; skip.",
+            "Move a legion from a settlement directly to an area containing one of your legions — no settlement legion is behind the front; skip.",
           ),
     ];
   },
@@ -587,7 +587,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     }
     return [
       manual(
-        `Move a Legion containing a Sardaukar — no enemy Named Leader is within reach, so Mahdi advances instead. ${TOKEN_HINT}`,
+        `Move a legion containing a Sardaukar — no enemy Named Leader is within reach, so Mahdi advances instead. ${TOKEN_HINT}`,
       ),
       moveStep(
         s,
@@ -595,7 +595,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         hasSardaukar,
       ),
       manual(
-        "Then, if that Legion ends adjacent to an enemy Named Leader, place that Leader in the Regeneration Tank.",
+        "Then, if that legion ends adjacent to an enemy Named Leader, place that Leader in the Regeneration Tank.",
       ),
     ];
   },
@@ -628,7 +628,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     if (sardaukarLegionAreas(s).length === 0)
       return [
         manual(
-          `Move 3 Legions each containing a Sardaukar — none visible on the board. ${TOKEN_HINT} Legions without a Sardaukar don't move.`,
+          `Move 3 legions each containing a Sardaukar — none visible on the board. ${TOKEN_HINT} Legions without a Sardaukar don't move.`,
         ),
       ];
     const steps = moveLegionsWith(s, 3, hasSardaukar, "Legion containing a Sardaukar");
@@ -638,7 +638,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   sardaukars_manner: (s) => [
     moveOrAttackStep(
       s,
-      `Move or make a Surprise Attack with a Legion containing a Sardaukar — none visible with a useful action. ${TOKEN_HINT}`,
+      `Move or make a surprise attack with a legion containing a Sardaukar — none visible with a useful action. ${TOKEN_HINT}`,
       hasSardaukar,
       { surprise: true },
     ),
@@ -648,10 +648,10 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     return [
       area
         ? manual(
-            `Reveal the Sietch and/or all Deployment tokens in ${areaLabel(area)}${PICK}.`,
+            `Reveal the sietch and/or all Deployment tokens in ${areaLabel(area)}${PICK}.`,
             { ground: [area] },
           )
-        : manual("Nothing hidden to reveal — no unrevealed Sietch or facedown tokens."),
+        : manual("Nothing hidden to reveal — no unrevealed sietch or facedown tokens."),
       draw("corrino_ally", 2),
     ];
   },
@@ -660,7 +660,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     const after = applyEffectSteps(s, [veh]);
     return [
       veh,
-      moveStep(after, "Then move a Legion — no useful move found; you may skip."),
+      moveStep(after, "Then move a legion — no useful move found; you may skip."),
     ];
   },
   moving_the_battle_group: (s) => {
@@ -668,7 +668,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     if (!area)
       return [
         manual(
-          "Place 1 Bashar Leader and 2 Elite Units in a free Mountain Area — no free Mountain Area available.",
+          "Place 1 Bashar Leader and 2 Elite Units in a free Mountain area — no free Mountain area available.",
         ),
       ];
     return [
@@ -681,12 +681,12 @@ const CARD_STEPS: Record<string, CardBuilder> = {
   killers_without_mercy: (s) => [
     moveOrAttackStep(
       s,
-      `Attack with a Legion containing a Sardaukar — no favourable attack right now; Mahdi holds. ${TOKEN_HINT}`,
+      `Attack with a legion containing a Sardaukar — no favourable attack right now; Mahdi holds. ${TOKEN_HINT}`,
       hasSardaukar,
       {
         attackOnly: true,
         suffix:
-          "At the end of each battle round, you may continue the battle without taking 1 Hit, even against a Sietch.",
+          "At the end of each battle round, you may continue the battle without taking 1 Hit, even against a sietch.",
       },
     ),
   ],
@@ -697,7 +697,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
         manual(
           "Replace 2 Elite Units on the board with 2 Sardaukar Units — no Elite Units on the board (or no Sardaukar in the reserve); skip.",
         ),
-        manual(`Then move 2 Legions each containing a Sardaukar. ${TOKEN_HINT}`),
+        manual(`Then move 2 legions each containing a Sardaukar. ${TOKEN_HINT}`),
       ];
     const steps: EffectStep[] = swaps.map((sw) =>
       replaceUnits(sw.area, "elite", "special_elite", sw.count),
@@ -715,7 +715,7 @@ const CARD_STEPS: Record<string, CardBuilder> = {
       steps.push(
         moveOrAttackStep(
           after,
-          `Then move or make a Surprise Attack with the legion in ${areaLabel(area)} — no useful action; it holds.`,
+          `Then move or make a surprise attack with the legion in ${areaLabel(area)} — no useful action; it holds.`,
           (l) => l.area === area,
           { surprise: true },
         ),
@@ -724,17 +724,17 @@ const CARD_STEPS: Record<string, CardBuilder> = {
     }
     return [
       manual(
-        `Place Captain Aramsham in a Legion containing a Sardaukar${
+        `Place Captain Aramsham in a legion containing a Sardaukar${
           area ? ` — Mahdi's pick: the legion in ${areaLabel(area)}` : ""
-        }, then move or make a Surprise Attack with it. ${TOKEN_HINT}`,
+        }, then move or make a surprise attack with it. ${TOKEN_HINT}`,
         area ? { ground: [area] } : undefined,
       ),
     ];
   },
   seek_out_the_mahdi: (s) => [
-    moveStep(s, "Move a Legion of your choice — no useful move found; you may skip."),
+    moveStep(s, "Move a legion of your choice — no useful move found; you may skip."),
     {
-      text: "In your next Action turn you cannot place or deploy Paul, nor move or attack with a Legion containing him (the app holds his legion).",
+      text: "In your next Action turn you cannot place or deploy Paul, nor move or attack with a legion containing him (the app holds his legion).",
       auto: true,
       apply: (st: GameState) => ({ ...st, paulPinned: true }),
     },

@@ -131,7 +131,7 @@ export class LiveTable extends Table {
     const l = at(this.s, f, from);
     if (!l || unitCount(l) === 0) return;
     if (f === 'harkonnen') {
-      if (!this.ask<boolean>({ kind: 'yesno', area: to, text: 'The bot retreated. Do you advance into the Area?', yes: 'Advance', no: 'Stay' })) return;
+      if (!this.ask<boolean>({ kind: 'yesno', area: to, text: 'The bot retreated. Do you advance into the area?', yes: 'Advance', no: 'Stay' })) return;
     } else if (!(stationAt(this.s, to) || harvesterIn(this.s, to)) || (sietchAt(this.s, from) && unitCount(l) < 2)) return;
     const before = this.s;
     if (f === 'atreides' && harvesterIn(this.s, to)) this.turn.harvesters++;

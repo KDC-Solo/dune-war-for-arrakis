@@ -23,7 +23,7 @@ export const IMPERIUM_BANS: Record<ImperiumPower, ImperiumBanDef> = {
   choam: {
     power: 'choam',
     name: 'Higher Costs of Maintenance',
-    effect: 'Your Legion stacking limit is reduced to 5 Units.',
+    effect: 'Your legion stacking limit is reduced to 5 Units.',
   },
 };
 

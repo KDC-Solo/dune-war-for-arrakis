@@ -14,6 +14,7 @@ import { GarrisonEntry } from './GarrisonEntry';
 import { ObjectiveInputs, completeObjective, useObjectiveDraft } from './ObjectiveInputs';
 import { AreaRefs } from './refs';
 import { RuleInfo } from './RuleInfo';
+import { SetupDots, StepTitle } from './Shell';
 import type { Game } from './useGame';
 
 const SIETCHES = AREA_IDS.filter((id) => AREAS[id].sietch);
@@ -88,30 +89,15 @@ export function SetupFlow({ game, onMarks }: { game: Game; onMarks: (m: BoardMar
 
   return (
     <div className="setup-flow" data-testid="setup-flow">
-      <div className="g-text">
-        <span className="sf-kicker">New game · step {step + 1} of {STEPS.length}</span>
-        <span className="g-now">{STEPS[step].title}</span>
-      </div>
-      <div className="sf-dots" role="group" aria-label="Setup steps">
-        {STEPS.map((st, i) => (
-          <button
-            key={st.key}
-            type="button"
-            className={`wizard-dot${i === step ? ' current' : ''}${i < step ? ' done' : ''}`}
-            title={st.title}
-            aria-label={`Step ${i + 1}: ${st.title}`}
-            disabled={i > reach}
-            onClick={() => { setActive(null); setStep(i); }}
-          />
-        ))}
-      </div>
+      <StepTitle kicker={`New game · step ${step + 1} of ${STEPS.length}`}>{STEPS[step].title}</StepTitle>
+      <SetupDots titles={STEPS.map((x) => x.title)} step={step} reach={reach} onStep={(i) => { setActive(null); setStep(i); }} />
 
       <div className="sf-body">
         {key === 'board' && (
           <>
             <p>
               Lay out the main board and The Spice Must Flow board. Put the 3 <b>imperium markers</b>{' '}
-              (CHOAM, Spacing Guild, Landsraad) on the <b>top row</b> and set the 8 Harkonnen action dice
+              (CHOAM, Spacing Guild, Landsraad) on the <b>top row</b> and set the 8 Harkonnen Action dice
               beside it.
             </p>
             <p>
@@ -174,7 +160,7 @@ export function SetupFlow({ game, onMarks }: { game: Game; onMarks: (m: BoardMar
         {key === 'start' && (
           <>
             <p>The board is set. <b>Start Round 1</b> draws the Harkonnen's harvesting sector and target sietch, places their vehicles and adds 2 cards to their reinforcements deck.</p>
-            <p>Then you draw <b>1 House Atreides + 1 Fremen Ally</b> planning card and reveal <b>2 prescience cards</b>.</p>
+            <p>Then you draw <b>1 House Atreides + 1 Fremen Ally</b> Planning card and reveal <b>2 Prescience cards</b>.</p>
             <p className="sheet-hint">Each round: vehicles → actions (you go first, then the Harkonnen roll one die, in turn) → hazards → spice → end.</p>
           </>
         )}

@@ -41,8 +41,8 @@ export function VehiclesPanel({ game }: { game: Game }) {
       <div className="pp-row" data-testid="round-draws">
         <Icon name="mentat" size={16} />
         <span>
-          <b>Start-of-round cards:</b> draw 1 House Atreides + 1 Fremen Ally planning card into your
-          hand; draw and reveal 2 prescience cards faceup; put 1 Corrino Ally + 1 House Harkonnen card
+          <b>Start-of-round cards:</b> draw 1 House Atreides + 1 Fremen Ally Planning card into your
+          hand; draw and reveal 2 Prescience cards faceup; put 1 Corrino Ally + 1 House Harkonnen card
           facedown on the reinforcements deck (now <b>{s.decks.reinforcements}</b>).
         </span>
         <RuleInfo id="round-start-draws" />
@@ -60,7 +60,7 @@ export function VehiclesPanel({ game }: { game: Game }) {
             {zones.map((v, i) => (
               <span key={i}>
                 {i > 0 && ' · '}
-                {v.type === 'ornithopter' ? 'orni' : 'carryall'} @ <AzRef id={v.location} />
+                {v.type === 'ornithopter' ? 'Ornithopter' : 'Carryall'}: <AzRef id={v.location} />
               </span>
             ))}
           </span>

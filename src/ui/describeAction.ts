@@ -86,7 +86,7 @@ export function describeAction(a: HarkonnenAction): string {
       return `Deploy ${lines.join("; ")}.`;
     }
     case "mentat":
-      return "Mentat: draw 2 planning cards and play them immediately, alternating decks. Pick each card below as you draw it.";
+      return "Mentat: draw 2 Planning cards and play them immediately, alternating decks. Pick each card below as you draw it.";
     case "house_replace":
       return `House: replace ${a.count} regular unit${a.count === 1 ? "" : "s"} with elite${
         a.count === 1 ? "" : "s"

@@ -91,6 +91,7 @@ import {
 import { ObjectiveInputs, completeObjective } from './ObjectiveInputs';
 import { prescienceCard, prescienceRow } from '../engine/prescienceCards';
 import { RuleInfo } from './RuleInfo';
+import { StepTitle } from './Shell';
 import { Icon } from './icons';
 import type { MovePick } from './AreaSheet';
 import type { Game } from './useGame';
@@ -317,7 +318,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return pickDone(m, deployAtreides(s, id, null), `1 Deployment token → ${areaLabel(id)}`, id);
       case 'kitab':
         if (!m.from) return setMode({ ...m, from: id });
-        return pickDone(m, moveSietch(s, m.from, id), `The Sietch at ${areaLabel(m.from)} (and your pieces there) → ${areaLabel(id)}`, id);
+        return pickDone(m, moveSietch(s, m.from, id), `The sietch at ${areaLabel(m.from)} (and your pieces there) → ${areaLabel(id)}`, id);
     }
   }
 
@@ -476,7 +477,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return setMode({ kind: 'attach', what: t.what });
       case 'atomics':
         if (!atomicsCardDetonates(s)) {
-          host.toast('No Prescience marker is on step 4+ — the Atomics do not detonate');
+          host.toast('No prescience marker is on step 4+ — the Atomics do not detonate');
           return;
         }
         return setMode({ kind: 'atomics', free: false, token: null });
@@ -519,14 +520,11 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
   let panel: React.ReactNode = null;
   if (mode) {
     const head = (title: string, detail?: React.ReactNode) => (
-      <div className="g-text">
-        <span className="g-now">{title}</span>
-        {detail && <span className="g-detail">{detail}</span>}
-      </div>
+      <StepTitle kicker="Your turn" detail={detail}>{title}</StepTitle>
     );
     switch (mode.kind) {
       case 'menu': {
-        const noDie = diceLeft <= 0 ? 'No action dice left' : false;
+        const noDie = diceLeft <= 0 ? 'No Action dice left' : false;
         const tracked = rollTracked(s);
         /** Disabled reason for an action needing result `f` (no die, or no die of that result). */
         const need = (f: ActionResult) => noDie || noDieFor(s, f) || false;
@@ -536,7 +534,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         panel = (
           <>
             {head(
-              'Your turn · Atreides',
+              'Take one action',
               tracked ? (
                 <>Your dice: <b data-testid="at-roll-left">{rollSummary(s.atreidesRoll)}</b>. Only what they allow is open; a House die counts as any result. The Harkonnen roll once you're done. <RuleInfo id="atreides-roll" /></>
               ) : (
@@ -567,7 +565,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
               )}
               {menuBtn('Play a card', 'Any die · Planning card', () => setTurn({ mode: { kind: 'card' }, dieOwed: true, card: { id: '', played: false, free: false, used: [] }, face: s.atreidesRoll ? defaultSpend(s.atreidesRoll) ?? undefined : undefined }), noDie, 'at-card')}
               {atomicsAvailable(s) &&
-                menuBtn('Detonate the Family Atomics', 'Free action · a Prescience marker on step 8+', () => setMode({ kind: 'atomics', free: true, token: null }), false, 'at-atomics-free')}
+                menuBtn('Detonate the Family Atomics', 'Free action · a prescience marker on step 8+', () => setMode({ kind: 'atomics', free: true, token: null }), false, 'at-atomics-free')}
               {menuBtn('Desert Power', `No die · ${dp.available ? `${dp.left} available` : 'needs fewer unused dice than the Harkonnen'}`, () => start({ kind: 'dp' }, false), !dp.available && 'Not available — you need fewer unused dice than the Harkonnen', 'at-dp')}
             </div>
             <div className="dc-actions">
@@ -680,7 +678,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
               {menuBtn('Place 2 wormsigns', 'Desert areas without wormsign, sandworm or sietch', () => setMode({ kind: 'wormsigns', left: 2 }), desertPowerWormsignAreas(s).length === 0 && 'No legal area', 'at-dp-worms')}
               {menuBtn('Move 2 sandworms', 'Up to 2 desert areas each', () => setMode({ kind: 'worm-move', left: Math.min(2, worms), from: null, moved: [] }), worms === 0 && 'No sandworm on the board')}
               {menuBtn('Sandworm attack', 'Target up to 2 areas away', () => setMode({ kind: 'worm-attack' }), worms === 0 && 'No sandworm on the board')}
-              {menuBtn('Wild Maker special', 'If the Wild Maker is in play: place 1 Sandworm in an empty Desert area', () => takeLeader(WILD_MAKER, false), leaderSpecialStatus(s, WILD_MAKER).reason ?? false, 'at-dp-wildmaker')}
+              {menuBtn('Wild Maker special', 'If the Wild Maker is in play: place 1 sandworm in an empty Desert area', () => takeLeader(WILD_MAKER, false), leaderSpecialStatus(s, WILD_MAKER).reason ?? false, 'at-dp-wildmaker')}
             </div>
             <div className="dc-actions">{cancel}</div>
           </>
@@ -745,7 +743,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                 : mode.from && mode.action === 'push-enemy'
                   ? `Tap the empty area next to ${areaLabel(mode.from)} it moves to.`
                   : twoStep && mode.picked.length === 1
-                    ? `Now tap the second Sietch (swapping with ${areaLabel(mode.picked[0])}).`
+                    ? `Now tap the second sietch (swapping with ${areaLabel(mode.picked[0])}).`
                     : `Tap a glowing area${mode.left > 1 ? ` — ${mode.left} to go` : ''}.`,
             )}
             {names.length > 1 && (
@@ -807,7 +805,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
                 : mode.hits == null
                   ? 'Roll 3 Combat dice. How many Swords and Specials (together)?'
                   : left > 0
-                    ? `Remove ${left} more Harkonnen Vehicle${left === 1 ? '' : 's'} — in that Sector or a connected Air Zone.`
+                    ? `Remove ${left} more Harkonnen vehicle${left === 1 ? '' : 's'} — in that Sector or a connected Air Zone.`
                     : 'Done — the rockets have hit.',
             )}
             {mode.sector && mode.hits == null && (
@@ -819,7 +817,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
             )}
             {mode.hits != null && left > 0 && (
               <div className="at-tools" data-testid="at-rockets-vehicles">
-                {options.length === 0 && <span className="sheet-hint">No Harkonnen Vehicle there.</span>}
+                {options.length === 0 && <span className="sheet-hint">No Harkonnen vehicle there.</span>}
                 {options.map((v, i) => (
                   <button
                     key={i}
@@ -851,14 +849,14 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
             {head(
               'Captured Ornithopter',
               !mode.zone
-                ? 'Which Ornithopter do you take? (It leaves the board.)'
+                ? 'Which ornithopter do you take? (It leaves the board.)'
                 : !mode.target
                   ? 'Tap the Harkonnen legion you attack — in a Sector connected to that Air Zone.'
                   : `Roll 3 Combat dice: 1 hit for every Sword and Special. How many?`,
             )}
             {!mode.zone && (
               <div className="at-tools" data-testid="at-orni-zones">
-                {zones.length === 0 && <span className="sheet-hint">No Harkonnen Ornithopter on the board.</span>}
+                {zones.length === 0 && <span className="sheet-hint">No Harkonnen ornithopter on the board.</span>}
                 {zones.map((z) => (
                   <button key={z} type="button" className="as-btn" onClick={() => setMode({ ...mode, zone: z })}>Air zone {z.replace('az', '')}</button>
                 ))}

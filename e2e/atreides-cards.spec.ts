@@ -93,7 +93,7 @@ test.describe('Atreides cards do what they say', () => {
       st.vehicles = ['s1_13', 's1_14', 's1_4', 's2_2'].map((location) => ({ type: 'harvester' as const, location }));
     });
     const tools = await play(page, s, 'smugglers_c');
-    await tools.getByRole('button', { name: /Remove 2 Harvesters/ }).click();
+    await tools.getByRole('button', { name: /Remove 2 harvesters/ }).click();
     expect(await glowing(page)).toEqual(['s1_13', 's1_14', 's1_4']);
     await tap(page, 's1_13');
     await tap(page, 's1_4');
@@ -137,7 +137,7 @@ test.describe('Atreides cards do what they say', () => {
       st.vehicles = [{ type: 'harvester', location: 's1_4' }];
     });
     const tools = await play(page, s, 'wall_of_sandworms');
-    await tools.getByRole('button', { name: /next to another Sandworm/ }).click();
+    await tools.getByRole('button', { name: /next to another sandworm/ }).click();
     // s1_1 borders s1_2, s1_3, s1_4 (a Harvester: not empty) and s4_3.
     const g = await glowing(page);
     expect(g).toContain('s1_2');
@@ -150,7 +150,7 @@ test.describe('Atreides cards do what they say', () => {
 
   test('Thumpers — 2 Sandworms, each next to one of your legions', async ({ page }) => {
     const tools = await play(page, board(), 'thumpers');
-    await tools.getByRole('button', { name: /2 Sandworms/ }).click();
+    await tools.getByRole('button', { name: /2 sandworms/ }).click();
     const g = await glowing(page);
     expect(g).toContain('s1_7'); // next to your legion at s1_11
     expect(g).not.toContain('s1_4'); // nothing of yours next to it
@@ -178,7 +178,7 @@ test.describe('Atreides cards do what they say', () => {
       st.vehicles = ['s1_13', 's1_14', 's1_4', 's2_2'].map((location) => ({ type: 'harvester' as const, location }));
     });
     const tools = await play(page, s, 'dust_chasms');
-    await tools.getByRole('button', { name: /Deep Desert Harvesters/ }).click();
+    await tools.getByRole('button', { name: /Deep Desert harvesters/ }).click();
     expect(await glowing(page)).toEqual(['s1_13', 's1_14', 's2_2']); // s1_4 is not Deep Desert
     await tap(page, 's1_13');
     expect(await glowing(page)).toEqual(['s1_14']); // same Sector as the first
@@ -278,7 +278,7 @@ test.describe('Atreides cards do what they say (batch 2)', () => {
       st.vehicles = [{ type: 'ornithopter', location: 'az1' }];
     });
     const tools = await play(page, s, 'captured_ornithopter');
-    await tools.getByRole('button', { name: /Ornithopter/ }).click();
+    await tools.getByRole('button', { name: /ornithopter/i }).click();
     await page.getByTestId('at-orni-zones').getByRole('button').first().click();
     // Air zone 1 connects Sectors 1 and 5: the legion at s1_8 and the Sector 5 settlements, not Sector 2.
     const g = await glowing(page);
@@ -382,7 +382,7 @@ test.describe('Board changes: the Family Atomics and Kitab al-Ibar', () => {
       st.targetSietchId = 'gara_kulon';
     });
     const tools = await play(page, s, 'kitab_al_ibar');
-    await tools.getByRole('button', { name: /Move a Sietch/ }).click();
+    await tools.getByRole('button', { name: /Move a sietch/ }).click();
     await tap(page, 'gara_kulon');
     const g = await glowing(page);
     expect(g.length).toBeGreaterThan(0);

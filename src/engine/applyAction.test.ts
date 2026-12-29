@@ -153,7 +153,7 @@ describe("applyHarkonnenAction — move", () => {
       legion: "s1_11",
       path: ["s1_11", "s1_12"],
     });
-    expect(r.note).toMatch(/enters a Wormsign — flip it now/);
+    expect(r.note).toMatch(/enters a wormsign — flip it now/);
   });
 });
 

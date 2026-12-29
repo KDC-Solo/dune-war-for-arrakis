@@ -44,7 +44,7 @@ const phaseTag = (c: PrescienceCardDef) => (c.phase === 'action' ? 'Action phase
  * Pick the revealed prescience cards: 2 dropdowns in solo (p37), plus a 3rd only when Eyes of
  * Ibad keeps a card in play (FAQ 3.1). Cards already out of the game are not offered.
  */
-export function PrescienceRowPicker({ game, title = 'Which prescience cards did you reveal?' }: { game: Game; title?: string }) {
+export function PrescienceRowPicker({ game, title = 'Which Prescience cards did you reveal?' }: { game: Game; title?: string }) {
   const { s } = game;
   const all = prescienceRow(s);
   // A card kept by Eyes of Ibad (attached in the app) holds its own slot, round after round.
@@ -195,7 +195,7 @@ function ClaimControls({
   input: { id: PrescienceId; units: { regular: number; elite: number; special_elite: number } } | null;
   setInput: (v: { id: PrescienceId; units: { regular: number; elite: number; special_elite: number } } | null) => void;
 }) {
-  const label = card.kind === 'spend' ? 'Claim · uses your action die' : card.kind === 'event' ? 'It happened · claim' : 'Claim';
+  const label = card.kind === 'spend' ? 'Claim · uses your Action die' : card.kind === 'event' ? 'It happened · claim' : 'Claim';
   if (card.id === 'fremen_call_mahdi') {
     return (
       <div className="pc-actions">
@@ -243,7 +243,7 @@ function ClaimControls({
   if ((card.id === 'tahaddi_challenge' || card.id === 'families_flee') && areas.length > 1) {
     return (
       <div className="pc-actions">
-        <span className="g-detail">{card.kind === 'spend' ? 'Uses your action die. ' : ''}Which one?</span>
+        <span className="g-detail">{card.kind === 'spend' ? 'Uses your Action die. ' : ''}Which one?</span>
         {areas.map((a) => (
           <button key={a} type="button" className="as-btn" data-testid={`pc-claim-${card.id}-${a}`} onClick={() => onClaim(card.id, { area: a })}>
             {areaLabel(a)}

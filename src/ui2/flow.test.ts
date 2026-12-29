@@ -62,7 +62,7 @@ describe('action phase: the current turn owns the guide', () => {
 
   it('switches to the Harkonnen roll after your turn', () => {
     const g = guideFor(endAtreidesTurn(action()));
-    expect(g.now).toBe('Harkonnen turn · Roll one action die');
+    expect(g.now).toBe('Harkonnen turn · Roll one Action die');
     expect(g.showDice).toBe(true);
     expect(g.actionQuiet).toBe(true);
   });

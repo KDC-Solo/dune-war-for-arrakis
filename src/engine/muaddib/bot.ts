@@ -275,7 +275,7 @@ export function findAttack(t: Table, w: Want, mode: AttackMode): AttackOpt | nul
 }
 export function doAttack(t: Table, a: AttackOpt) {
   t.note(`attack ${a.from} > ${a.to}`);
-  t.say(a.mode.surprise ? 'The bot makes a Surprise Attack.' : 'The bot attacks.', [a.from, a.to]);
+  t.say(a.mode.surprise ? 'The bot makes a surprise attack.' : 'The bot attacks.', [a.from, a.to]);
   t.battle('atreides', a.from, a.to, { surprise: a.mode.surprise, extraDie: a.mode.extraDie, cap4: a.mode.cap4 });
 }
 function attackAction(t: Table, w: Want): boolean {
@@ -340,7 +340,7 @@ export function wormStrike(t: Table, only?: string): boolean {
     }
   }
   if (!best) return false;
-  t.say(`${best.wild ? 'The Wild Maker' : 'A Sandworm'} attacks.`, [best.from, best.to]);
+  t.say(`${best.wild ? 'The Wild Maker' : 'A sandworm'} attacks.`, [best.from, best.to]);
   const lone = !at(s, 'harkonnen', best.to);
   const r = lone ? t.sureStrike(best.wild ? 6 : 4) : t.rollCombat(best.wild ? 6 : 4, best.wild ? 'Wild Maker attack' : 'Sandworm attack', best.to);
   t.note(`worm ${best.from} > ${best.to}`);

@@ -80,7 +80,7 @@ export function commitBattle(s: GameState, session: BattleSession, rng: () => nu
       if (dropped < 2) advanceNotes.push(tokenPoolShortNote(2 - dropped));
     }
     if (hkAttacking && s.wormsigns.some((w) => w.area === def.area)) {
-      advanceNotes.push('The advance enters a Wormsign: flip it now and tap what it shows (the area opens for it).');
+      advanceNotes.push('The advance enters a wormsign: flip it now and tap what it shows (the area opens for it).');
     }
     // A victorious Atreides legion advancing into an area with a harvester removes it (rulebook).
     if (!hkAttacking && vehicles.some((v) => v.type === 'harvester' && v.location === def.area)) {
@@ -114,7 +114,7 @@ export function commitBattle(s: GameState, session: BattleSession, rng: () => nu
       targetSietchId = s.harvestingSector
         ? reselectTargetSietch(shuffle(TACTICAL_CARDS, rng), s.harvestingSector, gone)
         : null;
-      if (targetSietchId) advanceNotes.push(`New Target Sietch drawn: ${areaLabel(targetSietchId)}.`);
+      if (targetSietchId) advanceNotes.push(`New target sietch drawn: ${areaLabel(targetSietchId)}.`);
     }
     // A destroyed sietch immediately scores supremacy equal to its rank (rulebook p27).
     if (destroyedSietch && destroyedSietchRank > 0) {

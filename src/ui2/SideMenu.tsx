@@ -4,6 +4,7 @@
 // sheet (and the controls used most) plus a link to the full sheet. Narrow screens keep the
 // bottom dock instead.
 
+import { Fragment, type ReactNode } from 'react';
 import type { GameState } from '../engine/state';
 import { tankSummary, tankReturned } from '../engine/regenTank';
 import { DASHBOARD_SLOTS } from '../engine/state';
@@ -20,40 +21,38 @@ import { spendAtreidesDie } from '../engine/atreidesTurn';
 import { rollSummary } from '../engine/atreidesDice';
 
 export type MenuKey = 'hk' | 'at' | 'log' | 'more';
-export type MenuSheet = 'turn' | 'you' | 'log' | 'more';
 
 const RECENT = 5;
 const FACES = ['leadership', 'strategy', 'deployment', 'mentat', 'house'] as const;
 const cap = (w: string) => w[0].toUpperCase() + w.slice(1);
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-export function SideMenu({
+/** A side's row: what it holds in one line, and the essentials when folded open. */
+export interface MenuSide<K extends string> { key: 'hk' | 'at'; sheet: K; icon: IconName; label: string; summary: string; body: ReactNode }
+
+export function SideMenu<K extends string>({
   game,
   open,
   onToggle,
+  sides,
   onOpenSheet,
-  canUndo,
-  onUndo,
   onSave,
   onExport,
+  mode,
 }: {
   game: Game;
   open: MenuKey | null;
   onToggle: (k: MenuKey) => void;
-  onOpenSheet: (sheet: MenuSheet) => void;
-  canUndo: boolean;
-  onUndo: () => void;
+  /** The app's side first, then yours. */
+  sides: MenuSide<K>[];
+  onOpenSheet: (sheet: K | 'log' | 'more') => void;
   onSave: () => void;
   onExport: () => void;
+  /** Named in the More row when it isn't the standard mode. */
+  mode?: string;
 }) {
-  const { s, log } = game;
-  const hkAvail = harkonnenDiceAvailable(s);
-  const hkLeft = Math.max(0, hkAvail - (s.harkonnenDiceUsed ?? 0));
-  const pool = atreidesDicePool(s);
-  const atLeft = Math.max(0, pool - (s.atreidesDiceUsed ?? 0));
-  const bg = atreidesBgHeld(s);
+  const { log, canUndo, undo: onUndo } = game;
   const last = log.at(-1);
-  const pcReady = prescienceRow(s).filter((id) => prescienceStatus(s, id).state === 'met').length;
 
   const row = (key: MenuKey, icon: IconName, label: string, summary: string, tone?: 'hk' | 'at') => (
     <button
@@ -70,7 +69,7 @@ export function SideMenu({
       <span className="sm-chev" aria-hidden>▾</span>
     </button>
   );
-  const full = (sheet: MenuSheet, key: MenuKey, text: string) => (
+  const full = (sheet: K | 'log' | 'more', key: MenuKey, text: string) => (
     <button type="button" className="sm-full" data-testid={`menu-${key}-full`} onClick={() => onOpenSheet(sheet)}>
       {text} →
     </button>
@@ -78,21 +77,17 @@ export function SideMenu({
 
   return (
     <nav className="side-menu" aria-label="Sheets" data-testid="side-menu">
-      {row('hk', 'leadership', 'Harkonnen', `${hkLeft} of ${hkAvail} dice · ${plural(s.decks.reinforcements, 'card')}`, 'hk')}
-      {open === 'hk' && (
-        <div className="sm-body" id="menu-hk-body">
-          <HarkonnenGlance s={s} />
-          {full('turn', 'hk', 'Open the full Harkonnen sheet')}
-        </div>
-      )}
-
-      {row('at', 'prescience', 'Atreides', `${atLeft} of ${pool} dice${s.atreidesBgSlotted ? ' · BG placed' : bg > 0 ? ` · ${bg} BG` : ''}${pcReady > 0 ? ` · ${pcReady} prescience ready` : ''}`, 'at')}
-      {open === 'at' && (
-        <div className="sm-body" id="menu-at-body">
-          <AtreidesGlance game={game} />
-          {full('you', 'at', 'Open the full Atreides sheet')}
-        </div>
-      )}
+      {sides.map((x) => (
+        <Fragment key={x.key}>
+          {row(x.key, x.icon, x.label, x.summary, x.key)}
+          {open === x.key && (
+            <div className="sm-body" id={`menu-${x.key}-body`}>
+              {x.body}
+              {full(x.sheet, x.key, `Open the full ${x.label} sheet`)}
+            </div>
+          )}
+        </Fragment>
+      ))}
 
       {row('log', 'log', 'Log', last ? (last.text ? `${last.headline} — ${last.text}` : last.headline) : 'Nothing yet')}
       {open === 'log' && (
@@ -118,7 +113,7 @@ export function SideMenu({
         </div>
       )}
 
-      {row('more', 'settings', 'More', `Settings · v${__APP_VERSION__}`)}
+      {row('more', 'settings', 'More', `${mode ?? 'Settings'} · v${__APP_VERSION__}`)}
       {open === 'more' && (
         <div className="sm-body" id="menu-more-body">
           <div className="sm-grid">
@@ -138,6 +133,28 @@ export function SideMenu({
       )}
     </nav>
   );
+}
+
+/** Both sides' rows in the Mahdi mode. */
+export function mahdiSides(game: Game): MenuSide<'turn' | 'you'>[] {
+  const { s } = game;
+  const hkAvail = harkonnenDiceAvailable(s);
+  const hkLeft = Math.max(0, hkAvail - (s.harkonnenDiceUsed ?? 0));
+  const pool = atreidesDicePool(s);
+  const atLeft = Math.max(0, pool - (s.atreidesDiceUsed ?? 0));
+  const bg = atreidesBgHeld(s);
+  const pcReady = prescienceRow(s).filter((id) => prescienceStatus(s, id).state === 'met').length;
+  return [
+    { key: 'hk', sheet: 'turn', icon: 'leadership', label: 'Harkonnen', summary: `${hkLeft} of ${hkAvail} dice · ${plural(s.decks.reinforcements, 'card')}`, body: <HarkonnenGlance s={s} /> },
+    {
+      key: 'at',
+      sheet: 'you',
+      icon: 'prescience',
+      label: 'Atreides',
+      summary: `${atLeft} of ${pool} dice${s.atreidesBgSlotted ? ' · BG placed' : bg > 0 ? ` · ${bg} BG` : ''}${pcReady > 0 ? ` · ${pcReady} prescience ready` : ''}`,
+      body: <AtreidesGlance game={game} />,
+    },
+  ];
 }
 
 function HarkonnenGlance({ s }: { s: GameState }) {

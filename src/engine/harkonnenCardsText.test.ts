@@ -178,7 +178,7 @@ describe('House Harkonnen cards, as printed', () => {
     const area = named(n, 'Beast Rabban')!;
     expect(area).not.toBe('broken_land');
     expect(units(n, area).elite).toBe(units(s, area).elite + 1);
-    expect(steps[2].text).toMatch(/Surprise Attack/);
+    expect(steps[2].text).toMatch(/surprise attack/i);
   });
 
   it('Hunter-Seeker: an enemy Named Leader in a Sector with a Harkonnen legion goes to the Regeneration Tank', () => {

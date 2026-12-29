@@ -220,7 +220,7 @@ export const ATREIDES_CARD_TOOLS: Record<string, CardTool[]> = {
     { kind: 'move', n: 1, filter: { named: ['Gurney Halleck'] }, show: gurneyIn },
   ],
   smugglers_b: [GURNEY_ENTERS, { kind: 'place', where: 'gurney-legion', what: '2 Elites with Gurney', show: gurneyIn }],
-  smugglers_c: [GURNEY_ENTERS, { kind: 'pick', action: 'harvester-gurney', n: 2, label: "Remove 2 Harvesters in Gurney's Sector", show: gurneyIn }],
+  smugglers_c: [GURNEY_ENTERS, { kind: 'pick', action: 'harvester-gurney', n: 2, label: "Remove 2 harvesters in Gurney's Sector", show: gurneyIn }],
   the_voice: [{ kind: 'voice-discard' }, PLAY],
   death_commandos: [
     { kind: 'pick', action: 'elite-to-fedaykin', n: 2, label: 'Replace 2 Elites with 2 Fedaykin' },
@@ -242,7 +242,7 @@ export const ATREIDES_CARD_TOOLS: Record<string, CardTool[]> = {
     { ...DP, show: (s) => !!s.atomicsArea, hint: 'Atomics already detonated: take 2 consecutive Desert Power actions' },
     { ...DP, show: (s) => !!s.atomicsArea },
   ],
-  kitab_al_ibar: [{ kind: 'pick', action: 'kitab', n: 1, label: 'Move a Sietch (and your pieces there) to an empty Desert area next to it' }],
+  kitab_al_ibar: [{ kind: 'pick', action: 'kitab', n: 1, label: 'Move a sietch (and your pieces there) to an empty Desert area next to it' }],
   battle_language: [
     { kind: 'move', n: 1, filter: { leader: true }, or: 'act' },
     { kind: 'attack', surprise: true, filter: { leader: true }, or: 'act' },
@@ -253,21 +253,21 @@ export const ATREIDES_CARD_TOOLS: Record<string, CardTool[]> = {
     { kind: 'wild-move', show: (s) => !!s.wildMakerInPlay && s.sandworms.some((w) => w.wild) },
     { kind: 'wild-attack', show: (s) => !!s.wildMakerInPlay && s.sandworms.some((w) => w.wild) },
   ],
-  wall_of_sandworms: [{ kind: 'pick', action: 'worm-next-to-worm', n: 1, label: 'Place 1 Sandworm next to another Sandworm' }, DP],
-  dust_chasms: [{ kind: 'pick', action: 'harvester-deep', n: 2, label: 'Remove 2 Deep Desert Harvesters (same Sector)' }, DP],
+  wall_of_sandworms: [{ kind: 'pick', action: 'worm-next-to-worm', n: 1, label: 'Place 1 sandworm next to another sandworm' }, DP],
+  dust_chasms: [{ kind: 'pick', action: 'harvester-deep', n: 2, label: 'Remove 2 Deep Desert harvesters (same Sector)' }, DP],
   crysknife: [
     { kind: 'move', n: 1, filter: { fedaykin: true } },
     { kind: 'pick', action: 'tank-enemy-fedaykin', n: 1, label: 'Send an adjacent enemy Named Leader to the Regeneration Tank' },
   ],
-  cielagos_piping_message: [{ kind: 'pick', action: 'deploy-cielago', n: 1, label: 'Place 1 Deployment token in a Sietch within 2 Areas of a Harkonnen legion' }],
+  cielagos_piping_message: [{ kind: 'pick', action: 'deploy-cielago', n: 1, label: 'Place 1 Deployment token in a sietch within 2 areas of a Harkonnen legion' }],
   jubba_cloaks: [{ kind: 'move', n: 1, filter: { leader: true, desert: true } }, PLAY],
   hieregs: [{ kind: 'place', where: 'empty-desert', what: '1 Regular', n: 2 }, DP],
   stillsuits: [
     { kind: 'move', n: 1, filter: { desert: true } },
-    { kind: 'pick', action: 'swap-tokens', n: 2, label: 'Swap the Deployment tokens of 2 Sietches' },
+    { kind: 'pick', action: 'swap-tokens', n: 2, label: 'Swap the Deployment tokens of 2 sietches' },
   ],
   i_am_stilgar_the_fremen: [{ kind: 'place', where: 'free-plateau', what: 'Stilgar + 2 Elites + 1 Regular' }],
-  thumpers: [{ kind: 'pick', action: 'worm-next-to-atreides', n: 2, label: 'Place 2 Sandworms next to your legions' }],
+  thumpers: [{ kind: 'pick', action: 'worm-next-to-atreides', n: 2, label: 'Place 2 sandworms next to your legions' }],
   fremen_rockets: [{ kind: 'rockets' }],
   captured_ornithopter: [{ kind: 'captured-orni' }],
   grandmother_of_a_storm: [{ kind: 'storms' }],
@@ -336,7 +336,7 @@ export function toolLabel(t: CardTool): string {
     case 'rockets':
       return 'Fire: pick a Sector, roll 3 Combat dice';
     case 'captured-orni':
-      return 'Remove an Ornithopter and attack (3 Combat dice)';
+      return 'Remove an ornithopter and attack (3 Combat dice)';
     case 'storms':
       return 'Roll Coriolis storms';
     case 'second-objective':

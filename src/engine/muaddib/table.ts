@@ -460,7 +460,7 @@ export class Table {
       D = nextD;
     }
     const wiped = unitCount(D) === 0 && unitCount(A) > 0;
-    const goIn = f === 'atreides' || !wiped || inSettlement || this.ask({ kind: 'yesno', area: to, text: 'You won. Do you advance into the Area?', yes: 'Advance', no: 'Stay' }, () => true);
+    const goIn = f === 'atreides' || !wiped || inSettlement || this.ask({ kind: 'yesno', area: to, text: 'You won. Do you advance into the area?', yes: 'Advance', no: 'Stay' }, () => true);
     const worth = f === 'harkonnen' || !!settlementAt(this.s, to) || !!stationAt(this.s, to) || harvesterIn(this.s, to);
     // The bot never empties a Sietch: one Unit stays behind, so a lone Unit cannot advance.
     const home = f === 'atreides' ? sietchAt(this.s, from) : settlementAt(this.s, from);

@@ -3,30 +3,31 @@
 
 import type { GameState } from '../engine/state';
 import { SUPREMACY_WIN } from '../engine/round';
-import { gameOutcome } from '../engine/victory';
 import { Icon } from './icons';
 
 export function VictoryScene({
   s,
+  winner,
+  reason,
   onNewGame,
   onDismiss,
 }: {
   s: GameState;
+  winner: 'atreides' | 'harkonnen';
+  reason: string;
   onNewGame: () => void;
   onDismiss: () => void;
 }) {
-  const outcome = gameOutcome(s);
-  if (!outcome.winner) return null;
-  const atreides = outcome.winner === 'atreides';
+  const atreides = winner === 'atreides';
   const battlesLogged = s.sietches.filter((x) => x.destroyed).length + s.settlements.filter((x) => x.destroyed).length;
 
   return (
-    <div className={`victory ${outcome.winner}`} role="dialog" aria-label="Game over">
+    <div className={`victory ${winner}`} role="dialog" aria-label="Game over">
       <div className="vc-sigil">
         <Icon name={atreides ? 'prescience' : 'supremacy'} size={64} />
       </div>
       <h1>{atreides ? 'The Sleeper Awakens' : 'Arrakis Belongs to the Baron'}</h1>
-      <p className="vc-reason">{outcome.reason}</p>
+      <p className="vc-reason">{reason}</p>
       <div className="vc-stats">
         <span><Icon name="leadership" size={16} /> Round {s.round}</span>
         <span><Icon name="supremacy" size={16} /> Supremacy {s.tracks.supremacy}/{SUPREMACY_WIN}</span>

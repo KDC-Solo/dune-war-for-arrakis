@@ -36,7 +36,7 @@ const IMPERIUM: { key: ImperiumPower; label: string }[] = [
   { key: 'landsraad', label: 'Landsraad' },
 ];
 const UNITS: { key: UnitType; label: string }[] = [
-  { key: 'regular', label: 'Reg' },
+  { key: 'regular', label: 'Regular' },
   { key: 'elite', label: 'Elite' },
   { key: 'special_elite', label: 'Sardaukar' },
 ];

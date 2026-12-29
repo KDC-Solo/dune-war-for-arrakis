@@ -260,7 +260,7 @@ html[data-ui='v2'] body {
 .tp-chev { color: var(--ink-soft); font-size: 0.8rem; }
 .tp-strip-act { flex: none; display: flex; align-items: center; }
 .tp-strip-act .g-primary { align-self: auto; padding: 0.45rem 1rem; font-size: 0.95rem; }
-.tp-kicker, .sf-kicker {
+.tp-kicker {
   font-family: var(--font-display);
   font-size: 0.72rem;
   font-weight: 700;
@@ -270,6 +270,12 @@ html[data-ui='v2'] body {
 }
 .task-panel .g-now { color: var(--tone); }
 .task-panel.tone-neutral .g-now { color: var(--ink); }
+/* Orange is only for your next action. */
+.task-panel.tone-neutral .tp-kicker { color: var(--ink-soft); }
+@media (min-width: 900px) {
+  /* The corner button that tucks the panel away. */
+  .guide .g-text > .tp-kicker, .guide .g-text > .g-now { padding-right: 2.3rem; }
+}
 /* Docked panel: the step sits at the top (scrolling if long) and "this round at a glance" sits at
    the foot, in the room a short step leaves. */
 .task-panel:has(> .glance) > .guide { flex: 0 1 auto; }
@@ -305,10 +311,10 @@ html[data-ui='v2'] body {
 .glance-facts dt { display: flex; align-items: center; gap: 0.35rem; color: var(--ink-soft); white-space: nowrap; }
 .glance-facts dd { margin: 0; min-width: 0; }
 .glance-facts .rule-info { vertical-align: middle; }
-/* Docked panel with the sheets menu: step · menu · glance. The step keeps its room (up to 60%,
-   then it scrolls); when the rest runs short the glance gives way first, then the menu scrolls. */
-.task-panel.has-menu > .guide { flex: 0 0 auto; max-height: 60%; }
-.task-panel.has-menu > .glance { flex: 0 4 auto; min-height: 2.6rem; max-height: 40%; }
+/* Docked panel with the sheets menu: step · menu · glance. When the room runs short the glance gives
+   way first (down to its title), then the step scrolls, then the menu. */
+.task-panel.has-menu > .guide { flex: 0 1 auto; min-height: 9rem; }
+.task-panel.has-menu > .glance { flex: 0 1000 auto; min-height: 2.6rem; max-height: 40%; }
 .side-menu {
   flex: 0 0.01 auto;
   min-height: var(--tap);
@@ -408,7 +414,7 @@ html[data-ui='v2'] body {
 }
 
 /* Wide: tuck the docked panel away (a corner button) to a slim rail on the right edge. */
-.tp-hide {
+.task-panel > .tp-hide {
   position: absolute;
   top: 0.45rem;
   right: 0.45rem;
@@ -484,7 +490,7 @@ html[data-ui='v2'] body {
 .table-ask .dc-actions { flex-wrap: wrap; }
 /* Secondary row: side doors (pass, back, end the phase early) — quieter than the one primary. */
 .tp-secondary { justify-content: space-between; flex-wrap: wrap; }
-.g-text { display: flex; flex-direction: column; gap: 0.1rem; }
+.g-text { display: flex; flex-direction: column; gap: 0.15rem; }
 .g-now {
   font-family: var(--font-display);
   font-weight: 700;
@@ -643,9 +649,9 @@ html[data-ui='v2'] body {
   background: color-mix(in srgb, var(--sand-0) 60%, var(--sand-1));
   padding: 0.6rem 0.4rem;
 }
-.dial.green { border-top-color: var(--atreides); }
-.dial.orange { border-top-color: var(--fremen); }
-.dial.red { border-top-color: var(--harkonnen); }
+.dial.green { border-top-color: var(--pm-kwisatz); }
+.dial.orange { border-top-color: var(--pm-dwellers); }
+.dial.red { border-top-color: var(--pm-jihad); }
 .dial b { font-family: var(--font-display); font-size: 1.6rem; line-height: 1; }
 .dial span { font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-soft); text-align: center; }
 .dial em { font-size: 0.72rem; color: var(--ink-soft); font-style: normal; }
@@ -765,8 +771,9 @@ html[data-ui='v2'] body {
   background: transparent;
   color: var(--ink-soft);
   font: inherit;
-  font-size: 0.74rem;
-  padding: 0.22rem 0.6rem;
+  min-height: 2.2rem;
+  font-size: 0.82rem;
+  padding: 0.25rem 0.7rem;
   cursor: pointer;
 }
 .as-chip.on {
@@ -983,7 +990,12 @@ html[data-ui='v2'] body {
 }
 .bs-rollrow.harkonnen { border-left-color: var(--harkonnen); }
 .bs-rollrow.atreides { border-left-color: var(--atreides); }
-.bs-rollrow strong { min-width: 6rem; font-family: var(--font-display); letter-spacing: 0.04em; }
+.bs-rollrow strong { min-width: 8.5rem; font-family: var(--font-display); letter-spacing: 0.04em; }
+@media (max-width: 560px) {
+  .bs-rollrow { gap: 0.4rem 0.5rem; }
+  .bs-rollrow strong { flex-basis: 100%; }
+  .bs-rollrow .mini-stepper { gap: 0.15rem; }
+}
 .bs-count { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.9; }
 .bs-surprise { display: flex; align-items: center; gap: 0.5rem; font-size: 0.92rem; }
 .bs-outcome { text-align: center; animation: tremor 300ms ease-in-out 1; }
@@ -1071,8 +1083,8 @@ html[data-ui='v2'] body {
 .sf-body { display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.92rem; line-height: 1.4; }
 .sf-body p { margin: 0; }
 .sf-blocked { color: var(--harkonnen); }
-.setup-flow .dc-actions { justify-content: space-between; }
-.setup-flow .dc-actions .g-primary:only-child { margin-left: auto; }
+.setup-flow > .dc-actions, .dc-actions.steps { justify-content: space-between; }
+.setup-flow > .dc-actions .g-primary:only-child { margin-left: auto; }
 
 /* --- opening: a new game or the demo -------------------------------------------------- */
 .opening-veil {
@@ -1125,7 +1137,7 @@ html[data-ui='v2'] body {
 .loc-chip.az { text-decoration-color: #3f6db0; }
 
 .bs-rankrow { display: flex; gap: 0.6rem; }
-.bs-rank { flex: 1; animation: none; }
+.bs-rank { flex: 1; justify-content: center; min-height: var(--tap); font-size: 1rem; }
 
 .bs-from { font-size: 0.75em; opacity: 0.75; font-weight: 500; }
 
@@ -1193,12 +1205,12 @@ html[data-ui='v2'] body {
 .track-alert p { margin: 0.35rem 0 0.6rem; font-size: 0.92rem; line-height: 1.35; }
 
 /* Secret Objective entry (setup + round-1 start) */
-.obj-inputs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.obj-input { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.78rem; color: var(--ink-soft); flex: 1; min-width: 6.5rem; }
-.obj-input input { width: 100%; font-size: 1rem; padding: 0.3rem 0.45rem; border: 1px solid var(--line); border-radius: 8px; background: var(--sand-0); color: var(--ink); }
-.obj-input.green input { border-left: 4px solid #3f8f4f; }
-.obj-input.orange input { border-left: 4px solid #d9822b; }
-.obj-input.red input { border-left: 4px solid #b23a3a; }
+.obj-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; align-items: end; }
+.obj-input { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.78rem; color: var(--ink-soft); min-width: 0; }
+.obj-input input { width: 100%; min-height: var(--tap); font-size: 1rem; padding: 0.3rem 0.45rem; border: 1px solid var(--line); border-radius: 8px; background: var(--sand-0); color: var(--ink); }
+.obj-input.green input { border-left: 4px solid var(--pm-kwisatz); }
+.obj-input.orange input { border-left: 4px solid var(--pm-dwellers); }
+.obj-input.red input { border-left: 4px solid var(--pm-jihad); }
 .pp-storm-report { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
 .pp-storm-report .pp-list { padding-left: 1.2rem; }
 /* Desert Power status — a readable card (ink on sand in both themes), accent bar when on. */
@@ -1284,7 +1296,9 @@ html[data-ui='v2'] body {
   border-radius: var(--r-card); background: color-mix(in srgb, var(--sand-0) 70%, transparent); color: var(--ink); cursor: pointer;
   font: inherit;
 }
-.at-opt b { font-family: var(--font-display); font-size: 0.98rem; }
+.at-opt.hk { border-left-color: var(--harkonnen); }
+.at-opt.hk:not(:disabled):hover { background: color-mix(in srgb, var(--harkonnen) 10%, var(--sand-0)); }
+.at-opt b { display: inline-flex; align-items: center; gap: 0.35rem; font-family: var(--font-display); font-size: 0.98rem; }
 .at-opt span { font-size: 0.74rem; color: var(--ink-soft); }
 .at-opt:disabled { opacity: 0.5; cursor: not-allowed; border-left-color: var(--line); }
 .at-opt:not(:disabled):hover { background: color-mix(in srgb, var(--atreides) 10%, var(--sand-0)); }
@@ -1325,7 +1339,7 @@ html[data-ui='v2'] body {
 
 /* --- prescience cards (start-of-round pick, live status, claims) ---------------------- */
 .pc-picker, .pc-list { display: flex; flex-direction: column; gap: 0.45rem; align-self: stretch; flex: none; }
-.task-panel > .guide > .pp { flex: none; }
+.task-panel > .guide > .pp { flex: none; max-height: none; }
 .pc-selects { display: flex; flex-direction: column; gap: 0.35rem; }
 .pc-select { display: flex; align-items: center; gap: 0.45rem; }
 .pc-select-n { flex: none; width: 4.6rem; font-size: 0.78rem; color: var(--ink-soft); }
@@ -1349,9 +1363,9 @@ html[data-ui='v2'] body {
   display: inline-grid; place-items: center; min-width: 1.15rem; height: 1.15rem; padding: 0 0.2rem;
   border-radius: 4px; font-size: 0.72rem; color: #fff;
 }
-.pc-adv b.k { background: #3f8a5a; }
-.pc-adv b.s { background: #c98a1c; }
-.pc-adv b.j { background: #b8323e; }
+.pc-adv b.k { background: var(--pm-kwisatz); }
+.pc-adv b.s { background: var(--pm-dwellers); }
+.pc-adv b.j { background: var(--pm-jihad); }
 .pc-count { font-size: var(--fs-small); color: var(--ink-soft); }
 .pc-card {
   display: flex; flex-direction: column; gap: 0.25rem; padding: 0.45rem 0.55rem;
@@ -1409,7 +1423,7 @@ html[data-ui='v2'] body {
 .roll-editor { display: flex; flex-direction: column; gap: 0.5rem; }
 .roll-faces { display: flex; flex-wrap: wrap; gap: 0.4rem 0.9rem; }
 .roll-face { display: flex; align-items: center; gap: 0.4rem; }
-.roll-name { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 6.5rem; font-size: 0.9rem; }
+.roll-name { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 7rem; font-size: 0.9rem; }
 .ys-roll { display: flex; flex-direction: column; gap: 0.4rem; width: 100%; }
 
 /* Which die pays for a Planning card (AtreidesTurn) */
@@ -1424,15 +1438,14 @@ html[data-ui='v2'] body {
 .mq-text { margin: 0; font-size: 0.92rem; line-height: 1.4; }
 .mq-lines { margin: 0; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.92rem; line-height: 1.35; }
 .mq-lines li.old { color: var(--ink-soft); font-size: 0.84rem; }
-.mq-lines button { vertical-align: top; border: none; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.mq-lines button { vertical-align: top; border: none; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted var(--spice); text-underline-offset: 3px; }
+.mq-lines button:hover { color: var(--spice); }
+.mq-step { display: flex; flex-direction: column; gap: 0.55rem; }
 .mq-ask { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.65rem; border: 1px solid var(--tone, var(--line)); border-radius: var(--r-card); }
 .mq-ask > div:not(.dc-actions):not(.roll-faces):not(.obj-inputs) { display: flex; flex-direction: column; gap: 0.55rem; }
-.mq-choices { justify-content: flex-start; }
-.mq-side { display: flex; flex-direction: column; gap: 0.35rem; padding-left: 0.6rem; border-left: 3px solid var(--line); }
-.mq-side.at { border-color: var(--atreides); }
-.mq-side.hk { border-color: var(--harkonnen); }
-.mq-dice { display: flex; flex-direction: column; gap: 0.4rem; }
-.mq-dice .as-btn { justify-content: flex-start; text-align: left; gap: 0.6rem; min-height: var(--tap); white-space: normal; }
+.mq-ask.in-battle { border: 0; padding: 0; }
+.mq-ask.in-battle > :not(.bs-panel) { margin: 0; }
+.guide .mq-ask .bs-panel { border: 0; padding: 0; background: none; }
 .mq-zones, .mq-rows { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.88rem; }
 .mq-zones label, .mq-rows label, .mq-power { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
 .mq-zones .ts-select { flex: none; width: 8.5rem; }
@@ -1445,6 +1458,11 @@ html[data-ui='v2'] body {
 .mq-chip { display: inline-flex; align-items: center; gap: 0.35rem; }
 .mq-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
 .mq-cards li { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; border-bottom: 1px dashed var(--line); padding-bottom: 0.45rem; }
-/* No glance here, so the step may use the room above the menu. */
-.muad .task-panel.has-menu > .guide { flex: 0 1 auto; max-height: none; }
-.muad .side-menu { flex: none; }
+
+/* --- tap areas: small controls keep their size but catch a finger (the ⓘ does the same) --- */
+.as-btn, .as-chip, .pc-chip, .mini-stepper button, .ap-close, .rb-fs, .tp-hide, .sf-dots .wizard-dot { position: relative; }
+.as-btn::after, .as-chip::after, .pc-chip::after { content: ''; position: absolute; inset: -5px -2px; }
+.mini-stepper button::after { content: ''; position: absolute; inset: -5px -3px; }
+.ap-close::after, .rb-fs::after { content: ''; position: absolute; inset: -6px; }
+.tp-hide::after { content: ''; position: absolute; inset: -7px; }
+.sf-dots .wizard-dot::after { content: ''; position: absolute; inset: -14px -3px; }

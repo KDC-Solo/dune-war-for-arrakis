@@ -10,9 +10,8 @@ import { airZoneLabel, areaLabel, isDesertArea } from '../engine/describeArea';
 import { IMPERIUM_BANS } from '../engine/imperiumBans';
 import {
   answer, attackYours, beginActions, beginRound, endYourTurn, finishJob, moveYours, newMuadGame, runJob, scout, scoutable,
-  secretObjective, spendSpice, spiceCost, spiceIncome, supremacyNews, winner, yourDiceAvailable, yourMoves, yourTargets, type SpicePlan,
+  secretObjective, spendSpice, spiceCost, spiceIncome, supremacyNews, winner, yourDiceAvailable, yourMoves, yourTargets, type SpicePlan, type Stage,
 } from '../engine/muaddib/live';
-import { newGameState } from '../engine/newGame';
 import { prescienceCard, prescienceClaimed, prescienceRow } from '../engine/prescienceCards';
 import { tankSlots } from '../engine/regenTank';
 import { emptyGarrisonReveal, garrisonRevealed, revealStartingGarrisons, unrevealedGarrisons, type GarrisonReveal } from '../engine/revealTokens';
@@ -22,48 +21,53 @@ import type { ActionResult, GameState, ImperiumPower, VehicleType } from '../eng
 import { PRESCIENCE_MARKERS } from '../engine/victory';
 import { BoardMap, type BoardMarks } from '../ui/BoardMap';
 import { AreaSheet, type MovePick } from './AreaSheet';
-import { useConfirm } from './Confirm';
 import { GarrisonEntry } from './GarrisonEntry';
-import { Icon, type IconName } from './icons';
+import { Icon } from './icons';
 import { MoveSplit } from './MoveSplit';
-import { Question, Stepper } from './MuadQuestions';
+import { inBattle, Question, Stepper } from './MuadQuestions';
+import { BattleFrame, LegionCol } from './BattleScreen';
+import { Dock, LogSheet, NewGameRows, Ribbon, SetupDots, StepTitle, TrackAlerts, type Tab } from './Shell';
+import { plural, SideMenu, type MenuKey, type MenuSide } from './SideMenu';
+import { VictoryScene } from './VictoryScene';
+import { play } from '../ui/sound';
 import { ObjectiveInputs, completeObjective, useObjectiveDraft } from './ObjectiveInputs';
 import { AreaRef, StageFocusContext } from './refs';
 import { RuleInfo } from './RuleInfo';
-import { DisplayRows, FileRows, NamedSaves, useDisplay } from './Settings';
+import { DisplayRows, FileRows, NamedSaves, useDisplay, useSaves } from './Settings';
 import { Sheet } from './Sheet';
 import { TaskPanel, type PanelTone } from './TaskPanel';
 import type { Game } from './useGame';
 
 type SheetId = 'bot' | 'you' | 'log' | 'more';
-const TABS: { id: SheetId; icon: IconName; label: string; tone?: 'hk' | 'at' }[] = [
-  { id: 'bot', icon: 'prescience', label: 'The bot', tone: 'at' },
-  { id: 'you', icon: 'leadership', label: 'You', tone: 'hk' },
+const TABS: Tab<SheetId>[] = [
+  { id: 'bot', icon: 'prescience', label: 'Atreides', tone: 'at' },
+  { id: 'you', icon: 'leadership', label: 'Harkonnen', tone: 'hk' },
   { id: 'log', icon: 'log', label: 'Log' },
   { id: 'more', icon: 'settings', label: 'More' },
 ];
+/** The ribbon's round track. */
+const PHASE_OF: Record<Stage, GameState['phase']> = {
+  setup: 'start', round: 'vehicle_placement', bot: 'action_resolution', you: 'action_resolution', hazards: 'desert_hazards', spice: 'spice_harvesting', end: 'end', over: 'end',
+};
 const STEP_NAME: Record<string, string> = {
-  '1 exposed': 'It goes for an exposed Settlement', '2 prescience': 'It goes for a Prescience card', '3 defend': 'It saves a Sietch',
-  '4 worm': 'It strikes with a Sandworm', '5 raid': 'It raids', '6 press': 'It presses the attack', '7 route': 'It opens a route through the desert', '8 build': 'It builds up',
+  '1 exposed': 'It goes for an exposed settlement', '2 prescience': 'It goes for a Prescience card', '3 defend': 'It saves a sietch',
+  '4 worm': 'It strikes with a sandworm', '5 raid': 'It raids', '6 press': 'It presses the attack', '7 route': 'It opens a route through the desert', '8 build': 'It builds up',
 };
 const POWERS: { id: ImperiumPower; label: string }[] = [
   { id: 'choam', label: 'CHOAM' }, { id: 'spacing_guild', label: 'Spacing Guild' }, { id: 'landsraad', label: 'Landsraad' },
 ];
 const DIE_USE: Record<ActionResult, string> = {
-  leadership: 'move 2 Legions with a Leader, or a Surprise Attack',
-  strategy: 'move 2 Legions, or attack with 1',
-  deployment: 'deploy 3 Regulars and 1 Leader at your Settlements',
-  mentat: 'draw 2 Planning cards',
-  house: 'replace 2 Regulars with Elites, or place 2 Vehicles',
+  leadership: 'Move 2 legions with a Leader, or a surprise attack',
+  strategy: 'Move 2 legions, or attack with 1',
+  deployment: 'Deploy 3 Regulars and 1 Leader at your settlements',
+  mentat: 'Draw 2 Planning cards',
+  house: 'Replace 2 Regulars with Elites, or place 2 vehicles',
 };
 // The app's card data holds the Mahdi solo version of Truthtrance (p42); here its own text applies.
 const TRUTHTRANCE = 'Choose 1 unused opponent Action die. On the next turn, the Harkonnen player must use that die. Then, draw 2 Planning cards or play 1 Planning card.';
 const cardOf = (id: string) => { const c = ATREIDES_PLANNING_CARDS.find((x) => x.id === id); return c && id === 'truthtrance' ? { ...c, text: TRUTHTRANCE } : c; };
 const withBot = (s: GameState, p: Partial<NonNullable<GameState['muad']>['bot']>): GameState => ({ ...s, muad: { ...s.muad!, bot: { ...s.muad!.bot, ...p } } });
 
-const Title = ({ kicker, children }: { kicker: string; children: ReactNode }) => (
-  <div className="g-text"><span className="tp-kicker">{kicker}</span><span className="g-now">{children}</span></div>
-);
 
 /** Counts per die result. */
 function DiceEntry({ who, value, max, total, onChange }: { who: string; value: ActionResult[]; max: number; total: number; onChange: (v: ActionResult[]) => void }) {
@@ -96,18 +100,19 @@ function MuadSetup({ game }: { game: Game }) {
   const back = step > 0 && <button type="button" className="as-btn" onClick={() => setStep(step - 1)}>← Back</button>;
   return (
     <div className="setup-flow" data-testid="muad-setup">
-      <Title kicker={`Muad'Dib · set-up ${step + 1} of 4`}>{titles[step]} <RuleInfo id="muad-mode" /></Title>
+      <StepTitle kicker={`New game · step ${step + 1} of 4`}>{titles[step]} <RuleInfo id="muad-mode" /></StepTitle>
+      <SetupDots titles={titles} step={step} reach={!garrisons ? 1 : s.atreidesObjective ? 3 : 2} onStep={setStep} />
       <div className="sf-body">
         {step === 0 && (
           <>
             <p>You play the <b>Harkonnen</b>. The app plays the <b>Atreides</b>. Set up a normal two-player game (rulebook p14–15).</p>
-            <p>Place the Sietch, Station and Atreides Starting Deployment tokens facedown at random, without looking, with a Naib at each Sietch.</p>
+            <p>Place the sietch, Station and Atreides Starting Deployment tokens facedown at random, without looking, with a Naib at each sietch.</p>
             <p>Keep your own Planning cards and dice. The app deals the bot's Planning, Prescience and Tactical cards, so its decks can stay in the box. Keep its figures, tokens, 4 Action dice and Secret Objective cards nearby.</p>
           </>
         )}
         {step === 1 && (garrisons ? <p>Your starting units are entered. ✓</p> : (
           <>
-            <p>Put 1 token of each Harkonnen Starting Deployment set in each Settlement. Flip them, replace them with their figures and enter those here. <RuleInfo id="muad-setup" /></p>
+            <p>Put 1 token of each Harkonnen Starting Deployment set in each settlement. Flip them, replace them with their figures and enter those here. <RuleInfo id="muad-setup" /></p>
             <GarrisonEntry areas={areas} reveals={reveals} setReveal={(a, r) => setReveals((p) => ({ ...p, [a]: r }))} renderArea={(id) => <AreaRef id={id} />} />
           </>
         ))}
@@ -119,9 +124,10 @@ function MuadSetup({ game }: { game: Game }) {
             <button type="button" className="as-btn" data-testid="muad-secret" onClick={() => { commit(secretObjective(s), { headline: 'The bot has a hidden Secret Objective' }); setStep(3); }}>Draw it and keep it hidden</button>
           </>
         )}
-        {step === 3 && <p>The app now draws the bot's cards. Then you place your Vehicles and both sides roll. The bot takes the first turn.</p>}
+        {step === 3 && <p>The app now draws the bot's cards. Then you place your vehicles and both sides roll. The bot takes the first turn.</p>}
       </div>
-      {step === 1 && missing > 0 && !garrisons && <span className="sheet-hint sf-blocked">Enter {missing} more Settlement{missing === 1 ? '' : 's'} to continue.</span>}
+      {step === 1 && missing > 0 && !garrisons && <span className="sheet-hint sf-blocked">Enter {missing} more settlement{missing === 1 ? '' : 's'} to continue.</span>}
+      {step === 2 && !objective && <span className="sheet-hint sf-blocked">Enter all 3 target scores, or let the app draw them.</span>}
       <div className="dc-actions">
         {back}
         {step === 3 ? (
@@ -155,26 +161,26 @@ function RoundStart({ game, step, setStep }: { game: Game; step: number; setStep
   const count = (t: VehicleType) => s.vehicles.filter((v) => v.type === t).length;
   const inZone = (z: string) => s.vehicles.find((v) => v.type !== 'harvester' && v.location === z)?.type ?? '';
   const setZone = (z: string, t: string) =>
-    edit({ ...s, vehicles: [...s.vehicles.filter((v) => v.type === 'harvester' || v.location !== z), ...(t ? [{ type: t as VehicleType, location: z }] : [])] }, 'Placed Vehicles');
+    edit({ ...s, vehicles: [...s.vehicles.filter((v) => v.type === 'harvester' || v.location !== z), ...(t ? [{ type: t as VehicleType, location: z }] : [])] }, 'Placed vehicles');
   if (step === 0)
     return (
       <>
-        <Title kicker={`Round ${s.round}`}>Draw cards</Title>
+        <StepTitle kicker={`Round ${s.round}`}>Draw cards</StepTitle>
         <div className="sf-body">
           <p><b>You:</b> draw 1 House Harkonnen and 1 Corrino Ally card.</p>
-          <p><b>The bot</b> has its cards. It holds {bot.hand.length} Planning card{bot.hand.length === 1 ? '' : 's'} (faceup, under "The bot") and these Prescience cards:</p>
+          <p><b>The bot</b> has its cards. It holds {bot.hand.length} Planning card{bot.hand.length === 1 ? '' : 's'} (faceup, under "Atreides") and these Prescience cards:</p>
           <ul className="pp-list">{prescienceRow(s).map((id) => <li key={id}><b>{prescienceCard(id)!.title}.</b> {prescienceCard(id)!.text}</li>)}</ul>
-          <p>{bot.pressing ? <><b>It is Pressing this round:</b> its objective is far off and you are close to 10 Supremacy, so it goes for your Settlements.</> : 'It is not Pressing this round.'}</p>
+          <p>{bot.pressing ? <><b>It is Pressing this round:</b> its objective is far off and you are close to 10 Supremacy, so it goes for your settlements.</> : 'It is not Pressing this round.'}</p>
         </div>
-        <div className="dc-actions"><button type="button" className="g-primary" onClick={() => setStep(1)}>Place Vehicles →</button></div>
+        <div className="dc-actions"><button type="button" className="g-primary" onClick={() => setStep(1)}>Place vehicles →</button></div>
       </>
     );
   if (step === 1)
     return (
       <>
-        <Title kicker={`Round ${s.round}`}>Place your Vehicles</Title>
-        <p className="mq-text"><b>Harvesters {count('harvester')} of {may.harvesters}:</b> tap Desert Areas on the map to add or remove one. <RuleInfo id="muad-harvester" /></p>
-        <p className="mq-text"><b>Ornithopters {count('ornithopter')} of {may.ornithopters}, Carryalls {count('carryall')} of {may.carryalls}:</b> <RuleInfo id="muad-air" /></p>
+        <StepTitle kicker={`Round ${s.round}`}>Place your vehicles</StepTitle>
+        <p className="mq-text"><b>Harvesters {count('harvester')} of {may.harvesters}:</b> tap Desert areas on the map to add or remove one. <RuleInfo id="muad-harvester" /></p>
+        <p className="mq-text"><b>Ornithopters {count('ornithopter')} of {may.ornithopters}, carryalls {count('carryall')} of {may.carryalls}:</b> <RuleInfo id="muad-air" /></p>
         <div className="mq-zones">
           {AIR_ZONES.map((z) => (
             <label key={z.id}>
@@ -187,7 +193,7 @@ function RoundStart({ game, step, setStep }: { game: Game; step: number; setStep
             </label>
           ))}
         </div>
-        <div className="dc-actions">
+        <div className="dc-actions steps">
           <button type="button" className="as-btn" onClick={() => setStep(0)}>← Back</button>
           <button type="button" className="g-primary" onClick={() => setStep(2)}>Roll the dice →</button>
         </div>
@@ -195,12 +201,13 @@ function RoundStart({ game, step, setStep }: { game: Game; step: number; setStep
     );
   return (
     <>
-      <Title kicker={`Round ${s.round}`}>Roll the Action dice</Title>
+      <StepTitle kicker={`Round ${s.round}`}>Roll the Action dice</StepTitle>
       <p className="mq-text"><b>The bot's 4 dice,</b> as rolled: <RuleInfo id="muad-dice" /></p>
       <DiceEntry who="Bot" value={botDice} max={4} total={4} onChange={setBotDice} />
       <p className="mq-text"><b>Your {have} dice,</b> after changing any above 3 of one result. Add 1 for a Bene Gesserit token you place.</p>
       <DiceEntry who="Your" value={yours} max={3} total={have + 1} onChange={setYours} />
-      <div className="dc-actions">
+      {(botDice.length !== 4 || yours.length < have) && <span className="sheet-hint sf-blocked">Entered: bot {botDice.length} of 4, you {yours.length} of {have}.</span>}
+      <div className="dc-actions steps">
         <button type="button" className="as-btn" onClick={() => setStep(1)}>← Back</button>
         <button
           type="button"
@@ -212,7 +219,6 @@ function RoundStart({ game, step, setStep }: { game: Game; step: number; setStep
           }}
         >Start the actions →</button>
       </div>
-      {(botDice.length !== 4 || yours.length < have) && <span className="sheet-hint">Entered: bot {botDice.length} of 4, you {yours.length} of {have}.</span>}
     </>
   );
 }
@@ -226,8 +232,8 @@ function MuadSpice({ game }: { game: Game }) {
   const cost = spiceCost(plan);
   const left = have - cost;
   return (
-    <div data-testid="muad-spice">
-      <Title kicker={`Round ${s.round}`}>Spend your spice</Title>
+    <div className="mq-step" data-testid="muad-spice">
+      <StepTitle kicker={`Round ${s.round}`}>Spend your spice</StepTitle>
       <p className="mq-text">You have <b>{have} spice</b>{s.spice.spiceReserve > 0 && ' (1 from the reserve)'}. Left: <b>{left}</b>{left > 0 && ', of which you keep 1'}. <RuleInfo id="muad-spice" /></p>
       {POWERS.map((p) => (
         <div key={p.id} className="mq-power">
@@ -241,9 +247,11 @@ function MuadSpice({ game }: { game: Game }) {
           </div>
         </div>
       ))}
-      <button type="button" className={`as-chip${plan.supremacy ? ' on' : ''}`} aria-pressed={plan.supremacy} disabled={s.tracks.supremacy > 5} onClick={() => setPlan({ ...plan, supremacy: !plan.supremacy })}>
-        Buy 1 Supremacy for 3{s.tracks.supremacy > 5 && ' (only up to step 5)'}
-      </button>
+      <label className="bs-surprise">
+        <input type="checkbox" checked={plan.supremacy} disabled={s.tracks.supremacy > 5} onChange={() => setPlan({ ...plan, supremacy: !plan.supremacy })} />
+        Buy 1 Supremacy for 3 spice{s.tracks.supremacy > 5 && ' (only up to step 5)'}
+      </label>
+      <span className="sheet-hint">Then remove your harvesters from the board.</span>
       <div className="dc-actions">
         {left < 0 && <span className="sheet-hint sf-blocked">That costs {-left} too much.</span>}
         <button type="button" className="g-primary" disabled={left < 0}
@@ -251,7 +259,6 @@ function MuadSpice({ game }: { game: Game }) {
           Spend it →
         </button>
       </div>
-      <span className="sheet-hint">Then remove your Harvesters from the board.</span>
     </div>
   );
 }
@@ -262,8 +269,12 @@ export function MuadApp({ game }: { game: Game }) {
   const { s, commit, undo, canUndo, toast, setToast } = game;
   const m = s.muad!;
   const { bot } = m;
-  const { ask } = useConfirm();
   const display = useDisplay(setToast);
+  const { exportGame, saveGame } = useSaves(game);
+  const [menuOpen, setMenuOpen] = useState<MenuKey | null>(null);
+  const [sceneDismissed, setSceneDismissed] = useState(false);
+  /** The battle screen is put aside to look at the map; the next question brings it back. */
+  const [mapFirst, setMapFirst] = useState(false);
   const [sheet, setSheet] = useState<SheetId | null>(null);
   const [areaOpen, setAreaOpen] = useState<string | null>(null);
   const [movePick, setMovePick] = useState<MovePick | null>(null);
@@ -281,12 +292,19 @@ export function MuadApp({ game }: { game: Game }) {
   const locked = !!m.job && m.answers.length > 0;
   useEffect(() => { setMovePick(null); setAttack(null); setRoundStep(0); }, [m.stage, s.round]);
   useEffect(() => { setAreaOpen(null); setSheet(null); }, [m.stage]);
+  useEffect(() => setMapFirst(false), [m.job, m.answers.length]);
+  const won = winner(s);
+  useEffect(() => { if (won) play('win'); else setSceneDismissed(false); }, [won]);
 
   const reset = () => { setSheet(null); setAreaOpen(null); setMovePick(null); setAttack(null); setRoundStep(0); };
+  const newMuad = () => { reset(); setSceneDismissed(false); game.loadGame(newMuadGame(Math.floor(Math.random() * 2147483646) + 1)); };
+  const wonBy = won === 'harkonnen'
+    ? `The supremacy marker reached ${SUPREMACY_WIN}.`
+    : `Every prescience marker reached the bot's Secret Objective (${(s.atreidesObjective ?? []).join(' / ')}).`;
   const reply = (a: unknown) => commit(answer(s, a), { headline: 'Answered the bot', quiet: true });
   const finish = () => {
     if (!run) return;
-    const what = { turn: 'The bot\'s turn', battle: 'Your attack', wormsign: 'Wormsign', scout: 'Scouting', hazards: 'Desert Hazards', end: `Round ${s.round} over` }[m.job!.kind];
+    const what = { turn: 'The bot\'s turn', battle: 'Your attack', wormsign: 'Wormsign', scout: 'Scouting', hazards: 'Desert hazards', end: `Round ${s.round} over` }[m.job!.kind];
     commit(finishJob(s), { headline: what, text: run.lines.map((l) => l.text).join(' ') });
   };
 
@@ -301,13 +319,13 @@ export function MuadApp({ game }: { game: Game }) {
     if (q?.kind === 'retreat') { if (q.options.includes(id)) reply(id); return; }
     if (harvesterSpots) {
       const has = s.vehicles.some((v) => v.type === 'harvester' && v.location === id);
-      if (!has && s.vehicles.filter((v) => v.type === 'harvester').length >= availability(s.spice.markers).harvesters) return setToast('All your Harvesters are placed. Tap one to take it back.');
-      game.edit({ ...s, vehicles: has ? s.vehicles.filter((v) => !(v.type === 'harvester' && v.location === id)) : [...s.vehicles, { type: 'harvester', location: id }] }, 'Placed Vehicles');
+      if (!has && s.vehicles.filter((v) => v.type === 'harvester').length >= availability(s.spice.markers).harvesters) return setToast('All your harvesters are placed. Tap one to take it back.');
+      game.edit({ ...s, vehicles: has ? s.vehicles.filter((v) => !(v.type === 'harvester' && v.location === id)) : [...s.vehicles, { type: 'harvester', location: id }] }, 'Placed vehicles');
       return;
     }
     if (movePick && moveDests) {
       if (!moveDests.has(id)) return;
-      commit(moveYours(s, movePick.from, id, movePick.move), { headline: 'You moved a Legion', text: `${areaLabel(movePick.from)} → ${areaLabel(id)}` });
+      commit(moveYours(s, movePick.from, id, movePick.move), { headline: 'You moved a legion', text: `${areaLabel(movePick.from)} → ${areaLabel(id)}` });
       setMovePick(null);
       return;
     }
@@ -315,78 +333,79 @@ export function MuadApp({ game }: { game: Game }) {
     setAreaOpen(id);
   };
 
-  const lines = (from = 0) => run && run.lines.length > 0 && (
+  const lines = (from = 0, tappable = true) => run && run.lines.length > 0 && (
     <ol className="mq-lines" data-testid="muad-lines">
       {run.lines.map((l, i) => (
         <li key={i} className={i < from ? 'old' : ''}>
-          {l.areas.length > 0 ? <button type="button" onClick={() => focusStage(l.areas[l.areas.length - 1])}>{l.text}</button> : l.text}
+          {tappable && l.areas.length > 0 ? <button type="button" onClick={() => focusStage(l.areas[l.areas.length - 1])}>{l.text}</button> : l.text}
         </li>
       ))}
     </ol>
   );
   const undoAnswer = m.answers.length > 0 && canUndo && <button type="button" className="as-btn" onClick={undo}><Icon name="undo" size={15} /> Change last answer</button>;
+  const fighting = inBattle(q);
+  const fightArea = m.job?.kind === 'battle' ? m.job.to : q?.kind === 'losses' ? q.legion.area : q?.kind === 'yesno' ? q.area : undefined;
   const jobPanel = (kicker: string, title: string, empty: string, done: string) => (
     <>
-      <Title kicker={kicker}>{title}</Title>
+      <StepTitle kicker={kicker}>{title}</StepTitle>
       {lines(told) || (!q && <p className="mq-text">{empty}</p>)}
-      {q && <div className="mq-ask" key={m.answers.length} data-testid="muad-question"><Question q={q} s={board} onAnswer={reply} /></div>}
+      {fighting && <p className="mq-text">The battle waits for you.</p>}
+      {q && !fighting && <div className="mq-ask" key={m.answers.length} data-testid="muad-question"><Question q={q} s={board} onAnswer={reply} /></div>}
       <div className="dc-actions">
         {undoAnswer}
+        {fighting && <button type="button" className="g-primary" onClick={() => setMapFirst(false)}>Back to the battle →</button>}
         {!q && <button type="button" className="g-primary" data-testid="muad-done" onClick={finish}>{done}</button>}
       </div>
     </>
   );
 
-  const won = winner(s);
-  const task: { key: string; tone: PanelTone; title: string; body: ReactNode } = (() => {
+  const cancel = (onClick: () => void) => <button type="button" className="as-btn" onClick={onClick}>Cancel</button>;
+  const task: { key: string; tone: PanelTone; title: string; strip?: ReactNode; body: ReactNode } = (() => {
     const k = `${m.stage}-${s.round}-${m.job?.kind ?? ''}-${bot.hkPool.length}`;
     if (won)
       return { key: k, tone: 'won', title: 'Game over', body: (
         <>
-          <Title kicker={`Round ${s.round}`}>{won === 'harkonnen' ? 'You win: Arrakis is yours' : 'The bot wins: the Sleeper has awakened'}</Title>
-          <p className="mq-text">Supremacy {s.tracks.supremacy} of {SUPREMACY_WIN}. The bot's objective was {(s.atreidesObjective ?? []).join(' / ')}; its markers are at {s.tracks.prescience.join(' / ')}.</p>
+          <StepTitle kicker={`Round ${s.round}`} detail={wonBy}>{won === 'harkonnen' ? 'The Baron rules Arrakis.' : 'The Sleeper has awakened.'}</StepTitle>
           <div className="dc-actions">
-            {canUndo && <button type="button" className="as-btn" onClick={undo}><Icon name="undo" size={15} /> Undo</button>}
-            <button type="button" className="g-primary" onClick={() => { reset(); game.loadGame(newMuadGame(Math.floor(Math.random() * 2147483646) + 1)); }}>New game</button>
+            {canUndo && <button type="button" className="as-btn" onClick={undo}><Icon name="undo" size={15} /> Undo last</button>}
+            <button type="button" className="g-primary" onClick={newMuad}>Begin a new campaign</button>
           </div>
         </>
       ) };
-    if (m.stage === 'setup') return { key: k, tone: 'neutral', title: 'Set-up', body: <MuadSetup game={game} /> };
+    if (m.stage === 'setup') return { key: k, tone: 'neutral', title: 'New game setup', body: <MuadSetup game={game} /> };
     if (m.stage === 'round') return { key: `${k}-${roundStep}`, tone: 'neutral', title: `Round ${s.round}`, body: <RoundStart game={game} step={roundStep} setStep={setRoundStep} /> };
     if (m.stage === 'bot')
-      return { key: k, tone: 'atreides', title: "The bot's turn", body: jobPanel("The bot's turn", STEP_NAME[run?.step ?? ''] ?? 'It checks its Prescience cards', 'The bot finds nothing to do.', bot.hkPool.length > 0 ? 'Done, my turn →' : 'Desert Hazards →') };
+      return { key: k, tone: 'atreides', title: 'Atreides turn', body: jobPanel('Atreides turn', STEP_NAME[run?.step ?? ''] ?? 'It checks its Prescience cards', 'The bot finds nothing to do.', bot.hkPool.length > 0 ? 'Done, my turn →' : 'Desert hazards →') };
     if (m.stage === 'hazards')
-      return { key: k, tone: 'neutral', title: 'Desert Hazards', body: jobPanel(`Round ${s.round}`, 'Desert Hazards', 'No Wormsign and no storm hits you.', 'Harvest spice →') };
+      return { key: k, tone: 'neutral', title: 'Desert hazards', body: jobPanel(`Round ${s.round}`, 'Desert hazards', 'No wormsign and no storm hits you.', 'Harvest spice →') };
     if (m.stage === 'end')
       return { key: k, tone: 'neutral', title: 'End of the round', body: (
         <>
           {jobPanel(`Round ${s.round}`, 'End of the round', 'The bot claims no Prescience card.', 'Next round →')}
-          <span className="sheet-hint">You: discard down to 6 Planning cards, flip your spent Leader cards back, and take your Ornithopters and Carryalls off the board. The app cleans up for the bot.</span>
+          <span className="sheet-hint">You: discard down to 6 Planning cards, flip your spent Leader cards back, and take your ornithopters and carryalls off the board. The app cleans up for the bot.</span>
         </>
       ) };
-    if (m.stage === 'spice') return { key: k, tone: 'harkonnen', title: 'Spend your spice', body: <MuadSpice game={game} /> };
-    if (m.job) return { key: k, tone: 'harkonnen', title: 'Your turn', body: jobPanel('Your turn', { battle: 'Battle', wormsign: 'You entered a Wormsign', scout: 'Scouting' }[m.job.kind as 'battle' | 'wormsign' | 'scout'], 'Nothing changes.', 'Back to my turn →') };
+    if (m.stage === 'spice') return { key: k, tone: 'neutral', title: 'Spend your spice', body: <MuadSpice game={game} /> };
+    if (m.job) return { key: k, tone: 'harkonnen', title: 'Your turn', body: jobPanel('Your turn', { battle: 'Battle', wormsign: 'You entered a wormsign', scout: 'Scouting' }[m.job.kind as 'battle' | 'wormsign' | 'scout'], 'Nothing changes.', 'Back to my turn →') };
     if (movePick) {
       const l = s.legions.find((x) => x.faction === 'harkonnen' && x.area === movePick.from);
-      return { key: `${k}-move`, tone: 'harkonnen', title: 'Tap a destination', body: (
+      return { key: `${k}-move`, tone: 'harkonnen', title: 'Choose a destination', strip: cancel(() => setMovePick(null)), body: (
         <>
-          <Title kicker="Your turn">Move from {areaLabel(movePick.from)}</Title>
-          <p className="mq-text">Tap a marked Area. <RuleInfo id="muad-moves" /></p>
+          <StepTitle kicker="Your turn" detail={<>Tap a glowing area: a legal move for the Harkonnen legion at <AreaRef id={movePick.from} />. <RuleInfo id="muad-moves" /></>}>Choose a destination</StepTitle>
           {l && <MoveSplit legion={l} pick={movePick} onChange={setMovePick} />}
-          <div className="dc-actions"><button type="button" className="as-btn" onClick={() => setMovePick(null)}>Cancel</button></div>
+          <div className="dc-actions">{cancel(() => setMovePick(null))}</div>
         </>
       ) };
     }
     if (attack) {
       const leader = (s.legions.find((x) => x.faction === 'harkonnen' && x.area === attack.from)?.leaders.length ?? 0) > 0;
-      const go = (surprise: boolean) => { commit(attackYours(s, attack.from, attack.to, surprise), { headline: surprise ? 'Surprise Attack' : 'You attack', text: `${areaLabel(attack.from)} → ${areaLabel(attack.to)}` }); setAttack(null); };
-      return { key: `${k}-attack`, tone: 'harkonnen', title: 'Attack', body: (
+      const go = (surprise: boolean) => { commit(attackYours(s, attack.from, attack.to, surprise), { headline: surprise ? 'Surprise attack' : 'You attack', text: `${areaLabel(attack.from)} → ${areaLabel(attack.to)}` }); setAttack(null); };
+      return { key: `${k}-attack`, tone: 'harkonnen', title: 'Attack', strip: cancel(() => setAttack(null)), body: (
         <>
-          <Title kicker="Your turn">Attack {areaLabel(attack.to)}</Title>
-          <p className="mq-text">From <AreaRef id={attack.from} />. {leader ? <>With a Leadership die this can be a Surprise Attack. <RuleInfo id="muad-surprise" /></> : <>No Leader here, so no Surprise Attack. <RuleInfo id="muad-surprise" /></>}</p>
-          <div className="dc-actions mq-choices">
-            <button type="button" className="as-btn" onClick={() => setAttack(null)}>Cancel</button>
-            <button type="button" className="as-btn" disabled={!leader} onClick={() => go(true)}>Surprise Attack</button>
+          <StepTitle kicker="Your turn" detail={<>From <AreaRef id={attack.from} />. {leader ? 'With a Leadership die this can be a surprise attack.' : 'No Leader here, so no surprise attack.'} <RuleInfo id="muad-surprise" /></>}>Attack {areaLabel(attack.to)}</StepTitle>
+          <div className="dc-actions">
+            {cancel(() => setAttack(null))}
+            <button type="button" className="as-btn" disabled={!leader} onClick={() => go(true)}>Surprise attack</button>
             <button type="button" className="g-primary" onClick={() => go(false)}>Attack</button>
           </div>
         </>
@@ -395,15 +414,15 @@ export function MuadApp({ game }: { game: Game }) {
     const forced = bot.forcedHk && bot.hkPool.includes(bot.forcedHk) ? bot.forcedHk : null;
     return { key: k, tone: 'harkonnen', title: 'Your turn', body: (
       <>
-        <Title kicker="Your turn">Take one action</Title>
-        <p className="mq-text">Do it on the table and on the map: <b>tap one of your Legions</b> to move or change it, or <b>tap a target</b> to attack it. <RuleInfo id="muad-moves" /></p>
+        <StepTitle kicker="Your turn">Take one action</StepTitle>
+        <p className="mq-text">Do it on the table and on the map: <b>tap one of your legions</b> to move or change it, or <b>tap a target</b> to attack it. <RuleInfo id="muad-moves" /></p>
         <p className="mq-text">Then tap the die you used, for its action or to play a card:</p>
         {forced && <p className="mq-text">The bot's card makes you use a <b>{FACE_NAME[forced]}</b> die. <RuleInfo id="muad-forced" /></p>}
-        <div className="mq-dice" data-testid="muad-dice">
+        <div className="at-menu" data-testid="muad-dice">
           {ATREIDES_FACES.filter((f) => bot.hkPool.includes(f)).map((f) => (
-            <button key={f} type="button" className="as-btn" disabled={!!forced && forced !== f} onClick={() => commit(endYourTurn(s, f), { headline: `You used a ${FACE_NAME[f]} die` })}>
-              <Icon name={f} size={18} />
-              <span><b>{FACE_NAME[f]} × {bot.hkPool.filter((x) => x === f).length}</b> <span className="sheet-hint">{DIE_USE[f]}</span></span>
+            <button key={f} type="button" className="at-opt hk" disabled={!!forced && forced !== f} onClick={() => commit(endYourTurn(s, f), { headline: `You used a ${FACE_NAME[f]} die` })}>
+              <b><Icon name={f} size={16} /> {FACE_NAME[f]} × {bot.hkPool.filter((x) => x === f).length}</b>
+              <span>{DIE_USE[f]}</span>
             </button>
           ))}
         </div>
@@ -421,20 +440,13 @@ export function MuadApp({ game }: { game: Game }) {
     return areas.size > 0 ? { areas: [...areas] } : null;
   }, [movePick, attack, run, told, q]);
   const picks = q?.kind === 'retreat' ? q.options : moveDests ? [...moveDests] : null;
-  const news = (s.trackAlerts ?? []).filter((a) => a.track === 'supremacy');
+  const news = (s.trackAlerts ?? []).filter((a) => a.track === 'supremacy').map((a) => ({ ...a, text: supremacyNews(a.step - 1, a.step).join(' ') }));
 
   return (
     <StageFocusContext.Provider value={focusStage}>
-      <div className="ui2 muad">
+      <div className="ui2">
         {display.atmosphere && <div className="dunes" aria-hidden />}
-        <header className="ribbon" onClick={() => setSheet('bot')}>
-          <span className="rb-round">R{s.round}</span>
-          <span className="rb-phases"><span className="rb-phase on">Muad'Dib</span></span>
-          <span className="rb-tracks">
-            <span aria-label={`Supremacy ${s.tracks.supremacy} of ${SUPREMACY_WIN}`}><Icon name="supremacy" size={15} /> <span className="rb-lbl">Supremacy</span> {s.tracks.supremacy}/{SUPREMACY_WIN}</span>
-            <span aria-label={`Prescience — ${PRESCIENCE_MARKERS.map((x, i) => `${x.label} ${s.tracks.prescience[i]}`).join(', ')}`}><Icon name="prescience" size={15} /> <span className="rb-lbl">Prescience</span> {s.tracks.prescience.join('·')}</span>
-          </span>
-        </header>
+        <Ribbon s={s} phase={PHASE_OF[m.stage]} display={display} onOpen={() => setSheet('bot')} />
         <div className="workspace">
           <main className="stage">
             <BoardMap
@@ -452,28 +464,26 @@ export function MuadApp({ game }: { game: Game }) {
           <TaskPanel
             tone={task.tone}
             title={task.title}
+            strip={task.strip}
             wakeKey={task.key}
+            glance={m.stage !== 'setup' && !won ? <MuadGlance s={board} /> : undefined}
             menu={
-              <div className="side-menu" data-testid="side-menu">
-                {TABS.map((t) => (
-                  <button key={t.id} type="button" className={`sm-row${t.tone ? ` ${t.tone}` : ''}`} data-testid={`menu-${t.id}`} onClick={() => setSheet(t.id)}>
-                    <Icon name={t.icon} size={18} /> <span className="sm-label">{t.label}</span>
-                    <span className="sm-sum">{t.id === 'bot' ? `${ATREIDES_FACES.reduce((n, f) => n + rollCount(board.atreidesRoll, f), 0)} dice, ${bot.hand.length} card${bot.hand.length === 1 ? '' : 's'}` : t.id === 'you' ? `${bot.hkPool.length} dice left` : t.id === 'log' ? (game.log.at(-1)?.headline ?? '') : ''}</span>
-                  </button>
-                ))}
-              </div>
+              <SideMenu
+                game={game}
+                open={menuOpen}
+                onToggle={(id) => setMenuOpen(menuOpen === id ? null : id)}
+                sides={muadSides(board)}
+                onOpenSheet={(id) => { setMenuOpen(null); setSheet(id); }}
+                onSave={() => void saveGame()}
+                onExport={exportGame}
+                mode="Muad'Dib"
+              />
             }
           >
             {task.body}
           </TaskPanel>
         </div>
-        <nav className="dock">
-          {TABS.map((t) => (
-            <button key={t.id} className={`dock-btn${sheet === t.id ? ' on' : ''}${t.tone ? ` ${t.tone}` : ''}`} onClick={() => setSheet(sheet === t.id ? null : t.id)}>
-              <Icon name={t.icon} size={22} /><span>{t.label}</span>
-            </button>
-          ))}
-        </nav>
+        <Dock tabs={TABS} open={sheet} onOpen={setSheet} />
 
         {areaOpen && (
           <AreaSheet
@@ -486,7 +496,7 @@ export function MuadApp({ game }: { game: Game }) {
             extra={m.stage === 'you' && scoutable(s, areaOpen) && (
               <div className="as-tools">
                 <button type="button" className="as-btn" onClick={() => { commit(scout(s, areaOpen), { headline: 'Scouting', text: areaLabel(areaOpen) }); setAreaOpen(null); }}>
-                  <Icon name="ornithopter" size={15} /> Scout with an Ornithopter
+                  <Icon name="ornithopter" size={15} /> Scout with an ornithopter
                 </button>
                 <RuleInfo id="muad-scout" />
               </div>
@@ -498,28 +508,13 @@ export function MuadApp({ game }: { game: Game }) {
           <Sheet label={TABS.find((t) => t.id === sheet)!.label} onClose={() => setSheet(null)}>
             {sheet === 'bot' && <BotSheet game={game} board={board} locked={!!m.job} />}
             {sheet === 'you' && <YourSheet game={game} locked={locked} />}
-            {sheet === 'log' && (
-              <>
-                <h2><Icon name="log" size={18} /> Log</h2>
-                <button className="as-btn" disabled={!canUndo} onClick={undo}><Icon name="undo" size={15} /> Undo last</button>
-                <ol className="chron">
-                  {[...game.log].reverse().map((e) => (
-                    <li key={e.id}><span className="chron-round">R{e.round}</span><div><strong>{e.headline}</strong>{e.text && <div className="chron-text">{e.text}</div>}</div></li>
-                  ))}
-                </ol>
-              </>
-            )}
+            {sheet === 'log' && <LogSheet game={game} />}
             {sheet === 'more' && (
               <>
                 <h2><Icon name="settings" size={18} /> More</h2>
                 <div className="more-rows">
                   <DisplayRows display={display} />
-                  <button onClick={async () => { if (await ask({ title: "Start a new Muad'Dib game?", body: 'This replaces the current game. Save it first if you want to come back to it.', ok: 'New game', danger: true })) { reset(); game.loadGame(newMuadGame(Math.floor(Math.random() * 2147483646) + 1)); } }}>
-                    <Icon name="sandworm" size={16} /> New Muad'Dib game
-                  </button>
-                  <button data-testid="to-mahdi" onClick={async () => { if (await ask({ title: 'Play the Atreides instead?', body: 'This starts a new game of the official Mahdi solo mode and replaces the current game. Save it first if you want to come back to it.', ok: 'Set up a Mahdi game', danger: true })) { reset(); game.loadGame(newGameState()); } }}>
-                    <Icon name="objective" size={16} /> New game as the Atreides (Mahdi)
-                  </button>
+                  <NewGameRows onAtreides={() => { reset(); game.startNew(); }} onHarkonnen={newMuad} />
                   <FileRows game={game} onLoaded={reset} />
                 </div>
                 <NamedSaves game={game} onLoaded={reset} onDone={() => setSheet(null)} />
@@ -529,15 +524,34 @@ export function MuadApp({ game }: { game: Game }) {
           </Sheet>
         )}
 
-        {news.length > 0 && (
-          <div className="track-alerts" role="alert">
-            <div className="track-alert supremacy">
-              <div className="ta-head"><Icon name="supremacy" size={16} /><b>Supremacy {news[0].step}</b></div>
-              <p>{supremacyNews(news[0].step - 1, news[0].step).join(' ')}</p>
-              <button type="button" className="g-primary" onClick={() => game.dismissAlert(news[0].id)}>Done</button>
-            </div>
-          </div>
+        {q && fighting && !mapFirst && (
+          <BattleFrame
+            area={q.kind === 'battle' ? q.area : fightArea ?? ''}
+            from={q.kind !== 'battle' ? undefined : m.job?.kind === 'battle' ? `Harkonnen from ${areaLabel(m.job.from)}` : `${q.attacker === 'atreides' ? 'Atreides' : 'Harkonnen'} attack`}
+            onClose={() => setMapFirst(true)}
+            closeLabel="See the map"
+          >
+            {q.kind === 'battle' && (
+              <div className="bs-cols">
+                <LegionCol l={q.attacker === 'atreides' ? q.bot : q.you} side={q.attacker} />
+                <div className="bs-vs">
+                  <span className="bs-round">R{q.round}</span>
+                  {q.rank > 0 && <span className="bs-sietch"><Icon name={q.attacker === 'harkonnen' ? 'sietch' : 'settlement'} size={14} /> rank {q.rank}</span>}
+                </div>
+                <LegionCol l={q.attacker === 'atreides' ? q.you : q.bot} side={q.attacker === 'atreides' ? 'harkonnen' : 'atreides'} />
+              </div>
+            )}
+            {run && run.lines.length > 0 && <div className="bs-panel"><p className="bs-note"><b>So far, on the table:</b></p>{lines(told, false)}</div>}
+            <div key={m.answers.length} className="mq-ask in-battle" data-testid="muad-question"><Question q={q} s={board} onAnswer={reply} /></div>
+            {undoAnswer && <div className="dc-actions">{undoAnswer}</div>}
+          </BattleFrame>
         )}
+
+        {won && !sceneDismissed && (
+          <VictoryScene s={s} winner={won} reason={wonBy} onNewGame={newMuad} onDismiss={() => setSceneDismissed(true)} />
+        )}
+
+        {!won && <TrackAlerts alerts={news} onDone={game.dismissAlert} />}
         {toast && <div className="toast2" role="status">✓ {toast}</div>}
       </div>
     </StageFocusContext.Provider>
@@ -545,6 +559,61 @@ export function MuadApp({ game }: { game: Game }) {
 }
 
 // --- Sheets --------------------------------------------------------------------------------------
+
+/** Both sides' rows of the menu, the bot's first. */
+function muadSides(s: GameState): MenuSide<'bot' | 'you'>[] {
+  const { bot } = s.muad!;
+  const dice = ATREIDES_FACES.reduce((n, f) => n + rollCount(s.atreidesRoll, f), 0);
+  const list = (count: (f: ActionResult) => number) => ATREIDES_FACES.filter((f) => count(f) > 0).map((f) => `${count(f)} ${FACE_NAME[f]}`).join(' · ') || 'none';
+  const line = (label: string, value: ReactNode, rule?: Parameters<typeof RuleInfo>[0]['id']) => (
+    <div className="sm-line"><span className="sm-k">{label}</span><span>{value}</span>{rule && <RuleInfo id={rule} />}</div>
+  );
+  const tank = (f: 'atreides' | 'harkonnen') => tankSlots(s, f).filter(Boolean).join(', ') || 'empty';
+  return [
+    {
+      key: 'at', sheet: 'bot', icon: 'prescience', label: 'Atreides', summary: `${plural(dice, 'die').replace('dies', 'dice')} · ${plural(bot.hand.length, 'card')}`,
+      body: (
+        <>
+          {line('Dice left', list((f) => rollCount(s.atreidesRoll, f)))}
+          {line('Bene Gesserit', `${atreidesBgHeld(s)} held`)}
+          {line('Prescience', prescienceRow(s).map((id) => `${prescienceClaimed(s).includes(id) ? '★ ' : ''}${prescienceCard(id)!.title}`).join(' · ') || 'none')}
+          {line('Regen. Tank', tank('atreides'), 'regeneration-tank')}
+        </>
+      ),
+    },
+    {
+      key: 'hk', sheet: 'you', icon: 'leadership', label: 'Harkonnen', summary: `${plural(bot.hkPool.length, 'die').replace('dies', 'dice')} left`,
+      body: (
+        <>
+          {line('Dice left', list((f) => bot.hkPool.filter((x) => x === f).length))}
+          {line('Bans', s.spice.activeBans.map((b) => IMPERIUM_BANS[b].name).join(' · ') || 'none', 'imperium-bans')}
+          {line('Regen. Tank', tank('harkonnen'), 'regeneration-tank')}
+        </>
+      ),
+    },
+  ];
+}
+
+/** The round's standing facts, at the foot of the docked panel. */
+function MuadGlance({ s }: { s: GameState }) {
+  const { bot } = s.muad!;
+  const count = (t: VehicleType) => s.vehicles.filter((v) => v.type === t).length;
+  return (
+    <section className="glance" data-testid="round-glance" aria-label="This round at a glance">
+      <h3 className="tp-kicker glance-h">Round {s.round} at a glance</h3>
+      <dl className="glance-facts">
+        <dt><Icon name="objective" size={15} /> The bot</dt>
+        <dd>{bot.pressing ? 'is Pressing: it goes for your settlements' : 'is not Pressing'}</dd>
+        <dt><Icon name="prescience" size={15} /> Atreides dice</dt>
+        <dd>{ATREIDES_FACES.reduce((n, f) => n + rollCount(s.atreidesRoll, f), 0)} left</dd>
+        <dt><Icon name="leadership" size={15} /> Your dice</dt>
+        <dd>{bot.hkPool.length} left</dd>
+        <dt><Icon name="harvester" size={15} /> Your vehicles</dt>
+        <dd>{plural(count('harvester'), 'harvester')} · {plural(count('ornithopter'), 'ornithopter')} · {plural(count('carryall'), 'carryall')}</dd>
+      </dl>
+    </section>
+  );
+}
 
 /** Everything the bot holds. Your cards can take some of it away, so each part can be changed. */
 function BotSheet({ game, board, locked }: { game: Game; board: GameState; locked: boolean }) {
@@ -558,7 +627,7 @@ function BotSheet({ game, board, locked }: { game: Game; board: GameState; locke
   const claimed = prescienceClaimed(board);
   return (
     <>
-      <h2><Icon name="prescience" size={18} /> The bot (Atreides)</h2>
+      <h2><Icon name="prescience" size={18} /> Atreides — the bot</h2>
       {!locked && <p className="sheet-hint">If one of your cards makes the bot lose something, take it away here.</p>}
       <h3 className="ys-h">Secret Objective</h3>
       {objective ? (
@@ -602,7 +671,7 @@ function YourSheet({ game, locked }: { game: Game; locked: boolean }) {
   const max = (n: number) => (locked ? n : undefined);
   return (
     <>
-      <h2><Icon name="leadership" size={18} /> You (Harkonnen)</h2>
+      <h2><Icon name="leadership" size={18} /> Your side (Harkonnen)</h2>
       <p className="sheet-hint">{locked ? 'Finish this step first, then change these.' : 'Change these for what your cards and Leaders do.'}</p>
       <h3 className="ys-h">Tracks</h3>
       <div className="mq-rows">

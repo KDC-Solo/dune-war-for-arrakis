@@ -114,7 +114,7 @@ try {
   await shot(p, 'more-sheet');
 
   p = await open(null);
-  await p.getByRole('button', { name: 'Set up a new game' }).click();
+  await p.getByTestId('start-mahdi').click();
   await p.getByTestId('setup-flow').waitFor();
   await p.waitForTimeout(4000); // the "New game" toast fades
   await shot(p, 'guided-setup');

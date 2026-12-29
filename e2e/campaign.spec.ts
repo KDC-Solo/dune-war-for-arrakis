@@ -447,7 +447,7 @@ test('leader specials: the Baron takes the first House roll, then his card is sp
   const house = page.locator('.g-dice').getByRole('button', { name: 'House' });
   await house.click();
   const card = page.locator('.directive-card');
-  await expect(card).toContainText('Baron Harkonnen: special action');
+  await expect(page.locator('.g-now')).toContainText('Baron Harkonnen: special action');
   await expect(card.locator('.ts-steps li').first()).toContainText('Elite');
   await page.screenshot({ path: 'test-results/leader-special.png' });
   await card.getByRole('button', { name: /Apply \d+ auto steps?/ }).click();
@@ -475,7 +475,7 @@ test('leader specials: Captain Aramsham takes a Deployment roll and drops Sardau
   await harkonnenTurn(page);
   await page.locator('.g-dice').getByRole('button', { name: 'Deployment' }).click();
   const card = page.locator('.directive-card');
-  await expect(card).toContainText('Captain Aramsham: special action');
+  await expect(page.locator('.g-now')).toContainText('Captain Aramsham: special action');
   await card.getByRole('button', { name: /Apply \d+ auto steps?/ }).click();
   await expect(card).toBeHidden();
   const end = await saved(page);

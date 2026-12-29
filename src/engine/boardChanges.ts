@@ -79,7 +79,7 @@ export function detonateAtomics(s: GameState, area: AtomicsArea, refuge: string 
   let legions = s.legions;
   let note = `${ATOMICS[area].name} becomes a Desert area for the rest of the game; ${ATOMICS[area].exposes
     .map((a) => AREAS[a].name)
-    .join(' and ')} ${ATOMICS[area].exposes.length > 1 ? 'are' : 'is'} now exposed to Coriolis Storms and Sandworms.`;
+    .join(' and ')} ${ATOMICS[area].exposes.length > 1 ? 'are' : 'is'} now exposed to Coriolis Storms and sandworms.`;
   if (here) {
     const who = here.faction === 'harkonnen' ? 'The Harkonnen legion' : 'Your legion';
     if (refuge) {

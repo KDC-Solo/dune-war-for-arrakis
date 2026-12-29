@@ -19,7 +19,7 @@ export const HARKONNEN_TIPS: Tip[] = [
       'Facedown deployment tokens are the cheapest defence: 2 each.',
       "Don't count on a tie. The rulebook then compares individual units (Regular or Named Leader 2, Elite 3, Fedaykin 4), so stay ahead.",
       'It goes for the highest-rank sietch it can beat, even unrevealed, and each sietch lost scores Supremacy equal to its rank (p27, p39). Guard your rank 3s first.',
-      "If no Harkonnen legion can beat the Target Sietch's defenders, the legions head for the nearest sietch they can beat (p40). A strong defence pushes the AI around.",
+      "If no Harkonnen legion can beat the target sietch's defenders, the legions head for the nearest sietch they can beat (p40). A strong defence pushes the AI around.",
     ],
   },
   {
@@ -29,7 +29,7 @@ export const HARKONNEN_TIPS: Tip[] = [
       'The Harvesting Sector is face up at the start of the round, before vehicles are placed (p37).',
       'Harvesters take empty Deep Desert areas not next to an Atreides legion or sietch first (p38). Legions near the deep deserts of that sector push them into 1-spice Desert areas.',
       'Sandworms destroy harvesters. Desert Power costs no die but needs fewer unused dice than the Harkonnen (p18): spend your dice early, then call the worms.',
-      'Less spice drops the Imperium markers: fewer Harkonnen dice next round and Bans (p21). Landsraad stops reinforcement dice in battle, Spacing Guild makes your reveals free, CHOAM lowers their stacking limit to 5.',
+      'Less spice drops the imperium markers: fewer Harkonnen dice next round and Bans (p21). Landsraad stops reinforcement dice in battle, Spacing Guild makes your reveals free, CHOAM lowers their stacking limit to 5.',
       'With every marker at the top and 7+ spice, they score 1 Supremacy (p38).',
     ],
   },
@@ -66,7 +66,7 @@ export const HARKONNEN_TIPS: Tip[] = [
     points: [
       'Supremacy rises 1 step every round end even if the Harkonnen do nothing (p39). Every round counts.',
       'Push the prescience marker that lags furthest behind your Secret Objective.',
-      'Claim up to 2 prescience cards each round. End of the Round cards are checked only at the round end, so be in position before the last die (p28).',
+      'Claim up to 2 Prescience cards each round. End of the Round cards are checked only at the round end, so be in position before the last die (p28).',
     ],
   },
   {

@@ -8,9 +8,9 @@ export function MoveSplit({ legion, pick, onChange }: { legion: Legion; pick: Mo
   const hk = legion.faction === 'harkonnen';
   type Row = { key: string; label: string; max: number; value: number; set: (n: number) => MovePick };
   const all: Row[] = [
-    { key: 'regular', label: 'Reg', max: legion.units.regular, value: pick.move.units.regular, set: (n) => ({ ...pick, move: { ...pick.move, units: { ...pick.move.units, regular: n } } }) },
+    { key: 'regular', label: 'Regular', max: legion.units.regular, value: pick.move.units.regular, set: (n) => ({ ...pick, move: { ...pick.move, units: { ...pick.move.units, regular: n } } }) },
     { key: 'elite', label: 'Elite', max: legion.units.elite, value: pick.move.units.elite, set: (n) => ({ ...pick, move: { ...pick.move, units: { ...pick.move.units, elite: n } } }) },
-    { key: 'special_elite', label: hk ? 'Sard' : 'Fed', max: legion.units.special_elite, value: pick.move.units.special_elite, set: (n) => ({ ...pick, move: { ...pick.move, units: { ...pick.move.units, special_elite: n } } }) },
+    { key: 'special_elite', label: hk ? 'Sardaukar' : 'Fedaykin', max: legion.units.special_elite, value: pick.move.units.special_elite, set: (n) => ({ ...pick, move: { ...pick.move, units: { ...pick.move.units, special_elite: n } } }) },
     { key: 'tokens', label: 'Tokens', max: legion.deploymentTokens, value: pick.move.deploymentTokens, set: (n) => ({ ...pick, move: { ...pick.move, deploymentTokens: n } }) },
     { key: 'leaders', label: 'Leaders', max: legion.leaders.length, value: pick.move.leaderIndices.length, set: (n) => ({ ...pick, move: { ...pick.move, leaderIndices: legion.leaders.map((_, i) => i).slice(0, n) } }) },
   ];

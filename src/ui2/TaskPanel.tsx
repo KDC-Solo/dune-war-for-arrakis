@@ -6,7 +6,7 @@
 // The docked panel also carries the sheets menu (SideMenu), so wide screens need no bottom dock;
 // when the panel is tucked away to the rail the dock comes back.
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 export type PanelTone = 'atreides' | 'harkonnen' | 'neutral' | 'won';
 
@@ -78,6 +78,10 @@ export function TaskPanel({
     }
   };
 
+  // A new step starts at its top, not where the last one was scrolled to.
+  const guide = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (guide.current) guide.current.scrollTop = 0; }, [wakeKey]);
+
   if (!narrow && hidden) {
     return (
       <aside className={`task-panel rail tone-${tone}`} data-testid="task-panel" aria-label="Current step">
@@ -120,7 +124,7 @@ export function TaskPanel({
           <span aria-hidden>›</span>
         </button>
       )}
-      {!showFolded && <div className="guide">{children}</div>}
+      {!showFolded && <div className="guide" ref={guide}>{children}</div>}
       {!narrow && menu}
       {!narrow && glance}
     </aside>

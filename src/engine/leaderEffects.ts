@@ -69,7 +69,7 @@ const LEADER_STEPS: Record<string, Builder> = {
       autoMove(s, mv),
       at && next
         ? autoMove(after, { kind: 'move', legion: at, path: [at, next.path[1]] })
-        : manual("Then move Rabban's legion to an adjacent Area — no useful step from there; it holds."),
+        : manual("Then move Rabban's legion to an adjacent area — no useful step from there; it holds."),
     ];
   },
   'Baron Harkonnen': (s) =>
@@ -78,7 +78,7 @@ const LEADER_STEPS: Record<string, Builder> = {
   'Gaius Helen Mohiam': () => [drawAndPlay('corrino_ally', 3)],
   'Captain Aramsham': (s) => {
     const area = chooseSettlementForUnits(s, 3);
-    if (!area) return [manual('Deploy 2 Regular Units, 1 Sardaukar Unit, and 1 Leader in a Settlement — no Settlement has room.')];
+    if (!area) return [manual('Deploy 2 Regular Units, 1 Sardaukar Unit, and 1 Leader in a settlement — no settlement has room.')];
     const steps: EffectStep[] = [placeUnits({ regular: 2, special_elite: 1 }, area, "(Mahdi's pick)")];
     steps.push(deployLeaderStep(applyEffectSteps(s, steps), area, 'No Leader left in the reserve — skip the leader placement.'));
     return steps;
