@@ -151,9 +151,9 @@ install it to your phone/tablet home screen and it works offline at the table.
 
 ## Experimental: the Muad'Dib bot
 
-> **Beta only.** The mode is playable on the
-> [beta site](https://solo.kdc.sh/dune-war-for-arrakis-beta/), which follows the
-> `feat/muaddib-bot` branch and keeps its saved games apart from the live app's.
+> **Experimental.** The mode is in the live app, but its balance is still being tested. Changes to it
+> may appear first on the [beta site](https://solo.kdc.sh/dune-war-for-arrakis-beta/), which keeps its
+> saved games apart from the live app's.
 
 *Muad'Dib* is a fan-made solo mode that turns the table around: **you play the Harkonnen and a bot
 plays the Atreides**. It is not an official mode. The bot follows playtest rules v0.2: each turn it
@@ -161,9 +161,10 @@ works down an eight-step priority list, from undefended settlements to saving a 
 strikes, pressing for the win and building up.
 
 Choose **Play the Harkonnen (Muad'Dib, experimental)** on the opening screen, or **More → New game
-as the Harkonnen**. The app deals the bot's cards, takes its turns and tells you which pieces to move. When it needs something
-from the table, such as what a flipped token shows or a combat roll, it asks and then carries on. You
-play your own turns by the two-player rules: move and attack on the map, then tap the die you used.
+as the Harkonnen**. The app deals the bot's cards, takes its turns and tells you which pieces to
+move. When it needs something from the table, such as what a flipped token shows or a combat roll, it
+asks and then carries on. You play your own turns by the two-player rules: move and attack on the map,
+then tap the die you used.
 
 `src/engine/muaddib/` holds the bot, its rules for all 36 Atreides planning cards, and a simulator
 that plays whole games against a stand-in Harkonnen. To compare win rates across rule variants:
@@ -231,7 +232,7 @@ and conventions (game rules live in the tested pure‑TS engine; the UI stays ru
 ## Status
 
 The Mahdi companion is complete and in regular use; [CHANGELOG.md](CHANGELOG.md) lists what each
-release changed. In progress: the experimental [Muad'Dib bot](#experimental-the-muaddib-bot).
+release changed. Still being tested: the experimental [Muad'Dib bot](#experimental-the-muaddib-bot).
 
 ## Disclaimer
 

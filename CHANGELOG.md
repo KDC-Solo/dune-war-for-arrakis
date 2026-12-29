@@ -3,6 +3,24 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.45.0] — 2026-12-30
+
+### Added
+- **Experimental: play the Harkonnen against Muad'Dib.** A fan-made solo mode (not an official one):
+  you play the Harkonnen and the app plays the Atreides, following playtest rules v0.2. Choose
+  **Play the Harkonnen** on the opening screen, or **More → New game as the Harkonnen**. The balance
+  is still being tested. The Mahdi mode plays by the same rules as before, and saved games carry over.
+
+### Changed
+- **One look in both modes.** Steps show whose turn or which round it is, then what to do. Cancel and
+  Dismiss are quiet buttons, the main button comes last, and the three Prescience markers have the
+  same colours everywhere.
+- **Game terms are written one way**, such as legion, sietch and Planning card.
+- Small buttons respond to a larger area around them, and a new step starts at its top.
+
+### Fixed
+- The button that hides the side panel no longer covers the step's heading.
+
 ## [1.44.0] — 2026-12-26
 
 ### Fixed
