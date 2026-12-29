@@ -121,6 +121,7 @@ install it to your phone/tablet home screen and it works offline at the table.
   Off the last slot a leader is back: Harkonnen leaders return to the AI's pool. Your turn step,
   the side menu and both sheets show the tank; the sheets can also send a leader in or take one
   out by hand.
+- **Coming back after a break** — a welcome card with the scores and the next step, short rule reminders at each step (off switch in the More sheet), and a searchable **How to play** guide behind the **?**.
 - **Beating the Harkonnen** — strategy tips in the More sheet, each grounded in the rules the AI follows, with the ⓘ for those rules.
 - **Text size** — Small, Normal, Large or Larger in the More sheet, remembered on the device.
 - **Your roll by result** — optionally enter your Atreides dice at the start of the action phase; the turn menu then offers only what they allow.

@@ -14,6 +14,7 @@ import { desertPowerStatus } from '../engine/round';
 import { NAMED_LEADERS } from '../engine/leaders';
 import { leaderStatus } from '../engine/leaderEntry';
 import { Icon, type IconName } from './icons';
+import { useRefresher } from './Refresher';
 import { RuleInfo } from './RuleInfo';
 import { prescienceRow, prescienceStatus, prescienceCard } from '../engine/prescienceCards';
 import type { Game } from './useGame';
@@ -53,6 +54,7 @@ export function SideMenu<K extends string>({
 }) {
   const { log, canUndo, undo: onUndo } = game;
   const last = log.at(-1);
+  const { openGuide } = useRefresher();
 
   const row = (key: MenuKey, icon: IconName, label: string, summary: string, tone?: 'hk' | 'at') => (
     <button
@@ -125,6 +127,9 @@ export function SideMenu<K extends string>({
             </button>
             <button type="button" className="as-btn" onClick={onExport}>
               <Icon name="download" size={15} /> Export game
+            </button>
+            <button type="button" className="as-btn" onClick={() => openGuide()}>
+              <Icon name="help" size={15} /> How to play
             </button>
           </div>
           <p className="sheet-hint sm-version" data-testid="menu-version">Version {__APP_VERSION__}</p>

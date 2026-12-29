@@ -17,12 +17,13 @@ import { tankSlots } from '../engine/regenTank';
 import { emptyGarrisonReveal, garrisonRevealed, revealStartingGarrisons, unrevealedGarrisons, type GarrisonReveal } from '../engine/revealTokens';
 import { SUPREMACY_WIN } from '../engine/round';
 import { availability, BOTTOM_ROW, TOP_ROW } from '../engine/spiceMustFlow';
-import type { ActionResult, GameState, ImperiumPower, VehicleType } from '../engine/state';
+import type { ActionResult, GameState, VehicleType } from '../engine/state';
 import { PRESCIENCE_MARKERS } from '../engine/victory';
 import { BoardMap, type BoardMarks } from '../ui/BoardMap';
 import { AreaSheet, type MovePick } from './AreaSheet';
 import { GarrisonEntry } from './GarrisonEntry';
 import { Icon } from './icons';
+import { Marked, POWERS, POWER_NAME, PowerName, PrescienceName } from './Markers';
 import { MoveSplit } from './MoveSplit';
 import { inBattle, Question, Stepper } from './MuadQuestions';
 import { BattleFrame, LegionCol } from './BattleScreen';
@@ -32,7 +33,9 @@ import { VictoryScene } from './VictoryScene';
 import { play } from '../ui/sound';
 import { ObjectiveInputs, completeObjective, useObjectiveDraft } from './ObjectiveInputs';
 import { AreaRef, StageFocusContext } from './refs';
+import { RefresherLayer, RefresherRows, StepReminder } from './Refresher';
 import { RuleInfo } from './RuleInfo';
+import type { Topic } from '../engine/howToPlay';
 import { DisplayRows, FileRows, NamedSaves, useDisplay, useSaves } from './Settings';
 import { Sheet } from './Sheet';
 import { TaskPanel, type PanelTone } from './TaskPanel';
@@ -53,9 +56,6 @@ const STEP_NAME: Record<string, string> = {
   '1 exposed': 'It goes for an exposed settlement', '2 prescience': 'It goes for a Prescience card', '3 defend': 'It saves a sietch',
   '4 worm': 'It strikes with a sandworm', '5 raid': 'It raids', '6 press': 'It presses the attack', '7 route': 'It opens a route through the desert', '8 build': 'It builds up',
 };
-const POWERS: { id: ImperiumPower; label: string }[] = [
-  { id: 'choam', label: 'CHOAM' }, { id: 'spacing_guild', label: 'Spacing Guild' }, { id: 'landsraad', label: 'Landsraad' },
-];
 const DIE_USE: Record<ActionResult, string> = {
   leadership: 'Move 2 legions with a Leader, or a surprise attack',
   strategy: 'Move 2 legions, or attack with 1',
@@ -166,6 +166,7 @@ function RoundStart({ game, step, setStep }: { game: Game; step: number; setStep
     return (
       <>
         <StepTitle kicker={`Round ${s.round}`}>Draw cards</StepTitle>
+        <StepReminder topic="m-draw" />
         <div className="sf-body">
           <p><b>You:</b> draw 1 House Harkonnen and 1 Corrino Ally card.</p>
           <p><b>The bot</b> has its cards. It holds {bot.hand.length} Planning card{bot.hand.length === 1 ? '' : 's'} (faceup, under "Atreides") and these Prescience cards:</p>
@@ -179,6 +180,7 @@ function RoundStart({ game, step, setStep }: { game: Game; step: number; setStep
     return (
       <>
         <StepTitle kicker={`Round ${s.round}`}>Place your vehicles</StepTitle>
+        <StepReminder topic="m-vehicles" />
         <p className="mq-text"><b>Harvesters {count('harvester')} of {may.harvesters}:</b> tap Desert areas on the map to add or remove one. <RuleInfo id="muad-harvester" /></p>
         <p className="mq-text"><b>Ornithopters {count('ornithopter')} of {may.ornithopters}, carryalls {count('carryall')} of {may.carryalls}:</b> <RuleInfo id="muad-air" /></p>
         <div className="mq-zones">
@@ -234,10 +236,11 @@ function MuadSpice({ game }: { game: Game }) {
   return (
     <div className="mq-step" data-testid="muad-spice">
       <StepTitle kicker={`Round ${s.round}`}>Spend your spice</StepTitle>
+      <StepReminder topic="m-spice" />
       <p className="mq-text">You have <b>{have} spice</b>{s.spice.spiceReserve > 0 && ' (1 from the reserve)'}. Left: <b>{left}</b>{left > 0 && ', of which you keep 1'}. <RuleInfo id="muad-spice" /></p>
       {POWERS.map((p) => (
         <div key={p.id} className="mq-power">
-          <span><b>{p.label}</b> <span className="sheet-hint">row {s.spice.markers[p.id]} of {BOTTOM_ROW}</span></span>
+          <span><b><PowerName power={p.id} /></b> <span className="sheet-hint">row {s.spice.markers[p.id]} of {BOTTOM_ROW}</span></span>
           <div className="seg mq-seg" role="radiogroup" aria-label={p.label}>
             {([['fall', 'Drop'], ['keep', 'Keep 2'], ['raise', 'Raise 3']] as const).map(([k, label]) => (
               <button key={k} type="button" role="radio" aria-checked={plan.markers[p.id] === k} className={plan.markers[p.id] === k ? 'on' : ''}
@@ -255,7 +258,7 @@ function MuadSpice({ game }: { game: Game }) {
       <div className="dc-actions">
         {left < 0 && <span className="sheet-hint sf-blocked">That costs {-left} too much.</span>}
         <button type="button" className="g-primary" disabled={left < 0}
-          onClick={() => { const next = spendSpice(s, plan); commit(next, { headline: 'Spice spent', text: next.spice.activeBans.length ? `Bans: ${next.spice.activeBans.map((b) => IMPERIUM_BANS[b].name).join(', ')}` : 'No Bans' }); }}>
+          onClick={() => { const next = spendSpice(s, plan); commit(next, { headline: 'Spice spent', text: next.spice.activeBans.length ? `Bans: ${next.spice.activeBans.map((b) => POWER_NAME[b]).join(', ')}` : 'No Bans' }); }}>
           Spend it →
         </button>
       </div>
@@ -337,7 +340,7 @@ export function MuadApp({ game }: { game: Game }) {
     <ol className="mq-lines" data-testid="muad-lines">
       {run.lines.map((l, i) => (
         <li key={i} className={i < from ? 'old' : ''}>
-          {tappable && l.areas.length > 0 ? <button type="button" onClick={() => focusStage(l.areas[l.areas.length - 1])}>{l.text}</button> : l.text}
+          {tappable && l.areas.length > 0 ? <button type="button" onClick={() => focusStage(l.areas[l.areas.length - 1])}><Marked>{l.text}</Marked></button> : <Marked>{l.text}</Marked>}
         </li>
       ))}
     </ol>
@@ -345,9 +348,10 @@ export function MuadApp({ game }: { game: Game }) {
   const undoAnswer = m.answers.length > 0 && canUndo && <button type="button" className="as-btn" onClick={undo}><Icon name="undo" size={15} /> Change last answer</button>;
   const fighting = inBattle(q);
   const fightArea = m.job?.kind === 'battle' ? m.job.to : q?.kind === 'losses' ? q.legion.area : q?.kind === 'yesno' ? q.area : undefined;
-  const jobPanel = (kicker: string, title: string, empty: string, done: string) => (
+  const jobPanel = (kicker: string, title: string, empty: string, done: string, topic?: Topic) => (
     <>
       <StepTitle kicker={kicker}>{title}</StepTitle>
+      {topic && <StepReminder topic={topic} />}
       {lines(told) || (!q && <p className="mq-text">{empty}</p>)}
       {fighting && <p className="mq-text">The battle waits for you.</p>}
       {q && !fighting && <div className="mq-ask" key={m.answers.length} data-testid="muad-question"><Question q={q} s={board} onAnswer={reply} /></div>}
@@ -375,13 +379,13 @@ export function MuadApp({ game }: { game: Game }) {
     if (m.stage === 'setup') return { key: k, tone: 'neutral', title: 'New game setup', body: <MuadSetup game={game} /> };
     if (m.stage === 'round') return { key: `${k}-${roundStep}`, tone: 'neutral', title: `Round ${s.round}`, body: <RoundStart game={game} step={roundStep} setStep={setRoundStep} /> };
     if (m.stage === 'bot')
-      return { key: k, tone: 'atreides', title: 'Atreides turn', body: jobPanel('Atreides turn', STEP_NAME[run?.step ?? ''] ?? 'It checks its Prescience cards', 'The bot finds nothing to do.', bot.hkPool.length > 0 ? 'Done, my turn →' : 'Desert hazards →') };
+      return { key: k, tone: 'atreides', title: 'Atreides turn', body: jobPanel('Atreides turn', STEP_NAME[run?.step ?? ''] ?? 'It checks its Prescience cards', 'The bot finds nothing to do.', bot.hkPool.length > 0 ? 'Done, my turn →' : 'Desert hazards →', 'm-bot') };
     if (m.stage === 'hazards')
-      return { key: k, tone: 'neutral', title: 'Desert hazards', body: jobPanel(`Round ${s.round}`, 'Desert hazards', 'No wormsign and no storm hits you.', 'Harvest spice →') };
+      return { key: k, tone: 'neutral', title: 'Desert hazards', body: jobPanel(`Round ${s.round}`, 'Desert hazards', 'No wormsign and no storm hits you.', 'Harvest spice →', 'm-hazards') };
     if (m.stage === 'end')
       return { key: k, tone: 'neutral', title: 'End of the round', body: (
         <>
-          {jobPanel(`Round ${s.round}`, 'End of the round', 'The bot claims no Prescience card.', 'Next round →')}
+          {jobPanel(`Round ${s.round}`, 'End of the round', 'The bot claims no Prescience card.', 'Next round →', 'm-end')}
           <span className="sheet-hint">You: discard down to 6 Planning cards, flip your spent Leader cards back, and take your ornithopters and carryalls off the board. The app cleans up for the bot.</span>
         </>
       ) };
@@ -415,6 +419,7 @@ export function MuadApp({ game }: { game: Game }) {
     return { key: k, tone: 'harkonnen', title: 'Your turn', body: (
       <>
         <StepTitle kicker="Your turn">Take one action</StepTitle>
+        <StepReminder topic="m-turn" />
         <p className="mq-text">Do it on the table and on the map: <b>tap one of your legions</b> to move or change it, or <b>tap a target</b> to attack it. <RuleInfo id="muad-moves" /></p>
         <p className="mq-text">Then tap the die you used, for its action or to play a card:</p>
         {forced && <p className="mq-text">The bot's card makes you use a <b>{FACE_NAME[forced]}</b> die. <RuleInfo id="muad-forced" /></p>}
@@ -513,6 +518,7 @@ export function MuadApp({ game }: { game: Game }) {
               <>
                 <h2><Icon name="settings" size={18} /> More</h2>
                 <div className="more-rows">
+                  <RefresherRows />
                   <DisplayRows display={display} />
                   <NewGameRows onAtreides={() => { reset(); game.startNew(); }} onHarkonnen={newMuad} />
                   <FileRows game={game} onLoaded={reset} />
@@ -541,6 +547,7 @@ export function MuadApp({ game }: { game: Game }) {
                 <LegionCol l={q.attacker === 'atreides' ? q.you : q.bot} side={q.attacker === 'atreides' ? 'harkonnen' : 'atreides'} />
               </div>
             )}
+            <StepReminder topic="m-battle" later={m.answers.some((a) => !!a && typeof a === 'object' && 'bot' in a)} />
             {run && run.lines.length > 0 && <div className="bs-panel"><p className="bs-note"><b>So far, on the table:</b></p>{lines(told, false)}</div>}
             <div key={m.answers.length} className="mq-ask in-battle" data-testid="muad-question"><Question q={q} s={board} onAnswer={reply} /></div>
             {undoAnswer && <div className="dc-actions">{undoAnswer}</div>}
@@ -552,6 +559,7 @@ export function MuadApp({ game }: { game: Game }) {
         )}
 
         {!won && <TrackAlerts alerts={news} onDone={game.dismissAlert} />}
+        <RefresherLayer game={game} next={{ title: { setup: 'Finish the game setup', round: `Start round ${s.round}`, bot: "The bot's turn", you: 'Your turn: take one action', hazards: 'Desert hazards', spice: 'Spend your spice', end: 'End of the round', over: 'Game over' }[m.stage], detail: { bot: 'Do the listed changes on the table.', you: `${plural(bot.hkPool.length, 'die').replace('dies', 'dice')} left. The bot goes after you.` }[m.stage as 'bot' | 'you'] }} />
         {toast && <div className="toast2" role="status">✓ {toast}</div>}
       </div>
     </StageFocusContext.Provider>
@@ -586,7 +594,7 @@ function muadSides(s: GameState): MenuSide<'bot' | 'you'>[] {
       body: (
         <>
           {line('Dice left', list((f) => bot.hkPool.filter((x) => x === f).length))}
-          {line('Bans', s.spice.activeBans.map((b) => IMPERIUM_BANS[b].name).join(' · ') || 'none', 'imperium-bans')}
+          {line('Bans', s.spice.activeBans.length ? <span className="mk-list">{s.spice.activeBans.map((b) => <PowerName key={b} power={b} />)}</span> : 'none', 'imperium-bans')}
           {line('Regen. Tank', tank('harkonnen'), 'regeneration-tank')}
         </>
       ),
@@ -631,7 +639,7 @@ function BotSheet({ game, board, locked }: { game: Game; board: GameState; locke
       {!locked && <p className="sheet-hint">If one of your cards makes the bot lose something, take it away here.</p>}
       <h3 className="ys-h">Secret Objective</h3>
       {objective ? (
-        <p>{PRESCIENCE_MARKERS.map((x, i) => `${x.label} ${board.tracks.prescience[i]} of ${objective[i]}`).join(' · ')}{board.atreidesObjective2 && ` · or ${board.atreidesObjective2.join(' / ')}`}</p>
+        <p>{PRESCIENCE_MARKERS.map((x, i) => <span key={x.key} className="mk-item"><PrescienceName i={i} /> <b>{board.tracks.prescience[i]} of {objective[i]}</b></span>)}{board.atreidesObjective2 && ` · or ${board.atreidesObjective2.join(' / ')}`}</p>
       ) : s.atreidesObjective ? (
         <p>Hidden. <button type="button" className="as-btn" onClick={() => commit({ ...s, muad: { ...m, secret: false } }, { headline: "Revealed the bot's objective" })}>Reveal it</button></p>
       ) : <p className="sheet-hint">Not drawn yet.</p>}
@@ -677,15 +685,15 @@ function YourSheet({ game, locked }: { game: Game; locked: boolean }) {
       <div className="mq-rows">
         <label>Supremacy <Stepper label="Supremacy" value={s.tracks.supremacy} min={locked ? s.tracks.supremacy : 0} max={max(s.tracks.supremacy) ?? SUPREMACY_WIN} onChange={(n) => edit({ ...s, tracks: { ...s.tracks, supremacy: n } }, 'Supremacy changed')} /></label>
         {PRESCIENCE_MARKERS.map((p, i) => (
-          <label key={p.key}>{p.label} <Stepper label={p.label} value={s.tracks.prescience[i]} min={locked ? s.tracks.prescience[i] : 0} max={max(s.tracks.prescience[i]) ?? 12}
+          <label key={p.key}><PrescienceName i={i} /> <Stepper label={p.label} value={s.tracks.prescience[i]} min={locked ? s.tracks.prescience[i] : 0} max={max(s.tracks.prescience[i]) ?? 12}
             onChange={(n) => edit({ ...s, tracks: { ...s.tracks, prescience: s.tracks.prescience.map((x, k) => (k === i ? n : x)) as [number, number, number] } }, 'Prescience changed')} /></label>
         ))}
         {POWERS.map((p) => (
-          <label key={p.id}>{p.label} row <Stepper label={`${p.label} row`} value={s.spice.markers[p.id]} min={locked ? s.spice.markers[p.id] : TOP_ROW} max={max(s.spice.markers[p.id]) ?? BOTTOM_ROW}
+          <label key={p.id}><span><PowerName power={p.id} /> row</span> <Stepper label={`${p.label} row`} value={s.spice.markers[p.id]} min={locked ? s.spice.markers[p.id] : TOP_ROW} max={max(s.spice.markers[p.id]) ?? BOTTOM_ROW}
             onChange={(n) => edit({ ...s, spice: { ...s.spice, markers: { ...s.spice.markers, [p.id]: n } } }, 'Imperium marker changed')} /></label>
         ))}
       </div>
-      {s.spice.activeBans.length > 0 && <p className="sheet-hint">Bans on you: {s.spice.activeBans.map((b) => `${IMPERIUM_BANS[b].name}: ${IMPERIUM_BANS[b].effect}`).join(' ')} <RuleInfo id="imperium-bans" /></p>}
+      {s.spice.activeBans.map((b) => <p key={b} className="sheet-hint"><PowerName power={b} /> Ban on you: {IMPERIUM_BANS[b].effect} <RuleInfo id="imperium-bans" /></p>)}
       <h3 className="ys-h">Unused dice</h3>
       <div className="mq-rows">
         {ATREIDES_FACES.map((f) => {

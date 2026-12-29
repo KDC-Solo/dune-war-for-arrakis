@@ -2,8 +2,9 @@
 // planning-card / named-leader special resolution (auto steps applied by the engine).
 
 import { useMemo, useState } from 'react';
+import { SOLO_BANS } from '../engine/imperiumBans';
 import type { ImperiumPower, UnitType } from '../engine/state';
-import { availability, activeBans, harkonnenDiceAvailable } from '../engine/spiceMustFlow';
+import { availability, BOTTOM_ROW, harkonnenDiceAvailable } from '../engine/spiceMustFlow';
 import { harkonnenFigureTally } from '../engine/figureBudget';
 import { resolveCardPlay, commitCardPlay, playMoreCount, type HarkonnenDeck } from '../engine/cardEffects';
 import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS, cardById } from '../engine/planningCards';
@@ -20,6 +21,7 @@ const LEADER_STATUS: Record<LeaderStatus, string> = {
   out: 'not in play yet',
 };
 import { Icon } from './icons';
+import { POWERS, POWER_NAME, PowerName } from './Markers';
 import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 import { AreaRef } from './refs';
@@ -30,11 +32,6 @@ import { LeaderSpecialPlay } from './LeaderSpecialPlay';
 import { RegenTank } from './RegenTank';
 import { tankSlots, TANK_SIZE } from '../engine/regenTank';
 
-const IMPERIUM: { key: ImperiumPower; label: string }[] = [
-  { key: 'choam', label: 'CHOAM' },
-  { key: 'spacing_guild', label: 'Spacing Guild' },
-  { key: 'landsraad', label: 'Landsraad' },
-];
 const UNITS: { key: UnitType; label: string }[] = [
   { key: 'regular', label: 'Regular' },
   { key: 'elite', label: 'Elite' },
@@ -62,8 +59,9 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
 
   const setMarker = (key: ImperiumPower, value: number) => {
     const markers = { ...s.spice.markers, [key]: Math.max(1, Math.min(5, value)) };
-    edit({ ...s, spice: { ...s.spice, markers, activeBans: activeBans(markers) } }, 'Imperium markers');
+    edit({ ...s, spice: { ...s.spice, markers, activeBans: withBan(key, markers[key] >= BOTTOM_ROW || (s.spice.markers[key] < BOTTOM_ROW && s.spice.activeBans.includes(key))) } }, 'Imperium markers');
   };
+  const withBan = (key: ImperiumPower, on: boolean) => POWERS.map((p) => p.id).filter((p) => (p === key ? on : s.spice.activeBans.includes(p)));
   const setReserve = (key: UnitType, value: number) =>
     edit({ ...s, harkonnenReserve: { ...r, units: { ...r.units, [key]: Math.max(0, Math.min(16, value)) } } }, 'Harkonnen reserve');
 
@@ -106,22 +104,33 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
         <span><Icon name="objective" size={16} /> Target</span>
         <b>{s.targetSietchId ? <AreaRef id={s.targetSietchId} /> : '—'} <RuleInfo id="target-sietch" /></b>
         <span><Icon name="ban" size={16} /> Bans</span>
-        <b>{s.spice.activeBans.length ? s.spice.activeBans.join(', ') : 'none'} <RuleInfo id="imperium-bans" /></b>
+        <b>{s.spice.activeBans.length ? <span className="mk-list">{s.spice.activeBans.map((p) => <PowerName key={p} power={p} />)}</span> : 'none'} <RuleInfo id="imperium-bans" /></b>
       </div>
 
-      <h3 className="ys-h"><Icon name="spice" size={15} /> Imperium markers <span className="sheet-hint">(1 top … 5 ban)</span></h3>
+      <h3 className="ys-h"><Icon name="spice" size={15} /> Imperium markers <span className="sheet-hint">(row 1 top, row 5 bottom)</span></h3>
       <div className="as-tools">
-        {IMPERIUM.map(({ key, label }) => (
-          <label key={key} className="bs-count">
-            {label}
+        {POWERS.map(({ id: key }) => (
+          <div key={key} className="bs-count">
+            <PowerName power={key} />
             <span className="mini-stepper">
-              <button type="button" disabled={s.spice.markers[key] <= 1} onClick={() => setMarker(key, s.spice.markers[key] - 1)}>−</button>
+              <button type="button" aria-label={`${POWER_NAME[key]} row −1`} disabled={s.spice.markers[key] <= 1} onClick={() => setMarker(key, s.spice.markers[key] - 1)}>−</button>
               <b>{s.spice.markers[key]}</b>
-              <button type="button" disabled={s.spice.markers[key] >= 5} onClick={() => setMarker(key, s.spice.markers[key] + 1)}>+</button>
+              <button type="button" aria-label={`${POWER_NAME[key]} row +1`} disabled={s.spice.markers[key] >= 5} onClick={() => setMarker(key, s.spice.markers[key] + 1)}>+</button>
             </span>
-          </label>
+            <button
+              type="button"
+              className="as-btn ban-tog"
+              aria-pressed={s.spice.activeBans.includes(key)}
+              aria-label={`${POWER_NAME[key]} Ban`}
+              disabled={s.spice.markers[key] >= BOTTOM_ROW && s.spice.activeBans.includes(key)}
+              onClick={() => edit({ ...s, spice: { ...s.spice, activeBans: withBan(key, !s.spice.activeBans.includes(key)) } }, 'Imperium Bans')}
+            >
+              {s.spice.activeBans.includes(key) ? 'Ban active' : 'No Ban'}
+            </button>
+          </div>
         ))}
       </div>
+      {s.spice.activeBans.map((p) => <p key={p} className="sheet-hint"><PowerName power={p} /> Ban: {SOLO_BANS[p]}</p>)}
 
       <h3 className="ys-h"><Icon name="token" size={15} /> Harkonnen reserve</h3>
       <div className="as-tools">

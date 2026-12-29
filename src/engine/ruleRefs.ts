@@ -57,7 +57,7 @@ export const RULES = {
   'imperium-bans': {
     title: 'Imperium Bans',
     body:
-      'A marker on the bottom row of The Spice Must Flow activates its ban: CHOAM lowers the Harkonnen stacking limit to 5, the Spacing Guild stops voluntary reveals from feeding the Reinforcements deck, the Landsraad stops the Harkonnen discarding Reinforcements for Combat dice.',
+      'When spice is paid, a Ban starts for every imperium marker that moved down and every marker on the bottom row. It lasts until the next Spice Harvesting phase. CHOAM lowers the Harkonnen stacking limit to 5, the Spacing Guild stops voluntary reveals from feeding the Reinforcements deck, the Landsraad stops the Harkonnen discarding Reinforcements for Combat dice. When you play the Harkonnen yourself: at most 5 units in an area, no scouting, and no Planning cards discarded for Combat dice.',
     source: 'Rulebook p21 — Imperium Bans; p42 — Spacing Guild / Landsraad Ban (solo)',
   },
   'card-draws': {
@@ -137,6 +137,12 @@ export const RULES = {
     body:
       'Attacking a defended settlement, the attacker must take 1 hit at the end of each round to keep fighting — or cease. Solo exception: the Harkonnen never pay this when attacking a sietch.',
     source: 'Rulebook p26 — Battle Sequence step 4; p41 — Harkonnen Combat Criteria, "Important"',
+  },
+  'retreat-solo': {
+    title: 'Retreating from a battle',
+    body:
+      'After a combat round, if the Harkonnen keep attacking, your defending legion may retreat, even from a sietch. You choose the area: an adjacent free one, and an empty one if there is any. The Harkonnen win the battle and move in, which destroys the sietch. Harkonnen legions never retreat from a battle in solo.',
+    source: 'Rulebook p24 — Battle Rounds Sequence, step 4; p26 — Retreat; p41 — End of the Battle (solo)',
   },
   'harkonnen-cease': {
     title: 'When the Harkonnen stop fighting',
@@ -370,7 +376,7 @@ export const RULES = {
   'muad-retreat': {
     title: 'Retreats',
     body:
-      'After a combat round the attacker may cease the attack. If they go on, a defender outside a settlement or sietch may retreat; the opposing player chooses the adjacent free area. A Harkonnen legion cannot retreat onto a wormsign. The attacker may then move in.',
+      'After a combat round the attacker may cease the attack. If they go on, the defender may retreat, even from a settlement; the opposing player chooses the adjacent free area. A Harkonnen legion cannot retreat onto a wormsign. The attacker may then move in, which destroys a settlement. When defending, the bot itself never leaves a sietch.',
     source: 'Rulebook p24 and p26 — Continue the Battle, Retreat',
   },
   'muad-spice': {

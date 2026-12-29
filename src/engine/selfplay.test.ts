@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { newGameState } from './newGame';
 import { setupRound, startNextRound, SUPREMACY_WIN } from './round';
-import { availability, resolveSpiceHarvesting, totalHarvesterSpice, activeBans } from './spiceMustFlow';
+import { availability, resolveSpiceHarvesting, totalHarvesterSpice } from './spiceMustFlow';
 import { placeWormsigns } from './wormsigns';
 import { gameOutcome } from './victory';
 import { decideHarkonnenAction, ensureBrainPlan, type BrainId } from './harkonnenBrain';
@@ -96,7 +96,7 @@ function playGame(brain: BrainId, seed: number): number {
     const out = resolveSpiceHarvesting(s.spice.markers, collected, s.spice.spiceReserve);
     s = {
       ...s,
-      spice: { ...s.spice, markers: out.markers, spiceReserve: out.reserve, activeBans: activeBans(out.markers) },
+      spice: { ...s.spice, markers: out.markers, spiceReserve: out.reserve, activeBans: out.activeBans },
       tracks: { ...s.tracks, supremacy: Math.min(SUPREMACY_WIN, s.tracks.supremacy + out.supremacyGained) },
     };
     if (gameOutcome(s).winner) return round;

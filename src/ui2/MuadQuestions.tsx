@@ -10,6 +10,7 @@ import type { GameState } from '../engine/state';
 import type { Ask } from '../engine/muaddib/table';
 import { legionChange } from '../engine/muaddib/describe';
 import { PRESCIENCE_MARKERS } from '../engine/victory';
+import { PowerName, PrescienceName } from './Markers';
 import { areaLabel } from '../engine/describeArea';
 import { specialHitValue } from '../engine/storms';
 import { AreaRef } from './refs';
@@ -105,7 +106,7 @@ function BattleQuestion({ q, s, onAnswer }: { q: Extract<Ask, { kind: 'battle' }
       <p className="bs-note">Roll <b>{q.botDice}</b> Atreides and <b>{q.yourDice}</b> Harkonnen dice, then enter the results: <RuleInfo id="battle-dice" /></p>
       {(most > q.yourDice || noCards || q.yourCap < 6 || q.surprise) && <p className="bs-note bs-hintline">
         {most > q.yourDice && <>You may roll 1 more die for each Planning card you discard, up to {most}. </>}
-        {noCards && <>The Landsraad Ban stops you discarding cards for dice. <RuleInfo id="imperium-bans" /> </>}
+        {noCards && <>The <PowerName power="landsraad" /> Ban stops you discarding cards for dice. <RuleInfo id="imperium-bans" /> </>}
         {q.yourCap < 6 && <>Battle Language: you roll at most {q.yourCap} dice this round. <RuleInfo id="battle-language" /> </>}
         {q.surprise && <>Surprise attack: the attacker gets 1 extra ✴ Special this round — the app adds it, so enter only the dice. <RuleInfo id="muad-surprise" /> </>}
       </p>}
@@ -173,11 +174,11 @@ function ObjectiveQuestion({ onAnswer }: { onAnswer: (a: unknown) => void }) {
   );
 }
 
-const Choices = ({ text, options, onAnswer }: { text: ReactNode; options: { label: string; value: unknown; main?: boolean }[]; onAnswer: (a: unknown) => void }) => (
+const Choices = ({ text, options, onAnswer }: { text: ReactNode; options: { label: string; show?: ReactNode; value: unknown; main?: boolean }[]; onAnswer: (a: unknown) => void }) => (
   <>
     <p className="mq-text">{text}</p>
     <div className="dc-actions">
-      {options.map((o) => <button key={o.label} type="button" className={o.main ? 'g-primary' : 'as-btn'} onClick={() => onAnswer(o.value)}>{o.label}</button>)}
+      {options.map((o) => <button key={o.label} type="button" className={o.main ? 'g-primary' : 'as-btn'} onClick={() => onAnswer(o.value)}>{o.show ?? o.label}</button>)}
     </div>
   </>
 );
@@ -196,7 +197,7 @@ export function Question({ q, s, onAnswer }: { q: Ask; s: GameState; onAnswer: (
     case 'rank':
       return <Choices text={<>Flip the sietch token in <AreaRef id={q.area} />. What is its rank?</>} options={[1, 2, 3].map((n) => ({ label: `Rank ${n}`, value: n }))} onAnswer={onAnswer} />;
     case 'station':
-      return <Choices text={<>The bot takes the Ecological Testing Station in <AreaRef id={q.area} />. Flip it: which marker does it advance? <RuleInfo id="testing-station" /></>} options={PRESCIENCE_MARKERS.map((m, i) => ({ label: `${m.label} (${m.color})`, value: i }))} onAnswer={onAnswer} />;
+      return <Choices text={<>The bot takes the Ecological Testing Station in <AreaRef id={q.area} />. Flip it: which marker does it advance? <RuleInfo id="testing-station" /></>} options={PRESCIENCE_MARKERS.map((m, i) => ({ label: m.label, show: <PrescienceName i={i} />, value: i }))} onAnswer={onAnswer} />;
     case 'wormsign':
       return <Choices text={<>Flip the wormsign in <AreaRef id={q.area} />. What does it show? <RuleInfo id="wormsign-flip" /></>} options={[{ label: 'Sand', value: 'sand' }, { label: 'Sandworm', value: 'sandworm' }, { label: 'Burrowing worm', value: 'burrowing' }]} onAnswer={onAnswer} />;
     case 'retreat':

@@ -6,11 +6,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { AREAS } from '../engine/board';
 import { wormsignPlacementAreas, wormsignsToDiscard, placeWormsigns } from '../engine/wormsigns';
 import { stormTargets, stormHits, resolveCoriolisStorms, type StormDice, type StormOutcome } from '../engine/storms';
-import { resolveSpiceHarvesting, totalHarvesterSpice, TOP_ROW, BOTTOM_ROW } from '../engine/spiceMustFlow';
+import { resolveSpiceHarvesting, totalHarvesterSpice } from '../engine/spiceMustFlow';
 import { SUPREMACY_WIN } from '../engine/round';
 import { HarvestingSectorRef } from './RoundGlance';
 import type { ImperiumPower } from '../engine/state';
 import { Icon } from './icons';
+import { Marked, POWER_NAME, PowerMark } from './Markers';
 import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 import { AreaRef, AreaRefs, AzRef } from './refs';
@@ -260,8 +261,6 @@ export function StormRoller({ game, onApplied, headline = 'Coriolis storms' }: {
   );
 }
 
-const POWER_LABEL: Record<ImperiumPower, string> = { choam: 'CHOAM', spacing_guild: 'Guild', landsraad: 'Landsraad' };
-
 export function SpicePanel({ game, onReady }: { game: Game; onReady?: (ready: boolean) => void }) {
   const { s, commit } = game;
   const harvesters = useMemo(
@@ -292,7 +291,7 @@ export function SpicePanel({ game, onReady }: { game: Game; onReady?: (ready: bo
           <RuleInfo id="spice-harvest" />
         </div>
         <ul className="pp-list">
-          {report.map((line, i) => <li key={i}>{line}</li>)}
+          {report.map((line, i) => <li key={i}><Marked>{line}</Marked></li>)}
         </ul>
       </div>
     );
@@ -306,12 +305,13 @@ export function SpicePanel({ game, onReady }: { game: Game; onReady?: (ready: bo
     for (const p of Object.keys(s.spice.markers) as ImperiumPower[]) {
       const before = s.spice.markers[p];
       const after = outcome.markers[p];
+      const ban = outcome.activeBans.includes(p) ? ' — its Ban is active until the next harvest' : '';
       lines.push(
         after < before
-          ? `${POWER_LABEL[p]} marker: move UP 1 step (row ${before} → ${after}).`
+          ? `${POWER_NAME[p]} marker: move UP 1 step (row ${before} → ${after}).`
           : after > before
-            ? `${POWER_LABEL[p]} marker: move DOWN 1 step (row ${before} → ${after})${after >= BOTTOM_ROW ? ' — its Ban is now active' : ''}.`
-            : `${POWER_LABEL[p]} marker: stays on row ${before}.`,
+            ? `${POWER_NAME[p]} marker: move DOWN 1 step (row ${before} → ${after})${ban}.`
+            : `${POWER_NAME[p]} marker: stays on row ${before}${ban}.`,
       );
     }
     lines.push(outcome.reserve ? 'Put 1 spice in the reserve.' : 'The spice reserve is empty.');
@@ -349,10 +349,9 @@ export function SpicePanel({ game, onReady }: { game: Game; onReady?: (ready: bo
           {(Object.keys(s.spice.markers) as ImperiumPower[]).map((p) => {
             const before = s.spice.markers[p];
             const after = outcome.markers[p];
-            const dir = after < before ? '▲' : after > before ? '▼' : '·';
             return (
-              <span key={p} className={`pp-marker${after >= BOTTOM_ROW ? ' ban' : ''}`}>
-                {POWER_LABEL[p]} {before === TOP_ROW ? '≡' : before}{dir}{after}
+              <span key={p} className={`pp-marker${outcome.activeBans.includes(p) ? ' ban' : ''}`}>
+                <PowerMark power={p} /> {POWER_NAME[p]}: {after < before ? `▲ up to row ${after}` : after > before ? `▼ down to row ${after}` : `stays on row ${after}`}{outcome.activeBans.includes(p) && ', Ban'}
               </span>
             );
           })}

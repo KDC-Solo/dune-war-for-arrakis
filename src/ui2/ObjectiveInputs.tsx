@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import { PRESCIENCE_MARKERS, type PrescienceTriple } from '../engine/victory';
+import { PrescienceName } from './Markers';
 
 export function ObjectiveInputs({
   value,
@@ -16,7 +17,7 @@ export function ObjectiveInputs({
     <div className="obj-inputs" data-testid="objective-inputs">
       {PRESCIENCE_MARKERS.map((m, i) => (
         <label key={m.key} className={`obj-input ${m.color}`}>
-          <span>{m.label}</span>
+          <PrescienceName i={i} />
           <input
             type="number"
             inputMode="numeric"

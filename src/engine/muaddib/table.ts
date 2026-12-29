@@ -424,9 +424,10 @@ export class Table {
         if (!goes) { if (f === 'atreides') this.say('The bot ceases its attack.', [from]); break; }
         if (inSettlement) A = hit(A, 1);
         if (f === 'atreides') this.say('The bot keeps attacking.', [to]);
-        if (df === 'harkonnen' && !inSettlement) {
+        // A defender may retreat from a Settlement too (p24 "in any case", p26); the attacker can then take it.
+        if (df === 'harkonnen') {
           const outs = this.retreatAreas(to, 'harkonnen');
-          if (outs.length > 0 && this.ask({ kind: 'yesno', area: to, text: 'Do you retreat? The bot picks where you go.', yes: 'Retreat', no: 'Stand and fight' }, () => false)) { fledTo = this.sendsYouTo(outs); break; }
+          if (outs.length > 0 && this.ask({ kind: 'yesno', area: to, text: `Do you retreat? The bot picks where you go${inSettlement ? ', and can then destroy the settlement' : ''}.`, yes: 'Retreat', no: 'Stand and fight' }, () => false)) { fledTo = this.sendsYouTo(outs); break; }
         }
         if (df === 'atreides' && !inSettlement && strength(D) < strength(A)) { retreat = true; break; }
       }
@@ -495,6 +496,8 @@ export class Table {
     if (fledTo) {
       const where = fledTo;
       this.set({ ...this.s, legions: this.s.legions.map((l) => (l.faction === 'harkonnen' && l.area === to ? { ...l, area: where } : l)) });
+      // An empty Settlement falls without a roll.
+      if (inSettlement) return { won: this.battle('atreides', from, to).won, hits };
       this.followIn('atreides', from, to);
     }
     return { won: wiped, hits };

@@ -19,11 +19,13 @@ import {
   type BattleSession,
 } from '../engine/combat';
 import { resolveCombatRoll, withSurprise, type RawRoll } from '../engine/combatRoll';
-import { commitBattle } from '../engine/battleApply';
+import { atreidesRetreatOptions, commitBattle, commitRetreat } from '../engine/battleApply';
 import { revealDeploymentTokensNoted } from '../engine/revealTokens';
 import { combatDiceDiscardBanned } from '../engine/imperiumBans';
 import { areaLabel } from '../ui/describeAction';
 import { Icon } from './icons';
+import { PowerName } from './Markers';
+import { StepReminder } from './Refresher';
 import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 
@@ -163,6 +165,8 @@ export function BattleScreen({
   // Planning cards the Atreides player discards from hand this round (+1 die each, rulebook
   // battle sequence step 1). The hand is physical — this only raises the dice count to roll.
   const [atCards, setAtCards] = useState(0);
+  /** You are picking where your defending legion retreats to. */
+  const [retreating, setRetreating] = useState(false);
 
   const sietch = s.sietches.find((si) => si.area === area && !si.destroyed);
   const settlement = s.settlements.find((st) => st.area === area && !st.destroyed);
@@ -226,6 +230,21 @@ export function BattleScreen({
     setAtt(emptyRaw());
     setDef(emptyRaw());
     setAtCards(0); // hand discards are chosen anew each round
+    setRetreating(false);
+  };
+
+  const wormsignAfter = (state: typeof s) =>
+    attackerFaction === 'harkonnen' &&
+    state.wormsigns.some((w) => w.area === area) &&
+    state.legions.some((l) => l.faction === 'harkonnen' && l.area === area)
+      ? area
+      : undefined;
+
+  const retreatTo = (to: string) => {
+    if (!session) return;
+    const { state, note } = commitRetreat(s, session, to);
+    commit(state, { headline: 'You retreat', text: `${areaLabel(area)} → ${areaLabel(to)}`, note });
+    onClose(wormsignAfter(state));
   };
 
   const finish = () => {
@@ -242,12 +261,7 @@ export function BattleScreen({
       text: `${areaLabel(area)} — ${outcomes[session.status as Exclude<BattleSession['status'], 'ongoing'>] ?? 'resolved'}`,
       note,
     });
-    const intoWormsign =
-      attackerFaction === 'harkonnen' &&
-      session.status === 'attacker_won' &&
-      state.wormsigns.some((w) => w.area === area) &&
-      state.legions.some((l) => l.faction === 'harkonnen' && l.area === area);
-    onClose(intoWormsign ? area : undefined);
+    onClose(session.status === 'attacker_won' ? wormsignAfter(state) : undefined);
   };
 
   const setup = session && session.status === 'ongoing' ? battleRoundSetup(session) : null;
@@ -271,6 +285,8 @@ export function BattleScreen({
             </div>
             <LegionCol l={session?.defender ?? defender} side={defenderFaction} />
           </div>
+
+          {session?.status !== 'attacker_won' && <StepReminder topic="battle" later={(session?.rounds ?? 0) > 0} />}
 
           {needRank && (
             <div className="bs-panel">
@@ -356,7 +372,7 @@ export function BattleScreen({
               <p className="bs-note">
                 <Icon name="mentat" size={14} /> Harkonnen reinforcements deck: <b>{session.reinforcements}</b> card{session.reinforcements === 1 ? '' : 's'}
                 {banned
-                  ? ' — Landsraad ban: no discards.'
+                  ? <> — <PowerName power="landsraad" /> Ban: no discards. </>
                   : setup.discards > 0
                     ? ` — discards ${setup.discards} this round to reach ${setup.harkonnenCap} dice (remove ${setup.discards === 1 ? 'it' : 'them'} from the physical deck).`
                     : session.reinforcements > 0
@@ -406,6 +422,23 @@ export function BattleScreen({
                   🏳 Cease the attack
                 </button>
               )}
+              {attackerFaction === 'harkonnen' && session.rounds > 0 && (() => {
+                const outs = atreidesRetreatOptions(s, session.defender);
+                if (outs.length === 0) return null;
+                return retreating ? (
+                  <div className="bs-retreat" data-testid="bs-retreat">
+                    <p className="bs-note">
+                      Where does your legion go? The Harkonnen then move in{sietch ? ', and the sietch is destroyed' : ''}. <RuleInfo id="retreat-solo" />
+                    </p>
+                    <div className="at-tools">
+                      {outs.map((a) => <button key={a} type="button" className="as-btn" onClick={() => retreatTo(a)}>{areaLabel(a)}</button>)}
+                    </div>
+                    <button type="button" className="as-btn" onClick={() => setRetreating(false)}>Stay and fight</button>
+                  </div>
+                ) : (
+                  <button type="button" className="as-btn bs-cease" data-testid="bs-retreat-open" onClick={() => setRetreating(true)}>Retreat instead…</button>
+                );
+              })()}
               {attackerFaction === 'atreides' && defenseRank && (
                 <p className="bs-note bs-hintline">
                   Assaulting a defended settlement costs 1 hit per continued round (applied automatically).

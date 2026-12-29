@@ -22,18 +22,18 @@ import {
   type ClaimInput,
 } from '../engine/prescienceCards';
 import { RuleInfo } from './RuleInfo';
+import { PrescienceMark } from './Markers';
 import { AreaRef } from './refs';
 import { areaLabel } from '../engine/describeArea';
 import type { Game } from './useGame';
 
-const MARKER_CLASS = ['k', 's', 'j'] as const;
 const MARKER_NAME = ['Kwisatz Haderach', 'Sand Dwellers', 'Jihad'] as const;
 
-/** The markers a card advances, as small colored badges (green / orange / red like the track). */
+/** The markers a card advances, as small colored badges (the tokens of the track). */
 export function AdvanceBadges({ card }: { card: PrescienceCardDef }) {
   return (
     <span className="pc-adv" aria-label={card.advance.map((n, i) => (n ? `${MARKER_NAME[i]} +${n}` : '')).filter(Boolean).join(', ')}>
-      {card.advance.map((n, i) => (n ? <b key={i} className={MARKER_CLASS[i]}>{n}</b> : null))}
+      {card.advance.map((n, i) => (n ? <b key={i}><PrescienceMark i={i} />+{n}</b> : null))}
     </span>
   );
 }

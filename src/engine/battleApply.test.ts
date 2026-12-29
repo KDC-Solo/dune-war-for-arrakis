@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { commitBattle } from './battleApply';
+import { atreidesRetreatOptions, commitBattle, commitRetreat } from './battleApply';
 import { beginBattle, resolveBattleRound, battleRoundSetup, ceaseAttack } from './combat';
 import { emptyLegion, type GameState, type Legion } from './state';
 import { sampleState } from '../ui/sampleState';
@@ -262,3 +262,42 @@ describe('commitBattle — adjacent battles (rulebook positions)', () => {
     const { note } = commitBattle(s, session);
     expect(note).toMatch(/testing station — flip its token/);
   });
+
+describe('an Atreides retreat (p26, p41)', () => {
+  const setup = (more: Legion[] = []) => {
+    const attacker = leg('harkonnen', 's1_11', { regular: 5 });
+    const defender = { ...leg('atreides', 'gara_kulon', { regular: 4 }), leaders: [{ kind: 'named' as const, faction: 'atreides' as const, name: 'Stilgar' }] };
+    const s = stateWith({
+      legions: [attacker, defender, ...more],
+      sietches: [{ area: 'gara_kulon', revealed: true, destroyed: false, rank: 2 }],
+      sandworms: [], wormsigns: [], tracks: { supremacy: 3, prescience: [0, 0, 0] },
+    });
+    // One round fought: 1 Hit on each side.
+    const session = resolveBattleRound(beginBattle({ attacker, defender, defenderSettlementRank: 2 }), { attacker: { hits: 1, shields: 0 }, defender: { hits: 1, shields: 0 } });
+    return { s, session };
+  };
+
+  it('saves the legion, and the Harkonnen take the sietch', () => {
+    const { s, session } = setup();
+    expect(session.status).toBe('ongoing');
+    const to = atreidesRetreatOptions(s, session.defender)[0];
+    const { state, note } = commitRetreat(s, session, to);
+    const mine = state.legions.filter((l) => l.faction === 'atreides');
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({ area: to, units: session.defender.units });
+    expect(mine[0].leaders.map((l) => l.name)).toEqual(['Stilgar']);
+    expect(state.sietches[0].destroyed).toBe(true);
+    expect(state.tracks.supremacy).toBe(5);
+    expect(state.legions.find((l) => l.faction === 'harkonnen')).toMatchObject({ area: 'gara_kulon', units: session.attacker.units });
+    expect(note).toMatch(/Your legion retreats to .+ Harkonnen take/);
+  });
+
+  it('must go to an empty area when there is one', () => {
+    const free = atreidesRetreatOptions(setup().s, setup().session.defender);
+    expect(free).not.toContain('s1_11');
+    const { s, session } = setup([leg('atreides', free[0], { regular: 1 })]);
+    expect(atreidesRetreatOptions(s, session.defender)).toEqual(free.slice(1));
+    const all = setup(free.map((a) => leg('atreides', a, { regular: 1 })));
+    expect(atreidesRetreatOptions(all.s, all.session.defender).sort()).toEqual([...free].sort());
+  });
+});

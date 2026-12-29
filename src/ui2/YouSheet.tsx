@@ -23,6 +23,7 @@ import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../engine/atreidesCards
 import { areaLabel } from '../ui/describeAction';
 import { useConfirm } from './Confirm';
 import { Icon } from './icons';
+import { PrescienceName } from './Markers';
 import { RuleInfo } from './RuleInfo';
 import { PrescienceList, PrescienceRowPicker } from './PrescienceCards';
 import { RegenTank } from './RegenTank';
@@ -174,7 +175,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
               <b>{s.tracks.prescience[i]}</b>
               <button type="button" aria-label={`${m.label} +1`} onClick={() => setMarker(i, s.tracks.prescience[i] + 1)}>+</button>
             </span>
-            <span>{m.label}</span>
+            <PrescienceName i={i} />
             <label className="dial-goal">
               goal
               <input
@@ -223,7 +224,7 @@ export function YouSheet({ game, initialStationPick }: { game: Game; initialStat
                       setStationPick(null);
                     }}
                   >
-                    {m.label} +1
+                    <PrescienceName i={i} /> +1
                   </button>
                 ))}
                 <button className="ap-close" onClick={() => setStationPick(null)}>✕</button>

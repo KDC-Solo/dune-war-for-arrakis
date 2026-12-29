@@ -14,6 +14,7 @@ import { mustReroll } from '../engine/state';
 import { atreidesDicePool, atreidesBgHeld, canPlaceBeneGesserit, placeBeneGesserit } from '../engine/beneGesserit';
 import { adviseAtreides } from '../engine/atreidesAdvisor';
 import { AdvisorFloat } from './AdvisorFloat';
+import { RefresherLayer, RefresherProvider, RefresherRows, StepReminder, useRefresher } from './Refresher';
 import { RuleInfo } from './RuleInfo';
 import { Dock, LogSheet, NewGameRows, Ribbon, StepTitle, TrackAlerts, type Tab } from './Shell';
 import { TaskPanel, type PanelTone } from './TaskPanel';
@@ -86,7 +87,7 @@ const TABS: Tab<Exclude<SheetId, null>>[] = [
 
 export function App2() {
   const game = useGame();
-  return game.s.muad ? <MuadApp game={game} /> : <MahdiApp game={game} />;
+  return <RefresherProvider game={game}>{game.s.muad ? <MuadApp game={game} /> : <MahdiApp game={game} />}</RefresherProvider>;
 }
 
 /** The official solo mode: you play the Atreides, the app runs the Harkonnen. */
@@ -100,6 +101,7 @@ function MahdiApp({ game }: { game: Game }) {
     setSheet(id);
   };
   const { ask } = useConfirm();
+  const { fresh } = useRefresher();
   const display = useDisplay(setToast);
   const { atmosphere } = display;
   const { exportGame, saveGame } = useSaves(game);
@@ -717,11 +719,12 @@ function MahdiApp({ game }: { game: Game }) {
         key: rollOffer ? 'turn-atreides-roll' : bgOffer ? 'turn-atreides-bg' : pcReady ? 'turn-atreides-pc' : 'turn-atreides',
         tone: 'atreides',
         title: guide.now,
-        compact: !rollOffer && !bgOffer && !pcReady,
+        compact: !rollOffer && !bgOffer && !pcReady && !fresh('turn'),
         strip: takeAction(true),
         body: (
           <>
             {head}
+            {!rollOffer && <StepReminder topic="turn" />}
             {rollOffer && (
               <div className="bg-offer" data-testid="roll-offer">
                 <span className="g-detail">
@@ -812,11 +815,12 @@ function MahdiApp({ game }: { game: Game }) {
         key: `turn-harkonnen-${diceUsed}`,
         tone: 'harkonnen',
         title: guide.now,
-        compact: true,
+        compact: !fresh('harkonnen'),
         strip: diceFaces(true),
         body: (
           <>
             {head}
+            <StepReminder topic="harkonnen" />
             {diceFaces(false)}
             {DIE.some((d) => mustReroll(s, d.face)) && (
               <span className="g-detail">
@@ -838,6 +842,7 @@ function MahdiApp({ game }: { game: Game }) {
       };
     }
     const quiet = (panelPhase && !panelReady) || !!guide.actionQuiet;
+    const phaseTopic = ({ vehicle_placement: 'vehicles', desert_hazards: 'hazards', spice_harvesting: 'spice', end: 'end' } as const)[s.phase as 'end'];
     return {
       key: `phase-${s.phase}-${turn ?? ''}`,
       tone: outcome.winner ? 'won' : 'neutral',
@@ -847,6 +852,7 @@ function MahdiApp({ game }: { game: Game }) {
       body: (
         <>
           {head}
+          {phaseTopic && !outcome.winner && <StepReminder topic={phaseTopic} />}
           {s.phase === 'end' && !outcome.winner && (
             <div className="bg-offer" data-testid="prescience-reminder">
               <span className="g-detail">
@@ -964,6 +970,7 @@ function MahdiApp({ game }: { game: Game }) {
               <>
                 <h2><Icon name="settings" size={18} /> More</h2>
                 <div className="more-rows">
+                  <RefresherRows />
                   <DisplayRows display={display} />
                   <label className="more-brain">
                     <span className="more-brain-lbl"><Icon name="mentat" size={16} /> Harkonnen AI</span>
@@ -1100,6 +1107,8 @@ function MahdiApp({ game }: { game: Game }) {
       )}
 
       {!outcome.winner && <TrackAlerts alerts={s.trackAlerts ?? []} onDone={game.dismissAlert} />}
+
+      {!welcome && <RefresherLayer game={game} next={{ title: guide.now.replace(' · ', ': '), detail: guide.detail }} />}
 
       {toast && <div className="toast2" role="status">✓ {toast}</div>}
     </div>

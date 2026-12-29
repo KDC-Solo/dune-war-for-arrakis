@@ -4,6 +4,7 @@
 // (step 6, p14) and the Secret Objective's 3 scores (step 14, p15). The areas a step names are
 // marked on the map. The last step's "Start Round 1" really starts round 1.
 
+import { PowerName, PrescienceName } from './Markers';
 import { useEffect, useState } from 'react';
 import { AREA_IDS, AREAS } from '../engine/board';
 import { NAMED_LEADERS } from '../engine/leaders';
@@ -97,12 +98,12 @@ export function SetupFlow({ game, onMarks }: { game: Game; onMarks: (m: BoardMar
           <>
             <p>
               Lay out the main board and The Spice Must Flow board. Put the 3 <b>imperium markers</b>{' '}
-              (CHOAM, Spacing Guild, Landsraad) on the <b>top row</b> and set the 8 Harkonnen Action dice
+              (<PowerName power="choam" />, <PowerName power="spacing_guild" />, <PowerName power="landsraad" />) on the <b>top row</b> and set the 8 Harkonnen Action dice
               beside it.
             </p>
             <p>
-              Place the <b>supremacy marker on 0</b> and the 3 <b>prescience markers</b> (Kwisatz Haderach,
-              Sand Dwellers, Jihad) on 0 of the prescience track.
+              Place the <b>supremacy marker on 0</b> and the 3 <b>prescience markers</b> (<PrescienceName i={0} />,{' '}
+              <PrescienceName i={1} />, <PrescienceName i={2} />) on 0 of the prescience track.
             </p>
           </>
         )}

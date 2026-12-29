@@ -4,6 +4,7 @@
 import type { GameState } from '../engine/state';
 import { SUPREMACY_WIN } from '../engine/round';
 import { Icon } from './icons';
+import { PrescienceMark } from './Markers';
 
 export function VictoryScene({
   s,
@@ -31,7 +32,7 @@ export function VictoryScene({
       <div className="vc-stats">
         <span><Icon name="leadership" size={16} /> Round {s.round}</span>
         <span><Icon name="supremacy" size={16} /> Supremacy {s.tracks.supremacy}/{SUPREMACY_WIN}</span>
-        <span><Icon name="prescience" size={16} /> Prescience {s.tracks.prescience.join(' · ')}</span>
+        <span><Icon name="prescience" size={16} /> Prescience {s.tracks.prescience.map((n, i) => <span key={i} className="rb-pm"><PrescienceMark i={i} />{n}</span>)}</span>
         <span><Icon name="storm" size={16} /> {battlesLogged} strongholds fell</span>
       </div>
       <div className="vc-actions">

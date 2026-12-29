@@ -5,7 +5,7 @@
 // Ban). The "active row" is the row of the LOWEST imperium marker; the Harkonnen read their dice +
 // vehicle counts off that row. Markers move per spice spent: 3 spice = raise (up), 2 = keep, 0 = drop.
 
-import { HARKONNEN_ACTION_DICE, type GameState, type ImperiumPower, type SpiceMustFlow } from './state';
+import { HARKONNEN_ACTION_DICE, type GameState, type ImperiumPower } from './state';
 
 export interface SmfRow {
   /** 1 (top, markers high) .. 5 (bottom, ban). */
@@ -73,7 +73,7 @@ export interface SpiceOutcome {
   supremacyGained: number;
   /** Spice carried over (max 1). */
   reserve: 0 | 1;
-  /** Powers whose marker is on the ban row after harvesting. */
+  /** Bans until the next harvest: markers on the bottom row, and markers that just moved down (p21). */
   activeBans: ImperiumPower[];
 }
 
@@ -97,6 +97,7 @@ export function resolveSpiceHarvesting(
   const lowmostFirst = [...powers].sort((a, b) => m[b] - m[a]);
   let spice = collectedSpice + reserve;
   let supremacy = 0;
+  const fell = new Set<ImperiumPower>();
 
   const keepAllCost = KEEP_COST * powers.length;
   if (spice >= keepAllCost) {
@@ -117,20 +118,18 @@ export function resolveSpiceHarvesting(
     // Not enough to keep all: keep the lowermost first; the rest drop a step.
     for (const p of lowmostFirst) {
       if (spice >= KEEP_COST) spice -= KEEP_COST;
-      else m[p] = Math.min(BOTTOM_ROW, m[p] + 1);
+      else {
+        m[p] = Math.min(BOTTOM_ROW, m[p] + 1);
+        fell.add(p);
+      }
     }
   }
 
   const newReserve: 0 | 1 = spice >= 1 ? 1 : 0;
-  return { markers: m, supremacyGained: supremacy, reserve: newReserve, activeBans: activeBans(m) };
+  return { markers: m, supremacyGained: supremacy, reserve: newReserve, activeBans: powers.filter((p) => m[p] >= BOTTOM_ROW || fell.has(p)) };
 }
 
 /** Convenience: total spice from a set of surviving harvesters, given each area's deep flag. */
 export function totalHarvesterSpice(harvesters: { deep: boolean }[]): number {
   return harvesters.reduce((n, h) => n + harvesterSpice(h.deep), 0);
-}
-
-/** Sync a SpiceMustFlow state's `activeBans` to its marker positions. */
-export function withUpdatedBans(smf: SpiceMustFlow): SpiceMustFlow {
-  return { ...smf, activeBans: activeBans(smf.markers) };
 }

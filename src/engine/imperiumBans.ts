@@ -27,6 +27,13 @@ export const IMPERIUM_BANS: Record<ImperiumPower, ImperiumBanDef> = {
   },
 };
 
+/** What each Ban does to the Harkonnen the app plays (Mahdi mode, rulebook p42), in one line. */
+export const SOLO_BANS: Record<ImperiumPower, string> = {
+  choam: 'at most 5 Harkonnen units in an area, not 6.',
+  spacing_guild: 'they gain no card when you choose to reveal a sietch or token.',
+  landsraad: 'they cannot discard cards for Combat dice.',
+};
+
 /** Default per-area units stacking limit. */
 export const BASE_STACKING_LIMIT = 6;
 /** CHOAM ban reduces the stacking limit. */

@@ -149,7 +149,7 @@ test('v2: Our New Sayyadina is checked live and claimed from your turn', async (
   // End-of-round cards are not listed in your turn.
   await expect(panel.getByTestId('pc-desert_war')).toHaveCount(0);
   await card.getByTestId('pc-claim-new_sayyadina').click();
-  await expect(page.locator('.rb-tracks')).toContainText('0·3·0');
+  await expect(page.getByLabel('Prescience — Kwisatz Haderach 0, Sand Dwellers 3, Jihad 0')).toBeVisible();
   await expect(panel).toContainText('Harkonnen turn');
   await openSheet(page, 'Atreides');
   await expect(page.locator('.sheet').getByTestId('pc-new_sayyadina')).toContainText('Claimed this round');

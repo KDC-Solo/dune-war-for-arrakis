@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { RULES, type RuleId } from '../engine/ruleRefs';
+import { Marked } from './Markers';
 
 export function RuleInfo({ id, label }: { id: RuleId; label?: string }) {
   const [open, setOpen] = useState(false);
@@ -36,7 +37,7 @@ export function RuleInfo({ id, label }: { id: RuleId; label?: string }) {
                 <strong>{rule.title}</strong>
                 <button type="button" className="ap-close" aria-label="Close rule" onClick={() => setOpen(false)}>✕</button>
               </header>
-              <p>{rule.body}</p>
+              <p><Marked>{rule.body}</Marked></p>
               <p className="rule-source">📖 {rule.source}</p>
             </div>
           </div>,

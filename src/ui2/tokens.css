@@ -19,6 +19,10 @@
   --pm-kwisatz: #3f8a5a;
   --pm-dwellers: #c98a1c;
   --pm-jihad: #b8323e;
+  /* The 3 Imperium markers, as printed on their arrows */
+  --im-choam: #d9a326;
+  --im-guild: #22262a;
+  --im-landsraad: #53a4b9;
   /* Text */
   --bone: #fbf6ec;
   --ink: #2b2117;

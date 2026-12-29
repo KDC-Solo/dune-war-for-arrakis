@@ -1,0 +1,123 @@
+// Coming back to a game after a break: the welcome card, the step reminders that fold once read,
+// the "How to play" guide, the markers drawn like the pieces, and a retreat in the Mahdi mode.
+
+import { expect, test, type Page } from '@playwright/test';
+import { newGameState } from '../src/engine/newGame';
+import type { GameState } from '../src/engine/state';
+import { STORAGE_KEY } from '../src/ui/persistence';
+import { openSheet } from './helpers';
+
+const DAY = 24 * 60 * 60 * 1000;
+const game = (edit: (s: GameState) => void = () => {}): GameState => {
+  const s = newGameState();
+  Object.assign(s, { phase: 'action_resolution', actionTurn: 'atreides', atreidesObjective: [3, 5, 9], atreidesRoll: { leadership: 1, strategy: 1, mentat: 1, house: 1 } });
+  edit(s);
+  return s;
+};
+async function open(page: Page, s: GameState, extra: Record<string, string> = {}) {
+  await page.goto('/');
+  await page.evaluate(([k, json, x]) => {
+    localStorage.clear();
+    localStorage.setItem(k, json);
+    for (const [a, b] of Object.entries(x)) localStorage.setItem(a, b);
+  }, [STORAGE_KEY, JSON.stringify(s), extra] as const);
+  await page.reload();
+}
+const away = (days: number) => ({ 'dwfa.sitting.v1': JSON.stringify({ last: Date.now() - days * DAY, seen: ['turn'] }) });
+const saved = (page: Page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), STORAGE_KEY) as Promise<GameState>;
+
+for (const [name, width, height] of [['iPad', 1180, 820], ['phone', 390, 844]] as const) {
+  test(`after days away the game welcomes you back, once (${name})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, game((s) => { s.tracks.prescience = [2, 0, 0]; }), away(5));
+    const card = page.getByTestId('welcome-back');
+    await expect(card).toContainText('5 days ago');
+    await expect(card).toContainText('Kwisatz Haderach 2 of 3');
+    await expect(page.getByTestId('welcome-continue')).toBeInViewport({ ratio: 1 });
+    await card.getByRole('button', { name: 'How to play' }).click();
+    await page.keyboard.press('Escape');
+    await page.getByTestId('welcome-continue').click();
+    await expect(card).toHaveCount(0);
+    // The step explains itself again, then folds to one line.
+    await expect(page.getByTestId('step-reminder')).toContainText('Any die');
+    await page.reload();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByText('Any die', { exact: true })).toHaveCount(0);
+  });
+}
+
+test('no welcome card after a short pause, or with reminders off', async ({ page }) => {
+  await open(page, game(), away(1 / 24));
+  await expect(page.getByTestId('open-guide')).toBeVisible();
+  await expect(page.getByTestId('welcome-back')).toHaveCount(0);
+  await open(page, game(), { ...away(5), 'dwfa.reminders': 'off' });
+  await expect(page.getByTestId('open-guide')).toBeVisible();
+  await expect(page.getByTestId('welcome-back')).toHaveCount(0);
+});
+
+test('the guide finds a rule and shows the six markers as on the table', async ({ page }) => {
+  await open(page, game());
+  await page.getByTestId('open-guide').click();
+  const markers = page.getByTestId('guide-markers');
+  await markers.locator('summary').click();
+  for (const m of ['choam', 'spacing_guild', 'landsraad', 'kwisatz', 'sand_dwellers', 'jihad']) await expect(markers.locator(`[data-mark="${m}"]`).first()).toBeVisible();
+  await page.getByLabel('Search the rules').fill('coriolis');
+  await expect(page.getByTestId('guide-rules')).toContainText(/storm/i);
+  await expect(markers).toHaveCount(0);
+});
+
+test('the three prescience dials fit on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, game());
+  await openSheet(page, 'Atreides');
+  const jihad = page.locator('.presc-dials .dial.red');
+  await jihad.scrollIntoViewIfNeeded();
+  await expect(jihad).toBeInViewport({ ratio: 1 });
+});
+
+test('a marker that drops starts its Ban, above the bottom row too', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await open(page, game((s) => {
+    s.phase = 'spice_harvesting';
+    s.vehicles = [];
+    s.spice = { markers: { choam: 1, spacing_guild: 2, landsraad: 3 }, spiceReserve: 1, activeBans: [] };
+  }));
+  await page.getByRole('button', { name: '+', exact: true }).first().click(); // 1 + the reserve keeps 1 marker
+  await expect(page.locator('.pp-marker', { hasText: 'Landsraad' })).toContainText('stays on row 3');
+  await expect(page.locator('.pp-marker', { hasText: 'CHOAM' })).toContainText('down to row 2, Ban');
+  await page.getByRole('button', { name: /Apply harvest/ }).click();
+  await expect(page.getByTestId('spice-report')).toContainText('its Ban is active');
+  expect([...(await saved(page)).spice.activeBans].sort()).toEqual(['choam', 'spacing_guild']);
+  // The full sheet can correct a Ban by hand.
+  await openSheet(page, 'Harkonnen');
+  await page.getByRole('button', { name: 'CHOAM Ban' }).click();
+  expect((await saved(page)).spice.activeBans).toEqual(['spacing_guild']);
+});
+
+test('you can retreat after a round when the Harkonnen attack', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await open(page, game((s) => {
+    const units = (regular: number) => ({ regular, elite: 0, special_elite: 0 });
+    s.actionTurn = 'harkonnen';
+    s.targetSietchId = 'gara_kulon';
+    s.sandworms = [];
+    s.wormsigns = [];
+    s.sietches = s.sietches.map((x) => (x.area === 'gara_kulon' ? { ...x, revealed: true, rank: 2 } : x));
+    s.legions = [
+      { faction: 'harkonnen', area: 's1_11', units: units(6), deploymentTokens: 0, leaders: [{ kind: 'generic', faction: 'harkonnen' }] },
+      { faction: 'atreides', area: 'gara_kulon', units: units(3), deploymentTokens: 0, leaders: [] },
+    ];
+  }));
+  await page.locator('.g-dice').getByRole('button', { name: 'Strategy' }).click();
+  await page.locator('.dc-battle').click();
+  await page.getByRole('button', { name: /Begin battle/ }).click();
+  await expect(page.getByTestId('bs-retreat-open')).toHaveCount(0); // not before a round is fought
+  await page.getByLabel('Swords +1').first().click();
+  await page.getByRole('button', { name: 'Apply round' }).click();
+  await page.getByTestId('bs-retreat-open').click();
+  await page.getByTestId('bs-retreat').locator('.at-tools button').first().click();
+  const s = await saved(page);
+  expect(s.legions.find((l) => l.faction === 'harkonnen')?.area).toBe('gara_kulon');
+  expect(s.legions.find((l) => l.faction === 'atreides')?.units.regular).toBe(2);
+  expect(s.sietches.find((x) => x.area === 'gara_kulon')?.destroyed).toBe(true);
+});

@@ -42,7 +42,6 @@ import {
 } from '../engine/atreidesLeaderSpecials';
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../engine/atreidesCards';
 import { areaLabel } from '../ui/describeAction';
-import type { ImperiumPower } from '../engine/state';
 import {
   SANDWORM_FIGURES,
   atreidesLeaderArea,
@@ -93,6 +92,7 @@ import { prescienceCard, prescienceRow } from '../engine/prescienceCards';
 import { RuleInfo } from './RuleInfo';
 import { StepTitle } from './Shell';
 import { Icon } from './icons';
+import { POWER_NAME, POWERS, PowerName } from './Markers';
 import type { MovePick } from './AreaSheet';
 import type { Game } from './useGame';
 
@@ -146,7 +146,6 @@ interface Turn {
 
 const ALL_CARDS = [...HOUSE_ATREIDES_CARDS, ...FREMEN_ALLY_CARDS];
 const VEHICLE_NAME = { harvester: 'Harvester', ornithopter: 'Ornithopter', carryall: 'Carryall' } as const;
-const IMPERIUM_NAME: Record<ImperiumPower, string> = { choam: 'CHOAM', spacing_guild: 'Spacing Guild', landsraad: 'Landsraad' };
 /** Leader specials taken with a die (the Wild Maker's lives under Desert Power). */
 const figureSpecials = ATREIDES_LEADER_SPECIALS.filter((l) => l.leader !== WILD_MAKER);
 const cardName = (id: string) => ALL_CARDS.find((c) => c.id === id)?.name ?? id;
@@ -959,18 +958,18 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
           <>
             {head('Bill of Particulars', <>Move 1 Imperium marker 1 step down on The Spice Must Flow board — its Ban is not activated. <RuleInfo id="imperium-bans" /></>)}
             <div className="at-tools" data-testid="at-imperium">
-              {(['choam', 'spacing_guild', 'landsraad'] as ImperiumPower[]).map((p) => (
+              {POWERS.map(({ id: p }) => (
                 <button
                   key={p}
                   type="button"
                   className="as-btn"
                   disabled={!canLowerImperium(s, p)}
                   onClick={() => {
-                    commit(charge(lowerImperium(s, p)), { headline: 'Bill of Particulars', text: `${IMPERIUM_NAME[p]} marker 1 step down (no Ban)` });
+                    commit(charge(lowerImperium(s, p)), { headline: 'Bill of Particulars', text: `${POWER_NAME[p]} marker 1 step down (no Ban)` });
                     finish();
                   }}
                 >
-                  {IMPERIUM_NAME[p]} ↓
+                  <PowerName power={p} /> ↓
                 </button>
               ))}
             </div>

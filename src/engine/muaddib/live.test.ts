@@ -5,7 +5,7 @@ import { ATREIDES_FACES } from '../atreidesDice';
 import { AREAS } from '../board';
 import { applyHarkonnenHits } from '../combat';
 import { unitCount, type ActionResult, type GameState, type Legion } from '../state';
-import { answer, attackYours, beginActions, beginRound, endYourTurn, finishJob, moveYours, newMuadGame, runJob, spendSpice, spiceCost, spiceIncome, yourDiceAvailable, yourMoves, yourTargets, type SpicePlan } from './live';
+import { LiveTable, answer, attackYours, beginActions, beginRound, endYourTurn, finishJob, moveYours, newMuadGame, runJob, spendSpice, spiceCost, spiceIncome, yourDiceAvailable, yourMoves, yourTargets, type SpicePlan } from './live';
 import { describeChange } from './describe';
 import { problems } from './sim';
 import { COMPONENTS_V1, legions, mulberry32, type Ask } from './table';
@@ -122,6 +122,25 @@ describe("Muad'Dib at the table", () => {
       // Units left behind on purpose stay.
       if (l === flipped) expect(legions(go({ regular: 2, elite: 0, special_elite: 0 }), 'harkonnen').find((x) => x.area === home)?.units.regular).toBe(1);
     }
+  });
+
+  it('lets you retreat from a settlement, which then falls to the bot (p24, p26)', () => {
+    let s = beginRound({ ...newMuadGame(5), atreidesObjective: [3, 5, 10] }, 1);
+    const you: Legion = { faction: 'harkonnen', area: 'arrakeen', units: { regular: 3, elite: 0, special_elite: 0 }, deploymentTokens: 0, leaders: [] };
+    const bot: Legion = { faction: 'atreides', area: 'broken_land', units: { regular: 0, elite: 6, special_elite: 0 }, deploymentTokens: 0, leaders: [] };
+    s = { ...s, legions: [...s.legions.filter((x) => x.area !== 'arrakeen'), you, bot] };
+    const none = { hits: 0, shields: 0, specials: 0 };
+    const fight = (answers: unknown[]) => { const t = new LiveTable(s, answers); return { t, run: () => t.battle('atreides', 'broken_land', 'arrakeen') }; };
+    // Round 1 changes nothing, the bot pays its Hit to go on, and only then are you asked.
+    const asked = fight([{ bot: none, you: none }]);
+    expect(asked.run).toThrow(/yesno/);
+    const { t, run } = fight([{ bot: none, you: none }, true]);
+    expect(run().won).toBe(true);
+    expect(t.s.settlements.find((x) => x.area === 'arrakeen')!.destroyed).toBe(true);
+    expect(t.s.tracks.prescience).toEqual(s.tracks.prescience.map((x) => x + 3));
+    const fled = legions(t.s, 'harkonnen').find((l) => l.area !== 'arrakeen' && !legions(s, 'harkonnen').some((x) => x.area === l.area))!;
+    expect(fled.units.regular).toBe(3);
+    expect(legions(t.s, 'atreides').some((l) => l.area === 'arrakeen')).toBe(true);
   });
 
   it('nor when it advances out of one after a battle', () => {

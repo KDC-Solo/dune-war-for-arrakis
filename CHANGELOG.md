@@ -3,6 +3,31 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.46.0] — 2026-12-30
+
+### Added
+- **A welcome back.** After more than 3 hours away, the app shows how each side wins with the current
+  scores, what happened last and what to do now.
+- **Step reminders.** Each step shows its 2 or 3 key rules the first time you reach it, then folds to
+  one line. Turn them off in **More → Rule reminders**.
+- **A How to play guide**, behind the **?** at the top of every screen: who wins, the round, the dice,
+  moving, battles, the desert, and a search through every rule note. Both modes have their own.
+- **The six markers look like the pieces on the table.** CHOAM (yellow arrow), Spacing Guild (black
+  arrow), Landsraad (light blue arrow), Kwisatz Haderach (green eye), Sand Dwellers (orange diamond)
+  and Jihad (red banner) are drawn wherever they are named.
+- **Retreat in the Mahdi battle screen.** When the Harkonnen attack and go on after a round, you may
+  retreat instead (p41). The app lists the legal areas.
+
+### Changed
+- Spice Harvesting says where each imperium marker goes in words, and the Harkonnen sheet says what
+  each active Ban does. You can correct a Ban there by hand.
+
+### Fixed
+- **A Ban now starts for every imperium marker that moves down** (p21), not only on the bottom row.
+  The Mahdi mode was missing Bans against the Harkonnen.
+- **In the Muad'Dib mode you may retreat from a settlement** the bot attacks (p24, p26). The app
+  said you could not.
+
 ## [1.45.0] — 2026-12-30
 
 ### Added

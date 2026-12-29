@@ -8,6 +8,8 @@ import type { GameState } from '../engine/state';
 import { PRESCIENCE_MARKERS } from '../engine/victory';
 import { useConfirm } from './Confirm';
 import { Icon, type IconName } from './icons';
+import { PrescienceMark } from './Markers';
+import { GuideButton } from './Refresher';
 import { RuleInfo } from './RuleInfo';
 import type { useDisplay } from './Settings';
 import type { Game } from './useGame';
@@ -71,9 +73,10 @@ export function Ribbon({ s, phase, display, onOpen }: { s: GameState; phase: Gam
           title={PRESCIENCE_MARKERS.map((m, i) => `${m.label}: ${s.tracks.prescience[i]}`).join(' · ')}
           aria-label={`Prescience — ${PRESCIENCE_MARKERS.map((m, i) => `${m.label} ${s.tracks.prescience[i]}`).join(', ')}`}
         >
-          <Icon name="prescience" size={15} /> <span className="rb-lbl">Prescience</span> {s.tracks.prescience.join('·')}
+          <span className="rb-lbl">Prescience</span> {s.tracks.prescience.map((n, i) => <span key={i} className="rb-pm"><PrescienceMark i={i} />{n}</span>)}
         </span>
       </span>
+      <GuideButton />
       {fullscreen.available && (
         <button
           type="button"

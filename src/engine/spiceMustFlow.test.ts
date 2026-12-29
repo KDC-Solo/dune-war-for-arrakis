@@ -60,6 +60,7 @@ describe('resolveSpiceHarvesting', () => {
   it('keeps all markers when spice exactly covers it (6)', () => {
     const out = resolveSpiceHarvesting(M(2, 3, 4), 6);
     expect(out.markers).toEqual(M(2, 3, 4)); // unchanged
+    expect(out.activeBans).toEqual([]);
     expect(out.reserve).toBe(0);
     expect(out.supremacyGained).toBe(0);
   });
@@ -70,6 +71,7 @@ describe('resolveSpiceHarvesting', () => {
     expect(out.markers.landsraad).toBe(4); // lowest, kept
     expect(out.markers.spacing_guild).toBe(4); // dropped 3 -> 4
     expect(out.markers.choam).toBe(3); // dropped 2 -> 3
+    expect(out.activeBans).toEqual(['choam', 'spacing_guild']); // moved down = banned, off the bottom row too (p21)
   });
 
   it('raises lowermost markers with surplus after keeping all', () => {

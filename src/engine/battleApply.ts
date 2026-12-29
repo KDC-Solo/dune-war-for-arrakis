@@ -9,7 +9,9 @@ import { emptyLegion } from './state';
 import { battleReserveDelta, type BattleSession } from './combat';
 import { applyReserveDelta } from './reserve';
 import { lostNamedLeaders, sendToTank } from './regenTank';
-import { upsertLegion, tokenPoolShortNote } from './applyAction';
+import { moveLegionUnits, upsertLegion, tokenPoolShortNote } from './applyAction';
+import { ADJACENCY } from './board';
+import { legalMoveDestinations } from './moveTargets';
 import { syncTokenPool } from './revealTokens';
 import { areaLabel } from './describeArea';
 import { SUPREMACY_WIN, TACTICAL_CARDS, shuffle, reselectTargetSietch } from './round';
@@ -178,5 +180,44 @@ export function commitBattle(s: GameState, session: BattleSession, rng: () => nu
     // The token pool is derived from the board (tokens revealed in battle return, garrisons leave).
     state: syncTokenPool(settled),
     note: notes.join(' '),
+  };
+}
+
+/**
+ * Where a defending Atreides legion may retreat to in solo play (p26, p41): an adjacent free area,
+ * and an empty one if there is any. The player picks among these.
+ */
+export function atreidesRetreatOptions(s: GameState, defender: Legion): string[] {
+  const legal = legalMoveDestinations(s, defender);
+  const free = (ADJACENCY[defender.area] ?? []).filter((a) => legal.has(a));
+  const empty = free.filter((a) => !s.legions.some((l) => l.area === a && !isEmpty(l)));
+  return empty.length > 0 ? empty : free;
+}
+
+/**
+ * The Atreides defender retreats to `to` instead of fighting another round: its casualties so far
+ * stand, and the Harkonnen win the battle and advance, which destroys a sietch it was defending.
+ */
+export function commitRetreat(s: GameState, session: BattleSession, to: string, rng: () => number = Math.random): CommitBattleResult {
+  const { area } = session.ctx.defender;
+  const held = commitBattle(s, { ...session, status: 'defender_survived' }, rng);
+  const l = session.defender;
+  const moved = moveLegionUnits(held.state, 'atreides', area, to, {
+    units: { ...l.units },
+    deploymentTokens: l.deploymentTokens,
+    leaderIndices: l.leaders.map((_, i) => i),
+  });
+  const none = emptyLegion('atreides', area);
+  const won = commitBattle(
+    moved,
+    { ...session, ctx: { ...session.ctx, attacker: session.attacker, defender: none }, defender: none, reinforcementsUsed: 0, status: 'attacker_won' },
+    rng,
+  );
+  const station = s.testingStations.some((t) => t.area === to && !t.revealed);
+  const spent = session.reinforcementsUsed > 0 ? ` ${session.reinforcementsUsed} reinforcement card(s) spent.` : '';
+  const lost = lostNamedLeaders(s.legions, held.state.legions, 'atreides');
+  return {
+    state: won.state,
+    note: `Your legion retreats to ${areaLabel(to)}.${lost.length > 0 ? ` ${lost.join(' and ')} to the Regeneration Tank.` : ''}${spent} ${won.note}${station ? ' You reached a testing station: flip its token and pick the marker it advances (Atreides sheet).' : ''}`,
   };
 }
