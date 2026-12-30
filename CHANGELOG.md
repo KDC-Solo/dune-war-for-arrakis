@@ -3,6 +3,16 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.47.1] — 2026-12-30
+
+### Fixed
+- **Closing the battle screen cancels the attack.** The app spent your die and ended your turn as soon
+  as you tapped the target. Now the die goes with the battle's result: close the screen before that and
+  you are back to choosing an attack. If you already entered rounds, it asks first.
+- Closing a Harkonnen battle keeps their attack to resolve, and their ornithopter. Before, both were lost.
+- Opening a sandworm for a Desert Power attack no longer ends your turn until the attack is applied.
+  Targets with facedown tokens glow too, so you can reveal them first (p42).
+
 ## [1.47.0] — 2026-12-30
 
 ### Added

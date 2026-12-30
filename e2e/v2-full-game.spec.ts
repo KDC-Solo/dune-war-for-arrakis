@@ -851,7 +851,7 @@ test('v2: Your action → Surprise attack opens the battle with Surprise ticked'
   const bs = page.locator('.battle-screen');
   await expect(bs).toBeVisible();
   await expect(bs.locator('.bs-surprise input')).toBeChecked();
-  expect((await readState(page)).atreidesDiceUsed).toBe(1);
+  expect((await readState(page)).atreidesDiceUsed ?? 0).toBe(0); // the die goes with the battle's result
 });
 
 test('v2: Your action → Deploy puts a token + Naib on a tapped sietch', async ({ page }) => {

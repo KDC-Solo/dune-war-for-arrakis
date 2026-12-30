@@ -9,7 +9,7 @@ import '@fontsource/rajdhani/700.css';
 import '../ui/styles.css';
 import './tokens.css';
 import './shell.css';
-import type { ActionResult } from '../engine/state';
+import type { ActionResult, GameState } from '../engine/state';
 import { mustReroll } from '../engine/state';
 import { atreidesDicePool, atreidesBgHeld, canPlaceBeneGesserit, placeBeneGesserit } from '../engine/beneGesserit';
 import { adviseAtreides } from '../engine/atreidesAdvisor';
@@ -264,21 +264,19 @@ function MahdiApp({ game }: { game: Game }) {
   const directiveToBattle = () => {
     if (!directive || (directive.kind !== 'attack_sietch' && directive.kind !== 'attack_legion')) return;
     const defArea = directive.kind === 'attack_sietch' ? directive.sietch : directive.defender;
-    // A 2-area sietch attack rides an ornithopter, and the transport consumes it — pay up
-    // front (the ornithopter is spent even if the attack is later ceased).
-    if (directive.kind === 'attack_sietch' && directive.useOrnithopter) {
-      const paid = removeOrnithopterForSector(s, AREAS[directive.attacker].sector);
-      if (paid)
-        commit(paid, {
-          headline: 'Troop transport',
-          text: `1 ornithopter removed for the 2-area attack from ${areaLabel(directive.attacker)}`,
-          quiet: true,
-        });
-    }
-    setBattlePair({ atk: directive.attacker, def: defArea, faction: 'harkonnen' });
+    setBattlePair({ atk: directive.attacker, def: defArea, faction: 'harkonnen', directive });
     setDirective(null);
   };
-  const [battlePair, setBattlePair] = useState<{ atk: string; def: string; faction: 'harkonnen' | 'atreides'; surprise?: boolean; battleLanguage?: boolean; warPlan?: boolean } | null>(null);
+  /** What the attack costs, paid with its result; closing the battle screen before that is free. */
+  const settleBattle = (next: GameState): { state: GameState; note?: string } => {
+    if (battlePair?.faction === 'atreides') return { state: battlePair.ofTurn ? atTurn.chargeBattle(next) : next };
+    // A 2-area sietch attack rides an ornithopter, and the transport consumes it (even if the
+    // attack is ceased).
+    const d = battlePair?.directive;
+    const paid = d?.kind === 'attack_sietch' && d.useOrnithopter ? removeOrnithopterForSector(next, AREAS[d.attacker].sector) : null;
+    return paid ? { state: paid, note: 'Troop transport: 1 ornithopter is removed.' } : { state: next };
+  };
+  const [battlePair, setBattlePair] = useState<{ atk: string; def: string; faction: 'harkonnen' | 'atreides'; surprise?: boolean; battleLanguage?: boolean; warPlan?: boolean; /** Attack started from your turn panel (it takes the die). */ ofTurn?: boolean; /** The Harkonnen action being fought. */ directive?: HarkonnenAction } | null>(null);
   // Your action turn ended: hand the turn to the Harkonnen once this render's commits have landed
   // (the action's own commit and the hand-off are separate undo steps).
   const [turnHandoff, setTurnHandoff] = useState(false);
@@ -312,7 +310,7 @@ function MahdiApp({ game }: { game: Game }) {
   const [areaEdit, setAreaEdit] = useState<'atreides' | null>(null);
   const atTurn = useAtreidesTurn(game, {
     startMove: (pick) => setMovePick(pick),
-    startBattle: (atk, def, surprise, battleLanguage, warPlan) => setBattlePair({ atk, def, faction: 'atreides', surprise, battleLanguage, warPlan }),
+    startBattle: (atk, def, surprise, battleLanguage, warPlan) => setBattlePair({ atk, def, faction: 'atreides', surprise, battleLanguage, warPlan, ofTurn: true }),
     openArea: (id, edit) => {
       setAreaEdit(edit ?? null);
       setAreaOpen(id);
@@ -950,6 +948,7 @@ function MahdiApp({ game }: { game: Game }) {
             setAreaOpen(null);
             setBattlePair({ atk, def, faction });
           }}
+          onWormAttack={atTurn.afterWormAttack}
         />
       )}
 
@@ -1032,8 +1031,17 @@ function MahdiApp({ game }: { game: Game }) {
           initialSurprise={battlePair.surprise}
           initialBattleLanguage={battlePair.battleLanguage}
           initialWarPlan={battlePair.warPlan}
+          settle={settleBattle}
+          onCancel={() => {
+            // Nothing happened: back to the Harkonnen action, or to choosing your attack.
+            if (battlePair.directive) setDirective(battlePair.directive);
+            if (battlePair.ofTurn) atTurn.battleCancelled();
+            setBattlePair(null);
+            setToast('Attack cancelled');
+          }}
           onClose={(revealAt) => {
             if (battlePair.faction === 'harkonnen') setHkTurnOver(true);
+            if (battlePair.ofTurn) atTurn.afterBattle();
             setBattlePair(null);
             // The victors advanced onto a wormsign: open the area so it is flipped now (p30).
             if (revealAt) setAreaOpen(revealAt);

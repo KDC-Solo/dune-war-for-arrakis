@@ -2,6 +2,8 @@
 // the "How to play" guide, the markers drawn like the pieces, and a retreat in the Mahdi mode.
 
 import { expect, test, type Page } from '@playwright/test';
+import { AREAS } from '../src/engine/board';
+import { airZonesConnectedToSector, harkonnenNeighbors } from '../src/engine/movement';
 import { newGameState } from '../src/engine/newGame';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
@@ -119,5 +121,38 @@ test('you can retreat after a round when the Harkonnen attack', async ({ page })
   const s = await saved(page);
   expect(s.legions.find((l) => l.faction === 'harkonnen')?.area).toBe('gara_kulon');
   expect(s.legions.find((l) => l.faction === 'atreides')?.units.regular).toBe(2);
+  expect(s.sietches.find((x) => x.area === 'gara_kulon')?.destroyed).toBe(true);
+});
+
+test('closing a Harkonnen battle keeps their attack to resolve, and their ornithopter', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const next = harkonnenNeighbors('gara_kulon');
+  const from = next.flatMap((a) => [...harkonnenNeighbors(a)]).find((a) => a !== 'gara_kulon' && !next.includes(a))!;
+  await open(page, game((s) => {
+    const units = (regular: number) => ({ regular, elite: 0, special_elite: 0 });
+    s.actionTurn = 'harkonnen';
+    s.targetSietchId = 'gara_kulon';
+    s.sandworms = [];
+    s.wormsigns = [];
+    s.vehicles = [{ type: 'ornithopter', location: airZonesConnectedToSector(AREAS[from].sector)[0] }];
+    s.sietches = s.sietches.map((x) => (x.area === 'gara_kulon' ? { ...x, revealed: true, rank: 1 } : x));
+    s.legions = [
+      { faction: 'harkonnen', area: from, units: units(6), deploymentTokens: 0, leaders: [{ kind: 'generic', faction: 'harkonnen' }] },
+      { faction: 'atreides', area: 'gara_kulon', units: units(1), deploymentTokens: 0, leaders: [] },
+    ];
+  }));
+  await page.locator('.g-dice').getByRole('button', { name: 'Strategy' }).click();
+  await page.locator('.dc-battle').click();
+  await page.locator('.battle-screen .bs-close').click();
+  expect((await saved(page)).vehicles).toHaveLength(1);
+  // Their action is still there; fought to the end, it takes the ornithopter.
+  await page.locator('.dc-battle').click();
+  await page.getByRole('button', { name: /Begin battle/ }).click();
+  await page.getByLabel('Swords +1').first().click();
+  await page.getByRole('button', { name: 'Apply round' }).click();
+  await page.getByRole('button', { name: 'Apply to the game' }).click();
+  await expect(page.locator('.dc-battle')).toHaveCount(0);
+  const s = await saved(page);
+  expect(s.vehicles).toHaveLength(0);
   expect(s.sietches.find((x) => x.area === 'gara_kulon')?.destroyed).toBe(true);
 });

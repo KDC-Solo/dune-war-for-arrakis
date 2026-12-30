@@ -28,6 +28,7 @@ import {
   type PickAction,
   PAUL_NAMES,
 } from '../engine/atreidesTurn';
+import { sandwormAttackTargets } from '../engine/sandwormAttack';
 import { desertPowerStatus } from '../engine/round';
 import { ATREIDES_LEADER_NAMES } from '../engine/atreidesLeaders';
 import {
@@ -162,6 +163,15 @@ export interface AtreidesTurnHost {
   turnDone: () => void;
 }
 
+/** The sandworms that can attack, and their targets with facedown tokens (to reveal first, p42). */
+function wormAttackAreas(s: GameState, wild: boolean): string[] {
+  const worms = s.sandworms.filter((w) => !wild || w.wild).map((w) => w.area);
+  const hidden = worms
+    .flatMap((a) => sandwormAttackTargets(s, a).map((t) => t.area))
+    .filter((a) => s.legions.some((l) => l.faction === 'harkonnen' && l.area === a && l.deploymentTokens > 0));
+  return [...new Set([...worms, ...hidden])];
+}
+
 export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
   const { s, commit } = game;
   const [turn, setTurn] = useState<Turn | null>(null);
@@ -225,7 +235,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
           ? [...sandwormDestinations(s, mode.from)]
           : s.sandworms.filter((w) => !mode.wild || w.wild).map((w) => w.area).filter((a) => !mode.moved.includes(a) && sandwormDestinations(s, a).size > 0);
       case 'worm-attack':
-        return s.sandworms.filter((w) => !mode.wild || w.wild).map((w) => w.area);
+        return wormAttackAreas(s, !!mode.wild);
       case 'pick':
         return pickTargets(mode);
       case 'rockets':
@@ -360,9 +370,8 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
           setMode({ ...mode, from: id });
           return true;
         }
-        commit(charge(s), { headline: mode.surprise ? 'Atreides surprise attack' : 'Atreides attack', text: `${areaLabel(mode.from)} → ${areaLabel(id)}`, quiet: true });
+        // The die is spent and the turn ends once the battle is applied (chargeBattle, afterBattle).
         host.startBattle(mode.from, id, mode.surprise, mode.battleLanguage, mode.warPlan);
-        finish();
         return true;
       }
       case 'deploy': {
@@ -392,9 +401,8 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
         return true;
       }
       case 'worm-attack': {
-        commit(charge(s), { headline: 'Sandworm attack', text: areaLabel(id), quiet: true });
+        // The turn ends once the attack is applied in the area's sheet (afterWormAttack).
         host.openArea(id);
-        finish();
         return true;
       }
       case 'pick':
@@ -429,6 +437,19 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
     const done = [...mode.done, to];
     if (done.length >= mode.n || atreidesMovers(s, mode.filter, done).size === 0) finish();
     else setMode({ ...mode, done });
+  };
+
+  /** Folded into the battle's result: the die the attack takes. */
+  const chargeBattle = (next: GameState) => (mode?.kind === 'attack' ? charge(next) : next);
+  const afterBattle = () => {
+    if (mode?.kind === 'attack') finish();
+  };
+  /** The battle screen was closed without a result: choose another attack, or cancel. */
+  const battleCancelled = () => {
+    if (mode?.kind === 'attack') setMode({ ...mode, from: null });
+  };
+  const afterWormAttack = () => {
+    if (mode?.kind === 'worm-attack') finish();
   };
 
   // --- tool launcher (menu + card shortcuts) -------------------------------------------------
@@ -711,7 +732,9 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
       case 'worm-attack':
         panel = (
           <>
-            {head('Sandworm attack', 'Tap the sandworm that attacks — its area opens with the targets.')}
+            {head('Sandworm attack', targets!.some((a) => !s.sandworms.some((w) => w.area === a))
+              ? 'Tap the sandworm that attacks — its area opens with the targets. A legion with facedown tokens glows too: tap it first to reveal them.'
+              : 'Tap the sandworm that attacks — its area opens with the targets.')}
             <div className="dc-actions">{cancel}</div>
           </>
         );
@@ -1157,6 +1180,10 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
     onSelect,
     chargeMove,
     afterMove,
+    chargeBattle,
+    afterBattle,
+    battleCancelled,
+    afterWormAttack,
     diceLeft,
   };
 }

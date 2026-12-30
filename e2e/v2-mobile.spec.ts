@@ -123,6 +123,7 @@ test('mobile: area sheet and battle screen work by tap and fit the phone', async
   const apply = bs.getByRole('button', { name: 'Apply round' });
   await expect(done.or(apply).first()).toBeVisible();
   await bs.locator('.bs-close').click();
+  await bs.getByTestId('bs-leave').getByRole('button', { name: 'Cancel the attack' }).click();
   await expect(bs).toBeHidden();
 });
 

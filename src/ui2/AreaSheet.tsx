@@ -91,6 +91,7 @@ export function AreaSheet({
   onClose,
   onStartMove,
   onBattleHere,
+  onWormAttack,
   initialEdit,
   extra,
 }: {
@@ -104,6 +105,8 @@ export function AreaSheet({
   extra?: ReactNode;
   /** Start a battle: attacker's area (adjacent, or here for legacy states) vs this area. */
   onBattleHere: (attackerArea: string, defenderArea: string, attackerFaction: Legion['faction']) => void;
+  /** A Desert Power sandworm attack from here was applied. */
+  onWormAttack?: () => void;
 }) {
   const { s, commit, edit } = game;
   // Desert Power sandworm attack (p31): pick a target, then (for a legion) enter the dice.
@@ -472,6 +475,7 @@ export function AreaSheet({
             setWormAttack(null);
             const hits = (dice?.swords ?? 0) + (dice?.specials ?? 0) * specialHitValue(tgt, s);
             setWormResult({ title: `${hits} hit${hits === 1 ? '' : 's'} on ${areaLabel(tgt)}`, steps: res.tableSteps });
+            onWormAttack?.();
           };
           return (
             <div className="as-worm" role="group" aria-label="Sandworm attack">
@@ -496,6 +500,7 @@ export function AreaSheet({
                               });
                               setWormAttack(null);
                               setWormResult({ title: `Harvester devoured in ${areaLabel(t.area)}`, steps: res.tableSteps });
+                              onWormAttack?.();
                             })()
                           : setWormAttack({ ...wormAttack, target: t.area })
                       }

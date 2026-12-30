@@ -8,7 +8,7 @@
 // taking a settlement destroys it and advances the prescience markers).
 
 import { useState, type ReactNode } from 'react';
-import type { Legion } from '../engine/state';
+import type { GameState, Legion } from '../engine/state';
 import { emptyLegion, unitCount } from '../engine/state';
 import {
   beginBattle,
@@ -105,7 +105,9 @@ export function BattleScreen({
   initialSurprise = false,
   initialBattleLanguage = false,
   initialWarPlan = false,
+  settle = (next) => ({ state: next }),
   onClose,
+  onCancel,
 }: {
   game: Game;
   /** Where the attack comes FROM (adjacent per the rules; equal to `area` only for legacy
@@ -120,7 +122,12 @@ export function BattleScreen({
   initialBattleLanguage?: boolean;
   /** Pre-tick War Plan (the attack came from that card): +1 Atreides Combat die every round. */
   initialWarPlan?: boolean;
-  /** `revealAt`: a victorious Harkonnen legion advanced onto a wormsign there — open that area
+  /** What the attack costs (your die, their ornithopter): paid with the battle's result, in the
+   *  same undo step, so a cancelled attack costs nothing. */
+  settle?: (next: GameState) => { state: GameState; note?: string };
+  /** ✕ before the result is applied: the attack didn't happen. */
+  onCancel: () => void;
+  /** The battle was applied. `revealAt`: a victorious Harkonnen legion advanced onto a wormsign there — open that area
    *  so the token is revealed at once (p30, "even if it advances after a victorious battle"). */
   onClose: (revealAt?: string) => void;
 }) {
@@ -167,6 +174,14 @@ export function BattleScreen({
   const [atCards, setAtCards] = useState(0);
   /** You are picking where your defending legion retreats to. */
   const [retreating, setRetreating] = useState(false);
+  /** ✕ tapped with rounds already entered: ask before throwing them away. */
+  const [leaving, setLeaving] = useState(false);
+  const fought = !!session && (session.rounds > 0 || session.status !== 'ongoing');
+  const applyBattle = (result: { state: GameState; note?: string }, headline: string, text: string) => {
+    const paid = settle(result.state);
+    commit(paid.state, { headline, text, note: [result.note, paid.note].filter(Boolean).join(' · ') || undefined });
+    return paid.state;
+  };
 
   const sietch = s.sietches.find((si) => si.area === area && !si.destroyed);
   const settlement = s.settlements.find((st) => st.area === area && !st.destroyed);
@@ -242,8 +257,7 @@ export function BattleScreen({
 
   const retreatTo = (to: string) => {
     if (!session) return;
-    const { state, note } = commitRetreat(s, session, to);
-    commit(state, { headline: 'You retreat', text: `${areaLabel(area)} → ${areaLabel(to)}`, note });
+    const state = applyBattle(commitRetreat(s, session, to), 'You retreat', `${areaLabel(area)} → ${areaLabel(to)}`);
     onClose(wormsignAfter(state));
   };
 
@@ -255,18 +269,17 @@ export function BattleScreen({
 
   const finish = (stay = false) => {
     if (!session) return;
-    const { state, note } = commitBattle(s, session, Math.random, stay);
     const who = NAME[attackerFaction];
     const outcomes: Record<Exclude<BattleSession['status'], 'ongoing'>, string> = {
       attacker_won: `${who} victory — defender eliminated`,
       defender_survived: `${who} cease the attack`,
       attacker_eliminated: `${who} attackers wiped out`,
     };
-    commit(state, {
-      headline: 'Battle',
-      text: `${areaLabel(area)} — ${outcomes[session.status as Exclude<BattleSession['status'], 'ongoing'>] ?? 'resolved'}`,
-      note,
-    });
+    const state = applyBattle(
+      commitBattle(s, session, Math.random, stay),
+      'Battle',
+      `${attackerArea !== area ? `${areaLabel(attackerArea)} → ` : ''}${areaLabel(area)} — ${outcomes[session.status as Exclude<BattleSession['status'], 'ongoing'>] ?? 'resolved'}`,
+    );
     onClose(session.status === 'attacker_won' ? wormsignAfter(state) : undefined);
   };
 
@@ -275,7 +288,18 @@ export function BattleScreen({
   const defName = NAME[defenderFaction];
 
   return (
-    <BattleFrame area={area} from={attackerArea !== area ? `${atkName} from ${areaLabel(attackerArea)}` : undefined} onClose={() => onClose()}>
+    <BattleFrame area={area} from={attackerArea !== area ? `${atkName} from ${areaLabel(attackerArea)}` : undefined} onClose={() => (fought ? setLeaving(true) : onCancel())} closeLabel="Cancel the attack">
+      {leaving && (
+        <div className="bs-panel" role="alertdialog" aria-label="Cancel this attack?" data-testid="bs-leave">
+          <p className="bs-note">
+            Cancel this attack? The rounds you entered are thrown away and nothing is spent. Put any casualties back on the board.
+          </p>
+          <div className="bs-advance">
+            <button type="button" className="g-primary" onClick={() => setLeaving(false)}>Keep fighting</button>
+            <button type="button" className="as-btn" onClick={onCancel}>Cancel the attack</button>
+          </div>
+        </div>
+      )}
       {!attacker || !defender ? (
         <p className="bs-note">The attacking {atkName} legion or the {defName} defenders are missing.</p>
       ) : (

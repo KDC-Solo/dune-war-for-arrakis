@@ -593,3 +593,99 @@ test('A won attack may stay where it is: the legion keeps its sietch, the settle
   expect(after.settlements.find((x) => x.area === 'north_pole')!.destroyed).toBeFalsy();
   expect(after.tracks.prescience).toEqual([0, 0, 0]);
 });
+
+test.describe('Closing an attack before its result is applied cancels it', () => {
+  const windgap = (edit: (s: GameState) => void = () => {}) =>
+    board((st) => {
+      st.wormsigns = [{ area: 's7_5' }, { area: 's7_4' }];
+      st.legions = st.legions.filter((l) => l.area !== 'windgap' && l.area !== 'north_pole');
+      st.legions.push(at('windgap', { regular: 3 }), hk('north_pole', { regular: 1 }));
+      st.atreidesDiceUsed = 1;
+      edit(st);
+    });
+  const attack = async (page: Page) => {
+    await page.getByTestId('at-open').click();
+    await page.getByTestId('at-attack').click();
+    await tap(page, 'windgap');
+    await tap(page, 'north_pole');
+  };
+
+  test('nothing done: no die spent, still your turn, and the attack can be made again', async ({ page }) => {
+    const s = windgap();
+    await seed(page, s);
+    await page.goto('/');
+    await attack(page);
+    const bs = page.locator('.battle-screen');
+    await bs.locator('.bs-close').click();
+    await expect(bs).toBeHidden();
+    await expect(page.locator('.toast2')).toContainText('Attack cancelled');
+    await expect(page.getByTestId('at-turn')).toContainText('Tap the attacking legion');
+    let now = await saved(page);
+    expect(now.atreidesDiceUsed).toBe(1);
+    expect(now.actionTurn ?? 'atreides').toBe('atreides');
+    expect(now.legions).toEqual(s.legions);
+    // Again, this time to the end: the die goes with the result, and Undo returns both.
+    await tap(page, 'windgap');
+    await tap(page, 'north_pole');
+    await bs.getByRole('button', { name: /Begin battle/ }).click();
+    await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
+    await bs.getByRole('button', { name: 'Apply round' }).click();
+    await bs.getByRole('button', { name: 'Stay in Windgap' }).click();
+    await expect(page.getByTestId('at-turn')).toBeHidden();
+    await expect.poll(async () => (await saved(page)).atreidesDiceUsed).toBe(2);
+    now = await saved(page);
+    expect(harkonnenAt(now, 'north_pole')).toBeUndefined();
+    await openSheet(page, 'Log');
+    await page.getByRole('button', { name: /Undo/ }).first().click();
+    now = await saved(page);
+    expect(now.atreidesDiceUsed).toBe(1);
+    expect(harkonnenAt(now, 'north_pole')!.units.regular).toBe(1);
+  });
+
+  test('rounds entered: it asks first, then nothing is lost', async ({ page }) => {
+    const s = windgap((st) => { st.legions.find((l) => l.area === 'north_pole')!.units.regular = 4; });
+    await seed(page, s);
+    await page.goto('/');
+    await attack(page);
+    const bs = page.locator('.battle-screen');
+    await bs.getByRole('button', { name: /Begin battle/ }).click();
+    await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
+    await bs.getByRole('button', { name: 'Apply round' }).click();
+    await bs.locator('.bs-close').click();
+    await bs.getByRole('button', { name: 'Keep fighting' }).click();
+    await expect(bs.locator('.bs-round')).toHaveText('R2');
+    await bs.locator('.bs-close').click();
+    await bs.getByTestId('bs-leave').getByRole('button', { name: 'Cancel the attack' }).click();
+    await expect(bs).toBeHidden();
+    const now = await saved(page);
+    expect(now.atreidesDiceUsed).toBe(1);
+    expect(now.legions).toEqual(s.legions);
+  });
+
+  test('sandworm attack: closing the area leaves your turn open; applying it ends the turn', async ({ page }) => {
+    const s = board((st) => {
+      st.atomicsArea = 'splintered_rock';
+      st.sandworms = [{ area: 'splintered_rock' }];
+      st.legions = st.legions.filter((l) => l.area !== 'hagga_basin');
+      st.legions.push(hk('hagga_basin', { regular: 2 }));
+      st.atreidesDiceUsed = 6;
+    });
+    await seed(page, s);
+    await page.goto('/');
+    await page.getByTestId('at-open').click();
+    await page.getByTestId('at-dp').click();
+    await page.getByRole('button', { name: /Sandworm attack/ }).click();
+    await tap(page, 'splintered_rock');
+    await expect(page.locator('.area-sheet')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.area-sheet')).toBeHidden();
+    await expect(page.getByTestId('at-turn')).toContainText('Tap the sandworm that attacks');
+    await tap(page, 'splintered_rock');
+    await page.locator('.area-sheet').getByRole('button', { name: 'Sandworm attack', exact: true }).click();
+    await page.getByTestId('worm-targets').getByRole('button', { name: /Hagga Basin/ }).click();
+    await page.getByRole('button', { name: 'Worm swords +1' }).click();
+    await page.getByRole('button', { name: /^Apply 1 hit/ }).click();
+    await expect(page.getByTestId('at-turn')).toBeHidden();
+    expect((await saved(page)).sandworms).toEqual([]);
+  });
+});
