@@ -10,13 +10,21 @@
 import { useState, type ReactNode } from 'react';
 import type { GameState, Legion } from '../engine/state';
 import { emptyLegion, unitCount } from '../engine/state';
+import { ATREIDES_UNIT_TOTALS } from '../engine/figureBudget';
+import { aftermath, battleReport, lossSections, lossText } from '../engine/battleReport';
+import { mulberry32 } from '../engine/rng';
 import {
   beginBattle,
   battleRoundSetup,
   resolveBattleRound,
   ceaseAttack,
+  continueCostDue,
+  freeRegularsNow,
+  payToContinue,
+  suggestedLosses,
   type BattleContext,
   type BattleSession,
+  type RollResult,
 } from '../engine/combat';
 import { resolveCombatRoll, withSurprise, type RawRoll } from '../engine/combatRoll';
 import { atreidesRetreatOptions, commitBattle, commitRetreat } from '../engine/battleApply';
@@ -24,9 +32,11 @@ import { revealDeploymentTokensNoted } from '../engine/revealTokens';
 import { combatDiceDiscardBanned } from '../engine/imperiumBans';
 import { areaLabel } from '../ui/describeAction';
 import { Icon } from './icons';
+import { Losses } from './Losses';
 import { PowerName } from './Markers';
 import { StepReminder } from './Refresher';
 import { RuleInfo } from './RuleInfo';
+import { Report } from './Shell';
 import type { Game } from './useGame';
 
 const emptyRaw = (): RawRoll => ({ hits: 0, shields: 0, specials: 0 });
@@ -172,14 +182,25 @@ export function BattleScreen({
   // Planning cards the Atreides player discards from hand this round (+1 die each, rulebook
   // battle sequence step 1). The hand is physical — this only raises the dice count to roll.
   const [atCards, setAtCards] = useState(0);
+  /** This round's dice, entered but not applied: the losses are taken off the board first. */
+  const [rolled, setRolled] = useState<{ attacker: RollResult; defender: RollResult } | null>(null);
   /** You are picking where your defending legion retreats to. */
   const [retreating, setRetreating] = useState(false);
+  /** …and where it goes: shown with everything else that moves before it is applied. */
+  const [retreatArea, setRetreatArea] = useState<string | null>(null);
+  /** The same draw for what is shown and what is applied (a new Target Sietch is random). */
+  const [drawSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   /** ✕ tapped with rounds already entered: ask before throwing them away. */
   const [leaving, setLeaving] = useState(false);
-  const fought = !!session && (session.rounds > 0 || session.status !== 'ongoing');
-  const applyBattle = (result: { state: GameState; note?: string }, headline: string, text: string) => {
+  const fought = !!session && (!!rolled || session.rounds > 0 || session.status !== 'ongoing');
+  const applyBattle = (sess: BattleSession, result: { state: GameState; note?: string }, headline: string, text: string) => {
     const paid = settle(result.state);
-    commit(paid.state, { headline, text, note: [result.note, paid.note].filter(Boolean).join(' · ') || undefined });
+    commit(paid.state, {
+      headline,
+      text,
+      note: [result.note, paid.note].filter(Boolean).join(' · ') || undefined,
+      details: battleReport(s, sess, result.state, paid.note),
+    });
     return paid.state;
   };
 
@@ -209,6 +230,10 @@ export function BattleScreen({
       reinforcements: s.decks.reinforcements,
       landsraadBan: combatDiceDiscardBanned(s.spice.activeBans),
       harkonnenRound1Cap: attackerFaction === 'atreides' && battleLanguage ? BATTLE_LANGUAGE_CAP : undefined,
+      freeRegulars: {
+        harkonnen: s.harkonnenReserve.units.regular,
+        atreides: ATREIDES_UNIT_TOTALS.regular - s.legions.reduce((n, l) => n + (l.faction === 'atreides' ? l.units.regular : 0), 0),
+      },
     };
     setSession(beginBattle(ctx));
     setAtt(emptyRaw());
@@ -237,15 +262,22 @@ export function BattleScreen({
     start(a, d);
   };
 
-  const applyRound = () => {
+  const enterRoll = () => {
     if (!session) return;
-    const aRoll = resolveCombatRoll(withSurprise(att, battleRoundSetup(session).surprise), session.attacker.leaders, session.defender.units.special_elite);
-    const dRoll = resolveCombatRoll(def, session.defender.leaders, session.attacker.units.special_elite);
-    setSession(resolveBattleRound(session, { attacker: aRoll, defender: dRoll }));
+    setRolled({
+      attacker: resolveCombatRoll(withSurprise(att, battleRoundSetup(session).surprise), session.attacker.leaders, session.defender.units.special_elite),
+      defender: resolveCombatRoll(def, session.defender.leaders, session.attacker.units.special_elite),
+    });
+    setRetreating(false);
+  };
+  /** `mine`: what is left of your legion, when it took Hits. */
+  const takeLosses = (mine?: Legion) => {
+    if (!session || !rolled) return;
+    setSession(resolveBattleRound(session, rolled, mine));
+    setRolled(null);
     setAtt(emptyRaw());
     setDef(emptyRaw());
     setAtCards(0); // hand discards are chosen anew each round
-    setRetreating(false);
   };
 
   const wormsignAfter = (state: typeof s) =>
@@ -255,9 +287,10 @@ export function BattleScreen({
       ? area
       : undefined;
 
-  const retreatTo = (to: string) => {
-    if (!session) return;
-    const state = applyBattle(commitRetreat(s, session, to), 'You retreat', `${areaLabel(area)} → ${areaLabel(to)}`);
+  const retreatResult = session && retreatArea ? commitRetreat(s, session, retreatArea, mulberry32(drawSeed)) : null;
+  const retreat = () => {
+    if (!session || !retreatArea || !retreatResult) return;
+    const state = applyBattle(session, retreatResult, 'You retreat', `${areaLabel(area)} → ${areaLabel(retreatArea)}`);
     onClose(wormsignAfter(state));
   };
 
@@ -267,23 +300,31 @@ export function BattleScreen({
     unitCount(session.attacker) > 0;
   const leavesSietch = s.sietches.some((x) => x.area === attackerArea && !x.destroyed);
 
+  const resultOf = (sess: BattleSession, stay = false) => commitBattle(s, sess, mulberry32(drawSeed), stay);
+  const nobodyLeft = !!session && unitCount(session.attacker) === 0 && unitCount(session.defender) === 0;
   const finish = (stay = false) => {
     if (!session) return;
     const who = NAME[attackerFaction];
     const outcomes: Record<Exclude<BattleSession['status'], 'ongoing'>, string> = {
       attacker_won: `${who} victory — defender eliminated`,
       defender_survived: `${who} cease the attack`,
-      attacker_eliminated: `${who} attackers wiped out`,
+      attacker_eliminated: nobodyLeft ? 'both legions destroyed, nobody wins' : `${who} attackers wiped out`,
     };
     const state = applyBattle(
-      commitBattle(s, session, Math.random, stay),
+      session,
+      resultOf(session, stay),
       'Battle',
       `${attackerArea !== area ? `${areaLabel(attackerArea)} → ` : ''}${areaLabel(area)} — ${outcomes[session.status as Exclude<BattleSession['status'], 'ongoing'>] ?? 'resolved'}`,
     );
     onClose(session.status === 'attacker_won' ? wormsignAfter(state) : undefined);
   };
 
-  const setup = session && session.status === 'ongoing' ? battleRoundSetup(session) : null;
+  const owes = !!session && continueCostDue(session);
+  const setup = session && session.status === 'ongoing' && !rolled && !owes && !retreatArea ? battleRoundSetup(session) : null;
+  /** The round as entered, with the usual losses: what each side loses. */
+  const outcome = session && rolled ? resolveBattleRound(session, rolled).losses!.slice(-2) : [];
+  const yourLoss = outcome.find((l) => l.before.faction === 'atreides' && l.hits > 0 && unitCount(l.before) > 0);
+  const steps = session && session.status !== 'ongoing' ? aftermath(s, session, resultOf(session).state) : [];
   const atkName = NAME[attackerFaction];
   const defName = NAME[defenderFaction];
 
@@ -446,8 +487,8 @@ export function BattleScreen({
               </p>
               <RollRow side={attackerFaction} title={atkName} roll={att} onChange={setAtt} />
               <RollRow side={defenderFaction} title={defName} roll={def} onChange={setDef} />
-              <button className="g-primary" onClick={applyRound}>Apply round</button>
-              {attackerFaction === 'atreides' && session.rounds > 0 && (
+              <button className="g-primary" onClick={enterRoll}>Apply round</button>
+              {attackerFaction === 'atreides' && session.rounds > 0 && session.paidRound !== session.rounds && (
                 <button className="as-btn bs-cease" onClick={() => setSession(ceaseAttack(session))}>
                   🏳 Cease the attack
                 </button>
@@ -461,7 +502,7 @@ export function BattleScreen({
                       Where does your legion go? The Harkonnen then move in{sietch ? ', and the sietch is destroyed' : ''}. <RuleInfo id="retreat-solo" />
                     </p>
                     <div className="at-tools">
-                      {outs.map((a) => <button key={a} type="button" className="as-btn" onClick={() => retreatTo(a)}>{areaLabel(a)}</button>)}
+                      {outs.map((a) => <button key={a} type="button" className="as-btn" onClick={() => { setRetreatArea(a); setRetreating(false); }}>{areaLabel(a)}</button>)}
                     </div>
                     <button type="button" className="as-btn" onClick={() => setRetreating(false)}>Stay and fight</button>
                   </div>
@@ -471,7 +512,7 @@ export function BattleScreen({
               })()}
               {attackerFaction === 'atreides' && defenseRank && (
                 <p className="bs-note bs-hintline">
-                  Assaulting a defended settlement costs 1 hit per continued round (applied automatically).
+                  After each round here, your legion takes 1 Hit to keep attacking, or ceases.
                   <RuleInfo id="continue-hit" />
                 </p>
               )}
@@ -479,22 +520,72 @@ export function BattleScreen({
             );
           })()}
 
+          {session && rolled && (
+            <div className="bs-panel" data-testid="bs-losses">
+              <p className="bs-note"><b>Round {session.rounds + 1}: take these figures off the board now.</b> {outcome.some((l) => l.before.faction === 'harkonnen' && l.hits > 0) && <RuleInfo id="harkonnen-hits" />}</p>
+              <ul className="pp-list">
+                {outcome.filter((l) => l !== yourLoss).map((l) => <li key={l.before.faction}>{lossText(l)}</li>)}
+              </ul>
+              {yourLoss ? (
+                <Losses
+                  legion={yourLoss.before}
+                  hits={yourLoss.hits}
+                  suggested={yourLoss.after}
+                  freeRegulars={freeRegularsNow(session, 'atreides')}
+                  rule="taking-hits"
+                  actions={<button type="button" className="as-btn" onClick={() => setRolled(null)}>← Change the dice</button>}
+                  onTake={takeLosses}
+                />
+              ) : (
+                <div className="dc-actions">
+                  <button type="button" className="as-btn" onClick={() => setRolled(null)}>← Change the dice</button>
+                  <button type="button" className="g-primary" onClick={() => takeLosses()}>Continue</button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {session && owes && !rolled && (
+            <div className="bs-panel" data-testid="bs-pay">
+              <Losses
+                legion={session.attacker}
+                hits={1}
+                suggested={suggestedLosses(session.attacker, 1, freeRegularsNow(session, 'atreides'))}
+                freeRegulars={freeRegularsNow(session, 'atreides')}
+                rule="continue-hit"
+                lead={<>Attack again? At a settlement your legion takes <b>1 Hit</b> first.</>}
+                actions={<button type="button" className="as-btn" onClick={() => setSession(ceaseAttack(session))}>🏳 Cease the attack</button>}
+                onTake={(mine) => setSession(payToContinue(session, mine))}
+              />
+            </div>
+          )}
+
+          {session && retreatResult && retreatArea && (
+            <div className="bs-panel bs-outcome" data-testid="bs-retreat-plan">
+              <h3 className="at">You retreat to {areaLabel(retreatArea)}</h3>
+              <Report sections={[{ title: 'Now on the table', lines: aftermath(s, session, retreatResult.state) }]} />
+              <div className="bs-advance">
+                <button type="button" className="as-btn" onClick={() => setRetreatArea(null)}>Back</button>
+                <button type="button" className="g-primary" onClick={retreat}>Retreat</button>
+              </div>
+            </div>
+          )}
+
           {session && session.status !== 'ongoing' && (
-            <div className="bs-panel bs-outcome">
+            <div className="bs-panel bs-outcome" data-testid="bs-outcome">
               <h3 className={session.status === 'attacker_won' ? (attackerFaction === 'harkonnen' ? 'hk' : 'at') : session.status === 'attacker_eliminated' ? (attackerFaction === 'harkonnen' ? 'at' : 'hk') : 'at'}>
                 {session.status === 'attacker_won'
                   ? `☠ The ${atkName} take the field`
                   : session.status === 'attacker_eliminated'
-                    ? '☀ The attackers are wiped out'
+                    ? nobodyLeft ? 'Both legions are destroyed: nobody wins' : '☀ The attackers are wiped out'
                     : '🛡 The defenders hold'}
               </h3>
-              {sietch && session.status === 'attacker_won' && attackerFaction === 'harkonnen' && (
-                <p className="bs-note">The sietch is destroyed.</p>
-              )}
-              {settlement && session.status === 'attacker_won' && attackerFaction === 'atreides' && (
-                <p className="bs-note">
-                  {mayStay ? 'If you move in, the settlement is destroyed and' : 'The settlement is destroyed:'} all prescience markers advance by {settlement.rank}.
-                </p>
+              <Report sections={[{ title: mayStay ? 'If you move in' : 'Now on the table', lines: steps.length > 0 ? steps : ['Nothing else changes: both legions stay where they are.'] }]} />
+              {(session.losses?.length ?? 0) > 0 && (
+                <details className="bs-lost">
+                  <summary>All losses of this battle</summary>
+                  <Report sections={lossSections(session)} />
+                </details>
               )}
               {mayStay && leavesSietch && (
                 <p className="bs-note">Moving in leaves your sietch at {areaLabel(attackerArea)} undefended.</p>

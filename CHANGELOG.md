@@ -3,6 +3,24 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.49.0] — 2026-12-31
+
+### Added
+- **A battle tells you what to change on the table.** After each round it lists the figures both sides
+  lose, and at the end everything that moves: the winning legion, garrison tokens, a destroyed sietch or
+  settlement, markers, leaders to the Regeneration Tank and the new Target Sietch. A retreat too.
+- **Tap a battle in the log** ("What changed") to see both legions before it, the losses of each round
+  and what was left. Battles fought before this version have no such list.
+- **You choose your own losses** (p26). The app suggests some; "Choose others" changes them and checks
+  that they match the Hits. "Change the dice" goes back when a result was mistyped.
+
+### Fixed
+- **Your Elites and Fedaykin died too easily.** One Hit removed the figure; by the rules it becomes a
+  Regular (p26), or is removed only when no Regular figure is left (FAQ).
+- Attacking a settlement, the Hit for another round is now taken before the dice are counted, and you
+  see it and may cease instead.
+- When both legions are destroyed nobody wins, so the sietch stands (p26–27).
+
 ## [1.48.0] — 2026-12-30
 
 ### Added

@@ -45,7 +45,8 @@ legion before it leaves.
 ### Battles, both directions
 Each fight gets its own screen, whether the Harkonnen attack you or you attack them. The app says
 how many dice to roll and why; you enter the results. It then applies casualty priorities, leader
-abilities, reinforcements, sietch and settlement assault rules, and the victor's advance.
+abilities, reinforcements, sietch and settlement assault rules, and the victor's advance. Every figure
+to remove or move is listed, you choose your own losses, and the log keeps each battle's details.
 
 ![Battle screen](screenshots/battle.jpg)
 

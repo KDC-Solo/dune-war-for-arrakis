@@ -100,3 +100,8 @@ export async function actionsDone(page: Page) {
   if (!(await btn.isVisible().catch(() => false))) await unfoldPanel(page);
   await btn.click();
 }
+
+/** After "Apply round": take the losses it lists off the board (the suggested ones for your legion). */
+export async function takeLosses(page: Page) {
+  await page.getByTestId('bs-losses').getByRole('button', { name: /^(Take these losses|Continue)$/ }).click();
+}

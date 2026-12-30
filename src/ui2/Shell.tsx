@@ -12,7 +12,8 @@ import { PrescienceMark } from './Markers';
 import { GuideButton } from './Refresher';
 import { RuleInfo } from './RuleInfo';
 import type { useDisplay } from './Settings';
-import type { Game } from './useGame';
+import type { ReportSection } from '../engine/battleReport';
+import type { Game, LogEntry } from './useGame';
 
 /** The head of every step: whose turn or which round (small), what to do (large), and a note. */
 export function StepTitle({ kicker, children, detail }: { kicker?: string; children: ReactNode; detail?: ReactNode }) {
@@ -109,6 +110,26 @@ export function Dock<K extends string>({ tabs, open, onOpen }: { tabs: Tab<K>[];
   );
 }
 
+/** Titled lists of table changes: a battle's result, or its line in the log. */
+export const Report = ({ sections }: { sections: ReportSection[] }) => (
+  <div className="report">
+    {sections.map((x) => (
+      <section key={x.title}>
+        <h4>{x.title}</h4>
+        <ul className="pp-list">{x.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      </section>
+    ))}
+  </div>
+);
+
+const EntryText = ({ e }: { e: LogEntry }) => (
+  <>
+    <strong>{e.headline}</strong>
+    {e.text && <div className="chron-text">{e.text}</div>}
+    {e.note && <div className="chron-note">{e.note}</div>}
+  </>
+);
+
 export function LogSheet({ game }: { game: Game }) {
   return (
     <>
@@ -123,11 +144,17 @@ export function LogSheet({ game }: { game: Game }) {
           {[...game.log].reverse().map((e) => (
             <li key={e.id}>
               <span className="chron-round">R{e.round}</span>
-              <div>
-                <strong>{e.headline}</strong>
-                {e.text && <div className="chron-text">{e.text}</div>}
-                {e.note && <div className="chron-note">{e.note}</div>}
-              </div>
+              {e.details ? (
+                <details className="chron-more">
+                  <summary>
+                    <EntryText e={e} />
+                    <span className="chron-open">What changed</span>
+                  </summary>
+                  <Report sections={e.details} />
+                </details>
+              ) : (
+                <div><EntryText e={e} /></div>
+              )}
             </li>
           ))}
         </ol>

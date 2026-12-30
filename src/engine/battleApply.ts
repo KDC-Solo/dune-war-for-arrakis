@@ -106,7 +106,8 @@ export function commitBattle(s: GameState, session: BattleSession, rng: () => nu
   let tracks = s.tracks;
   let destroyedSietch = false;
   let destroyedSietchRank = 0;
-  if (defenderWiped && def.faction === 'atreides') {
+  // Only a won battle destroys it (p27): nobody wins when both legions fall (p26).
+  if (defenderWiped && def.faction === 'atreides' && !isEmpty(session.attacker)) {
     sietches = s.sietches.map((si) =>
       si.area === def.area && !si.destroyed
         ? ((destroyedSietch = true), (destroyedSietchRank = si.rank ?? 0), { ...si, destroyed: true, revealed: true })
@@ -154,6 +155,7 @@ export function commitBattle(s: GameState, session: BattleSession, rng: () => nu
           ? ` — sietch destroyed${destroyedSietchRank > 0 ? `, supremacy +${destroyedSietchRank}` : ''}.`
           : '.'),
     );
+  else if (session.status === 'attacker_eliminated' && defenderWiped) notes.push(`Both legions at ${where} are destroyed: nobody wins.`);
   else if (session.status === 'attacker_eliminated') notes.push(`${who} attack on ${where} wiped out.`);
   else notes.push(`${who} ceased the attack on ${where}.`);
   if (session.reinforcementsUsed > 0) notes.push(`${session.reinforcementsUsed} reinforcement card(s) spent.`);

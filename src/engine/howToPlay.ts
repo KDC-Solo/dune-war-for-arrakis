@@ -171,7 +171,7 @@ const BATTLE = (m: Mode): Step[] => [
   { lead: 'Discard', text: 'Planning cards if you want: 1 more die each, the attacker first.', rule: 'hand-discards' },
   { lead: 'Roll', text: '1 Combat die per unit, 1 per discarded card, plus the rank for the defender of a sietch or settlement. Never more than 6. Leaders add no dice.', rule: 'battle-dice' },
   { lead: 'Read the dice:', text: 'a sword is 1 hit and a shield stops 1 hit. A ✴ Special works only through a Leader, 1 each: a Naib or Bashar makes it 1 hit, a Named Leader does what the card says. Each Fedaykin or Sardaukar cancels 1 enemy shield.' },
-  { lead: 'Take the hits:', text: 'for each, remove a Regular, turn an Elite, Fedaykin or Sardaukar into a Regular, or remove a Leader.', ...(m === 'mahdi' ? { rule: 'harkonnen-hits' as const } : {}) },
+  { lead: 'Take the hits:', text: 'for each, remove a Regular, turn an Elite, Fedaykin or Sardaukar into a Regular, or remove a Leader. You choose for your own legion.', rule: 'taking-hits' },
   { lead: 'Go on or stop:', text: `the attacker may stop. Going on against a settlement or sietch costs the attacker 1 hit first${m === 'mahdi' ? ' (not the Harkonnen, in solo)' : ''}. Then the defender may retreat${m === 'mahdi' ? ', but the Harkonnen never do' : ''}.`, rule: m === 'mahdi' ? 'retreat-solo' : 'muad-retreat' },
   { lead: 'Won?', text: 'You may move the whole legion in. That is what destroys a settlement or sietch.', rule: 'undefended' },
 ];

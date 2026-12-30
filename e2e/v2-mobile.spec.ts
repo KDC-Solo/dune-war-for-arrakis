@@ -6,7 +6,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newGameState } from '../src/engine/newGame';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
-import { openNewGame, completeSetupFlow, harkonnenTurn, actionsDone } from './helpers';
+import { openNewGame, completeSetupFlow, harkonnenTurn, actionsDone, takeLosses } from './helpers';
 
 // Track-milestone alerts (supremacy / prescience steps) pop up mid-flow; acknowledge them
 // whenever they get in the way, as a player at the table would.
@@ -119,6 +119,7 @@ test('mobile: area sheet and battle screen work by tap and fit the phone', async
   await expectNoSidewaysScroll(page, 'battle screen');
   await bs.locator('.bs-rollrow.harkonnen').getByRole('button', { name: 'Swords +1' }).click();
   await bs.getByRole('button', { name: 'Apply round' }).click();
+  await takeLosses(page);
   const done = bs.getByRole('button', { name: 'Apply to the game' });
   const apply = bs.getByRole('button', { name: 'Apply round' });
   await expect(done.or(apply).first()).toBeVisible();

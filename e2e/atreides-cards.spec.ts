@@ -4,7 +4,7 @@
 // app computed. Glowing areas are read from the map (data-glow) to check where each card may act.
 
 import { test, expect, type Page } from '@playwright/test';
-import { openSheet } from './helpers';
+import { openSheet, takeLosses } from './helpers';
 import { newGameState } from '../src/engine/newGame';
 import type { GameState, Legion } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
@@ -564,6 +564,7 @@ test('Attack by sandriding: Windgap reaches North Pole over two wormsigns, wins 
   await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
   await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
   await bs.getByRole('button', { name: 'Apply round' }).click();
+  await takeLosses(page);
   await expect(bs).toContainText('leaves your sietch at Windgap undefended');
   await bs.getByRole('button', { name: 'Move into North Pole' }).click();
   const after = await saved(page);
@@ -586,6 +587,7 @@ test('A won attack may stay where it is: the legion keeps its sietch, the settle
   await bs.getByRole('button', { name: /Begin battle/ }).click();
   await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
   await bs.getByRole('button', { name: 'Apply round' }).click();
+  await takeLosses(page);
   await bs.getByRole('button', { name: 'Stay in Windgap' }).click();
   const after = await saved(page);
   expect(atreidesAt(after, 'windgap')!.units.regular).toBe(3);
@@ -630,6 +632,7 @@ test.describe('Closing an attack before its result is applied cancels it', () =>
     await bs.getByRole('button', { name: /Begin battle/ }).click();
     await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
     await bs.getByRole('button', { name: 'Apply round' }).click();
+    await takeLosses(page);
     await bs.getByRole('button', { name: 'Stay in Windgap' }).click();
     await expect(page.getByTestId('at-turn')).toBeHidden();
     await expect.poll(async () => (await saved(page)).atreidesDiceUsed).toBe(2);
@@ -651,6 +654,7 @@ test.describe('Closing an attack before its result is applied cancels it', () =>
     await bs.getByRole('button', { name: /Begin battle/ }).click();
     await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
     await bs.getByRole('button', { name: 'Apply round' }).click();
+    await takeLosses(page);
     await bs.locator('.bs-close').click();
     await bs.getByRole('button', { name: 'Keep fighting' }).click();
     await expect(bs.locator('.bs-round')).toHaveText('R2');

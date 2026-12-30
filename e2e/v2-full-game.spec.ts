@@ -8,7 +8,7 @@ import { emptyLegion, type GameState } from '../src/engine/state';
 import { AREAS } from '../src/engine/board';
 import { airZonesConnectedToSector } from '../src/engine/movement';
 import { STORAGE_KEY } from '../src/ui/persistence';
-import { openNewGame, completeSetupFlow, harkonnenTurn, openSheet } from './helpers';
+import { openNewGame, completeSetupFlow, harkonnenTurn, openSheet, takeLosses } from './helpers';
 
 // Track-milestone alerts (supremacy / prescience steps) pop up mid-flow; acknowledge them
 // whenever they get in the way, as a player at the table would.
@@ -50,6 +50,7 @@ async function runBattle(page: Page) {
     const hk = bs.locator('.bs-rollrow.harkonnen');
     for (let j = 0; j < 6; j++) await hk.getByRole('button', { name: 'Swords +1' }).click();
     await apply.click();
+    await takeLosses(page);
   }
   await done.click();
   await expect(bs).toBeHidden();
@@ -246,6 +247,7 @@ test('v2: a ceased attack leaves both legions where they started', async ({ page
     const at = bs.locator('.bs-rollrow.atreides');
     await at.getByRole('button', { name: 'Swords +1' }).click();
     await apply.click();
+    await takeLosses(page);
   }
   await expect(bs).toContainText(/defenders hold|attackers are wiped/);
   await done.click();
@@ -371,6 +373,7 @@ test('v2: a named Atreides leader added via the area-sheet chips fights with its
   await bs.getByRole('button', { name: /Begin battle/ }).click();
   await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Specials +1' }).click();
   await bs.getByRole('button', { name: 'Apply round' }).click();
+  await takeLosses(page);
   await expect(bs.locator('.bs-col.harkonnen')).toContainText('2');
   await expect(bs.locator('.bs-col.atreides')).toContainText('4');
 });
@@ -411,6 +414,7 @@ test('v2: the Atreides can attack an adjacent Harkonnen legion — dice roll, no
   await expect(cease).toBeHidden(); // only offered from round 2 on
   await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
   await bs.getByRole('button', { name: 'Apply round' }).click();
+  await takeLosses(page);
   // Elite absorbed the hit as a downgrade? No — Harkonnen casualty priority: elite → regular.
   await expect(bs.locator('.bs-col.harkonnen')).toContainText('Reg');
   // Round 2 offers the player the choice to stop.

@@ -13,7 +13,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { newGameState } from '../src/engine/newGame';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
-import { openNewGame, completeSetupFlow, harkonnenTurn, openSheet } from './helpers';
+import { openNewGame, completeSetupFlow, harkonnenTurn, openSheet, takeLosses } from './helpers';
 import { legalMoveDestinations } from '../src/engine/moveTargets';
 import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../src/engine/planningCards';
 import { AREAS } from '../src/engine/board';
@@ -83,6 +83,7 @@ async function harkonnenDice(page: Page, cardsPlayed: { n: number }) {
         // The Atreides defenders hit hard: the bot is repelled (wiped out or ceases at ≤ half power).
         for (let j = 0; j < 6; j++) await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
         await apply.click();
+        await takeLosses(page);
       }
       await done.click();
     } else if (await confirm.isVisible().catch(() => false)) {

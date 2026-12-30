@@ -22,7 +22,7 @@ describe('rule explanations (ⓘ buttons)', () => {
 
   it('every rule entry is reachable from at least one ⓘ button in the UI', () => {
     const tipRules = new Set(HARKONNEN_TIPS.flatMap((t) => t.rules as string[]));
-    const unused = Object.keys(RULES).filter((id) => !uiSource.includes(`id="${id}"`) && !tipRules.has(id));
+    const unused = Object.keys(RULES).filter((id) => !uiSource.includes(`id="${id}"`) && !uiSource.includes(`rule="${id}"`) && !tipRules.has(id));
     expect(unused).toEqual([]);
   });
 

@@ -3,7 +3,10 @@ import {
   combatDiceCount,
   harkonnenShouldContinueAttack,
   applyHarkonnenHits,
-  applyDefaultHits,
+  applyAtreidesHits,
+  lossesMatch,
+  payToContinue,
+  continueCostDue,
   resolveBattle,
   beginBattle,
   battleRoundSetup,
@@ -94,11 +97,58 @@ describe('applyHarkonnenHits', () => {
   });
 });
 
-describe('applyDefaultHits (defender)', () => {
-  it('removes cheapest figures first (regular, then elite, then special_elite)', () => {
-    const l = leg({ faction: 'atreides', area: 'sihaya_ridge', units: { regular: 1, elite: 1, special_elite: 1 } });
-    const { legion } = applyDefaultHits(l, 2);
-    expect(legion.units).toEqual({ regular: 0, elite: 0, special_elite: 1 });
+describe('Atreides casualties (p26)', () => {
+  const at = (regular: number, elite: number, special_elite: number, leaders: Leader[] = []) =>
+    leg({ faction: 'atreides', area: 'sihaya_ridge', units: { regular, elite, special_elite }, leaders });
+  const naib: Leader = { kind: 'generic', faction: 'atreides' };
+  const paul: Leader = { kind: 'named', faction: 'atreides', name: 'Paul Atreides' };
+
+  it('a Hit turns an Elite or Fedaykin into a Regular; it does not remove the figure', () => {
+    expect(applyAtreidesHits(at(1, 1, 1), 1).units).toEqual({ regular: 2, elite: 0, special_elite: 1 });
+    expect(applyAtreidesHits(at(1, 1, 1), 2).units).toEqual({ regular: 3, elite: 0, special_elite: 0 });
+    // 3 + 1 + 1 Regulars to remove: the legion stands until the 5th Hit.
+    expect(applyAtreidesHits(at(1, 1, 1), 4).units.regular).toBe(1);
+    expect(applyAtreidesHits(at(1, 1, 1), 5).units.regular).toBe(0);
+  });
+  it('removes the Elite when no Regular figure is free (FAQ)', () => {
+    expect(applyAtreidesHits(at(1, 1, 0), 2, 0).units).toEqual({ regular: 1, elite: 0, special_elite: 0 });
+    expect(applyHarkonnenHits(leg({ units: { regular: 1, elite: 1, special_elite: 0 } }), 1, 0).legion.units).toEqual({ regular: 1, elite: 0, special_elite: 0 });
+  });
+  it('checks a loss the player chose against the Hits', () => {
+    const l = at(2, 1, 1, [naib, paul]);
+    expect(lossesMatch(l, at(0, 1, 1, [naib, paul]), 2)).toBe(true); // 2 Regulars
+    expect(lossesMatch(l, at(2, 1, 1), 2)).toBe(true); // both Leaders
+    expect(lossesMatch(l, at(3, 0, 1, [paul]), 2)).toBe(true); // Elite → Regular, Naib
+    expect(lossesMatch(l, at(2, 0, 1, [naib, paul]), 1)).toBe(false); // the Elite can't just vanish…
+    expect(lossesMatch(l, at(2, 0, 1, [naib, paul]), 2)).toBe(true); // …that is 2 Hits
+    expect(lossesMatch(l, at(2, 0, 1, [naib, paul]), 1, 0)).toBe(true); // unless no Regular is free
+    expect(lossesMatch(l, at(0, 0, 0), 5)).toBe(false);
+    expect(lossesMatch(l, at(0, 0, 0), 6)).toBe(true); // 2 + 2×2, the Leaders fall with them
+    // The suggestion always fits.
+    for (let h = 0; h < 5; h++) for (const free of [0, 1, 9]) expect(lossesMatch(l, applyAtreidesHits(l, h, free), h, free), `${h} ${free}`).toBe(true);
+  });
+  it('a battle round takes the losses the player chose, and keeps them for the log', () => {
+    const attacker = leg({ units: { regular: 6, elite: 0, special_elite: 0 } });
+    const mine = at(2, 1, 0, [naib]);
+    const s = resolveBattleRound(beginBattle({ attacker, defender: mine }), { attacker: { hits: 1, shields: 0 }, defender: { hits: 0, shields: 0 } }, at(2, 1, 0));
+    expect(s.defender.leaders).toEqual([]);
+    expect(s.losses).toHaveLength(2);
+    expect(s.losses![1]).toMatchObject({ round: 1, hits: 1, before: mine });
+  });
+  it('nobody wins when both legions are destroyed', () => {
+    const s = resolveBattleRound(beginBattle({ attacker: leg({ units: { regular: 1, elite: 0, special_elite: 0 } }), defender: at(1, 0, 0) }), { attacker: { hits: 1, shields: 0 }, defender: { hits: 1, shields: 0 } });
+    expect(s.status).toBe('attacker_eliminated');
+  });
+  it('the Hit for continuing at a settlement is paid before the dice are counted', () => {
+    let s = beginBattle({ attacker: at(4, 0, 0), defender: leg({ units: { regular: 3, elite: 0, special_elite: 0 } }), defenderSettlementRank: 2 });
+    expect(continueCostDue(s)).toBe(false);
+    s = resolveBattleRound(s, { attacker: { hits: 0, shields: 0 }, defender: { hits: 0, shields: 0 } });
+    expect(continueCostDue(s)).toBe(true);
+    s = payToContinue(s);
+    expect(battleRoundSetup(s).attackerDice).toBe(3);
+    expect(continueCostDue(s)).toBe(false);
+    s = resolveBattleRound(s, { attacker: { hits: 0, shields: 0 }, defender: { hits: 0, shields: 0 } });
+    expect(s.attacker.units.regular).toBe(3); // charged once
   });
 });
 

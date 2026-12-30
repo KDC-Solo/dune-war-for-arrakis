@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '../engine/state';
+import type { ReportSection } from '../engine/battleReport';
 import { newGameState } from '../engine/newGame';
 import { loadState, saveState } from '../ui/persistence';
 import { syncTokenPool } from '../engine/revealTokens';
@@ -23,12 +24,15 @@ export interface LogEntry {
   headline: string;
   text: string;
   note?: string;
+  /** What changed on the table, opened by tapping the line (battles). */
+  details?: ReportSection[];
 }
 
 export interface ApplyLog {
   headline: string;
   text?: string;
   note?: string;
+  details?: ReportSection[];
   /** Skip the toast/cue (e.g. silent edits). */
   quiet?: boolean;
   /** Bookkeeping that follows an action at once (turn hand-off, tank step): Undo takes it back
@@ -52,12 +56,24 @@ function isEntry(e: unknown): e is LogEntry {
   return typeof o.id === 'number' && typeof o.round === 'number' && typeof o.time === 'number' && typeof o.headline === 'string' && typeof o.text === 'string';
 }
 
+const isSection = (x: unknown): x is ReportSection => {
+  const o = x as { title?: unknown; lines?: unknown } | null;
+  return !!o && typeof o === 'object' && typeof o.title === 'string' && Array.isArray(o.lines) && o.lines.every((l) => typeof l === 'string');
+};
+/** Usable entries of a saved or imported log; details that can't be read are left out. */
+const readEntries = (list: readonly unknown[]): LogEntry[] =>
+  list.filter(isEntry).slice(-LOG_LIMIT).map((e) => {
+    if (e.details === undefined || (Array.isArray(e.details) && e.details.every(isSection))) return e;
+    const { details: _bad, ...rest } = e;
+    return rest;
+  });
+
 /** The saved chronicle (kept across reloads with the saved game); [] if missing or unreadable. */
 export function loadLog(storage: Storage | undefined = typeof localStorage === 'undefined' ? undefined : localStorage): LogEntry[] {
   try {
     const raw = storage?.getItem(LOG_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter(isEntry).slice(-LOG_LIMIT) : [];
+    return Array.isArray(parsed) ? readEntries(parsed) : [];
   } catch {
     return [];
   }
@@ -104,6 +120,7 @@ export function useGame() {
         headline: l.headline,
         text: l.text ?? '',
         note: l.note,
+        ...(l.details ? { details: l.details } : {}),
       },
     ]);
     setS(milestones(s, normalize(next)));
@@ -146,7 +163,7 @@ export function useGame() {
   const loadGame = (next: GameState, withLog: readonly unknown[] = []) => {
     editBurst.current = null;
     setPast([]);
-    const entries = withLog.filter(isEntry).slice(-LOG_LIMIT);
+    const entries = readEntries(withLog);
     nextId.current = entries.reduce((m, e) => Math.max(m, e.id), 0) + 1;
     setLog(entries);
     setS(normalize(next));

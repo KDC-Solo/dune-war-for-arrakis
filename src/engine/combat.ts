@@ -86,40 +86,49 @@ function groupSteps(steps: string[]): string[] {
  *   4. Eliminate a regular unit — but if a leader still remains and this hit would remove the
  *      last regular, eliminate that leader instead.
  * If all units are eliminated, any surviving leaders are also removed.
+ * `freeRegulars`: Regular figures left to swap in; without one the Elite is simply removed (p26).
  * Returns the resulting legion and the casualties taken.
  */
 export function applyHarkonnenHits(
   legion: Legion,
   hits: number,
+  freeRegulars = Infinity,
 ): { legion: Legion; casualties: Casualties; steps: string[] } {
   const l = cloneLegion(legion);
   const cas: Casualties = { units: 0, genericLeaders: 0, namedLeaders: 0 };
   const steps: string[] = [];
+  let free = freeRegulars;
+  const demote = (kind: 'elite' | 'special_elite', name: string) => {
+    l.units[kind]--;
+    if (free > 0) {
+      l.units.regular++;
+      free--;
+      steps.push(`Swap 1 ${name} → 1 Regular`);
+    } else {
+      cas.units++;
+      steps.push(`Remove 1 ${name} → reserve`);
+    }
+  };
 
   for (let h = 0; h < hits; h++) {
-    if (totalUnits(l.units) === 0 && l.leaders.length === 0) break; // nothing left
+    if (totalUnits(l.units) === 0) break; // nothing left
 
     if (l.leaders.length > 1) {
       steps.push(leaderStep(removeOneLeader(l.leaders, cas))); // 1. shed extra leaders
     } else if (l.units.elite > 0) {
-      l.units.elite--; // 2. elite -> regular
-      l.units.regular++;
-      steps.push('Swap 1 Elite → 1 Regular');
+      demote('elite', 'Elite'); // 2. elite -> regular
     } else if (l.units.special_elite > 0) {
-      l.units.special_elite--; // 3. sardaukar -> regular
-      l.units.regular++;
-      steps.push('Swap 1 Sardaukar → 1 Regular');
-    } else if (l.units.regular > 0) {
+      demote('special_elite', 'Sardaukar'); // 3. sardaukar -> regular
+    } else {
       // 4. remove a regular, unless a leader remains and this would clear the last regular.
       if (l.leaders.length > 0 && l.units.regular === 1) {
         steps.push(leaderStep(removeOneLeader(l.leaders, cas)));
       } else {
         l.units.regular--;
+        free++;
         cas.units++;
         steps.push('Remove 1 Regular → reserve');
       }
-    } else if (l.leaders.length > 0) {
-      steps.push(leaderStep(removeOneLeader(l.leaders, cas))); // only leaders left
     }
   }
 
@@ -131,33 +140,43 @@ export function applyHarkonnenHits(
 }
 
 /**
- * Default casualty application for a non-Harkonnen (Atreides) legion: absorb each hit by removing
- * the cheapest figure first — a regular, then downgrade an elite, then a special elite, then a
- * leader — to preserve fighting strength. The real Atreides casualties are the player's choice;
- * this is the simulation/testing default and can be overridden via `resolveBattle`.
+ * Casualties of an Atreides legion (p26). For each Hit: replace an Elite or Fedaykin with a Regular
+ * (or remove it when no Regular figure is free), remove a Regular, or remove a Leader. Which one is
+ * the Atreides player's choice; this order keeps the most dice, and Named Leaders the longest. The
+ * battle screen offers it as a suggestion, and the Muad'Dib bot plays by it.
  */
-export function applyDefaultHits(legion: Legion, hits: number): { legion: Legion; casualties: Casualties } {
-  const l = cloneLegion(legion);
-  const cas: Casualties = { units: 0, genericLeaders: 0, namedLeaders: 0 };
-  for (let h = 0; h < hits; h++) {
-    if (totalUnits(l.units) === 0 && l.leaders.length === 0) break;
-    if (l.units.regular > 0) {
-      l.units.regular--;
-      cas.units++;
-    } else if (l.units.elite > 0) {
-      l.units.elite--;
-      cas.units++;
-    } else if (l.units.special_elite > 0) {
-      l.units.special_elite--;
-      cas.units++;
-    } else {
-      removeOneLeader(l.leaders, cas);
-    }
+export function applyAtreidesHits(legion: Legion, hits: number, freeRegulars = Infinity): Legion {
+  const units = { ...legion.units };
+  let leaders = [...legion.leaders];
+  let free = freeRegulars;
+  for (let i = 0; i < hits && totalUnits(units) > 0; i++) {
+    const naib = leaders.findIndex((x) => x.kind === 'generic');
+    if (units.elite > 0 && free > 0) { units.elite--; units.regular++; free--; }
+    else if (units.special_elite > 0 && free > 0) { units.special_elite--; units.regular++; free--; }
+    else if (naib >= 0) leaders.splice(naib, 1);
+    else if (units.regular > 0 && totalUnits(units) > 1) { units.regular--; free++; }
+    else if (leaders.length > 0) leaders = leaders.slice(1);
+    else if (units.regular > 0) units.regular--;
+    else if (units.elite > 0) units.elite--;
+    else units.special_elite--;
   }
-  if (totalUnits(l.units) === 0 && l.leaders.length > 0) {
-    while (l.leaders.length > 0) removeOneLeader(l.leaders, cas);
-  }
-  return { legion: l, casualties: cas };
+  return { ...legion, units, leaders: totalUnits(units) > 0 ? leaders : [] };
+}
+
+/**
+ * Do these losses use up exactly `hits` Hits (p26)? A legion without Units also loses its Leaders,
+ * so a wiped-out legion only needs enough Hits for its Units.
+ */
+export function lossesMatch(before: Legion, after: Legion, hits: number, freeRegulars = Infinity): boolean {
+  const demoted = before.units.elite - after.units.elite + before.units.special_elite - after.units.special_elite;
+  const leaders = before.leaders.length - after.leaders.length;
+  // Each Elite lost was replaced by a Regular (which may have been removed too), or simply removed
+  // when no Regular was free.
+  const least = Math.max(0, Math.min(demoted, freeRegulars), after.units.regular - before.units.regular);
+  if (least > demoted) return false;
+  const cost = (swapped: number) => demoted + before.units.regular + swapped - after.units.regular;
+  if (totalUnits(after.units) === 0) return hits >= cost(least);
+  return cost(least) + leaders <= hits && hits <= cost(demoted) + leaders;
 }
 
 // ---------------------------------------------------------------------------
@@ -198,8 +217,8 @@ export interface BattleContext {
   /** First-round cap on the Harkonnen's combat dice (Battle Language: "in the first round, your
    *  opponent cannot roll more than 4 Combat dice"). */
   harkonnenRound1Cap?: number;
-  /** Override for defender casualty choice (defaults to applyDefaultHits). */
-  chooseDefenderCasualties?: (defender: Legion, hits: number) => Legion;
+  /** Regular figures off the board when the battle starts: what an Elite can be replaced with. */
+  freeRegulars?: Partial<Record<Legion['faction'], number>>;
 }
 
 export interface BattleResult {
@@ -233,6 +252,20 @@ export interface BattleSession {
   reinforcements: number;
   reinforcementsUsed: number;
   status: BattleStatus;
+  /** The Hit an Atreides attacker owes to press on at a settlement was paid for this round (index). */
+  paidRound?: number;
+  /** What each side lost, in order, for the table instructions and the log. */
+  losses?: BattleLoss[];
+}
+
+/** One side's casualties at one moment of a battle. */
+export interface BattleLoss {
+  round: number;
+  /** The combat roll, or the price of attacking a settlement for another round. */
+  why: 'roll' | 'continue';
+  hits: number;
+  before: Legion;
+  after: Legion;
 }
 
 /** Dice each side rolls in the upcoming round (plus what the Harkonnen are spending). */
@@ -249,8 +282,9 @@ export interface RoundSetup {
 
 /** Outcome once the defender is eliminated: 'attacker_won', etc. (the cease check runs each round). */
 function evalStatus(attacker: Legion, defender: Legion): BattleStatus {
-  if (eliminated(defender)) return 'attacker_won';
+  // "If both Legions are destroyed, nobody wins the battle" (p26).
   if (eliminated(attacker)) return 'attacker_eliminated';
+  if (eliminated(defender)) return 'attacker_won';
   // The auto-cease criterion is Mahdi AI behavior: it only governs HARKONNEN attacks. A player
   // (Atreides) attacker decides each round whether to continue — see `ceaseAttack`.
   if (attacker.faction === 'harkonnen' && !harkonnenShouldContinueAttack(attacker, defender)) {
@@ -259,9 +293,52 @@ function evalStatus(attacker: Legion, defender: Legion): BattleStatus {
   return 'ongoing';
 }
 
-/** Apply hits with the right casualty rule for the legion's faction. */
-function applyHitsFor(legion: Legion, hits: number): { legion: Legion; casualties: Casualties } {
-  return legion.faction === 'harkonnen' ? applyHarkonnenHits(legion, hits) : applyDefaultHits(legion, hits);
+/** The losses `hits` cause: the Harkonnen priority (p41), or a suggestion for the Atreides player. */
+export function suggestedLosses(legion: Legion, hits: number, freeRegulars = Infinity): Legion {
+  return legion.faction === 'harkonnen' ? applyHarkonnenHits(legion, hits, freeRegulars).legion : applyAtreidesHits(legion, hits, freeRegulars);
+}
+
+/** Regular figures off the board right now, for one side of a battle. */
+export function freeRegularsNow(session: BattleSession, faction: Legion['faction']): number {
+  const start = session.ctx.freeRegulars?.[faction];
+  if (start === undefined) return Infinity;
+  const [was, now] = session.ctx.attacker.faction === faction ? [session.ctx.attacker, session.attacker] : [session.ctx.defender, session.defender];
+  return Math.max(0, start + was.units.regular - now.units.regular);
+}
+const lossesFor = (session: BattleSession, l: Legion, hits: number) => suggestedLosses(l, hits, freeRegularsNow(session, l.faction));
+
+/**
+ * Attacking a defended settlement, the attacker pays 1 Hit to CONTINUE the battle, before every
+ * round after the first (ceasing instead costs nothing). Solo exception (p41): "The Harkonnens do
+ * not need to take 1 Hit to continue the battle when attacking a Sietch when playing solo" — so
+ * only an Atreides attacker ever pays.
+ */
+export function continueCostDue(session: BattleSession): boolean {
+  return (
+    session.status === 'ongoing' && !!session.ctx.defenderSettlementRank && session.rounds > 0 &&
+    session.ctx.attacker.faction === 'atreides' && session.paidRound !== session.rounds
+  );
+}
+
+/** Take that Hit. `survivors`: what the player keeps (the suggested losses otherwise). */
+export function payToContinue(session: BattleSession, survivors?: Legion): BattleSession {
+  if (!continueCostDue(session)) return session;
+  const attacker = survivors ?? lossesFor(session, session.attacker, 1);
+  return {
+    ...session,
+    attacker,
+    paidRound: session.rounds,
+    losses: [...(session.losses ?? []), { round: session.rounds + 1, why: 'continue', hits: 1, before: session.attacker, after: attacker }],
+    status: evalStatus(attacker, session.defender),
+  };
+}
+
+/** The Hits that get through each side's shields. */
+export function roundHits(r: RollOutcome): { onAttacker: number; onDefender: number } {
+  return {
+    onAttacker: Math.max(0, r.defender.hits - r.attacker.shields),
+    onDefender: Math.max(0, r.attacker.hits - r.defender.shields),
+  };
 }
 
 /** The (player) attacker chooses to stop: the battle ends, survivors keep their positions. */
@@ -316,41 +393,32 @@ export function battleRoundSetup(session: BattleSession): RoundSetup {
 }
 
 /**
- * Apply one round's roll (post-shield-cancellation hits per side) and return the next session.
- * No-op once the battle is over. Defender casualties default to `applyDefaultHits` (override via
- * `ctx.chooseDefenderCasualties`); the attacker takes the Harkonnen casualty priority plus the
- * +1 settlement-assault hit when continuing against a defended settlement.
+ * Apply one round's roll and return the next session. No-op once the battle is over. The Harkonnen
+ * follow their casualty priority; `survivors` is what the Atreides player chose to keep of their
+ * legion (the suggested losses otherwise). An unpaid Hit for continuing is taken first.
  */
-export function resolveBattleRound(session: BattleSession, r: RollOutcome): BattleSession {
+export function resolveBattleRound(battle: BattleSession, r: RollOutcome, survivors?: Legion): BattleSession {
+  const session = payToContinue(battle);
   if (session.status !== 'ongoing') return session;
-  const chooseDef = session.ctx.chooseDefenderCasualties ?? ((d: Legion, h: number) => applyHitsFor(d, h).legion);
   const { discards } = battleRoundSetup(session);
-
-  // Assaulting a defended settlement: the attacker pays 1 hit to CONTINUE the battle — charged
-  // at the start of every round after the first (ceasing instead costs nothing). Solo exception
-  // (rulebook p41): "The Harkonnens do not need to take 1 Hit to continue the battle when
-  // attacking a Sietch when playing solo" — so only an Atreides attacker ever pays.
-  let preAttacker = session.attacker;
-  if (session.ctx.defenderSettlementRank && session.rounds > 0 && session.ctx.attacker.faction === 'atreides') {
-    preAttacker = applyHitsFor(preAttacker, 1).legion;
-    if (eliminated(preAttacker)) {
-      return { ...session, attacker: preAttacker, rounds: session.rounds + 1, status: evalStatus(preAttacker, session.defender) };
-    }
-  }
-
-  const hitsOnDefender = Math.max(0, r.attacker.hits - r.defender.shields);
-  const hitsOnAttacker = Math.max(0, r.defender.hits - r.attacker.shields);
-
-  const defender = chooseDef(session.defender, hitsOnDefender);
-  const attacker = applyHitsFor(preAttacker, hitsOnAttacker).legion;
+  const { onAttacker, onDefender } = roundHits(r);
+  const after = (l: Legion, hits: number) => (survivors && l.faction === survivors.faction ? survivors : lossesFor(session, l, hits));
+  const attacker = after(session.attacker, onAttacker);
+  const defender = after(session.defender, onDefender);
+  const round = session.rounds + 1;
 
   return {
     ...session,
     attacker,
     defender,
-    rounds: session.rounds + 1,
+    rounds: round,
     reinforcements: session.reinforcements - discards,
     reinforcementsUsed: session.reinforcementsUsed + discards,
+    losses: [
+      ...(session.losses ?? []),
+      { round, why: 'roll', hits: onAttacker, before: session.attacker, after: attacker },
+      { round, why: 'roll', hits: onDefender, before: session.defender, after: defender },
+    ],
     status: evalStatus(attacker, defender),
   };
 }
@@ -378,7 +446,9 @@ interface RollOutcome {
  */
 export function resolveBattle(ctx: BattleContext, roll: DiceProvider): BattleResult {
   let session = beginBattle(ctx);
-  while (session.status === 'ongoing') {
+  for (;;) {
+    session = payToContinue(session);
+    if (session.status !== 'ongoing') break;
     const setup = battleRoundSetup(session);
     const r = roll(session.rounds, setup.attackerDice, setup.defenderDice);
     session = resolveBattleRound(session, r);

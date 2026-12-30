@@ -7,7 +7,7 @@ import { airZonesConnectedToSector, harkonnenNeighbors } from '../src/engine/mov
 import { newGameState } from '../src/engine/newGame';
 import type { GameState } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
-import { openSheet } from './helpers';
+import { openSheet, takeLosses } from './helpers';
 
 const DAY = 24 * 60 * 60 * 1000;
 const game = (edit: (s: GameState) => void = () => {}): GameState => {
@@ -116,8 +116,13 @@ test('you can retreat after a round when the Harkonnen attack', async ({ page })
   await expect(page.getByTestId('bs-retreat-open')).toHaveCount(0); // not before a round is fought
   await page.getByLabel('Swords +1').first().click();
   await page.getByRole('button', { name: 'Apply round' }).click();
+  await takeLosses(page);
   await page.getByTestId('bs-retreat-open').click();
   await page.getByTestId('bs-retreat').locator('.at-tools button').first().click();
+  // Everything that moves is listed before it is applied.
+  await expect(page.getByTestId('bs-retreat-plan')).toContainText('You: move 2 Regulars from Gara Kulon to');
+  await expect(page.getByTestId('bs-retreat-plan')).toContainText('Remove the destroyed sietch from Gara Kulon.');
+  await page.getByTestId('bs-retreat-plan').getByRole('button', { name: 'Retreat' }).click();
   const s = await saved(page);
   expect(s.legions.find((l) => l.faction === 'harkonnen')?.area).toBe('gara_kulon');
   expect(s.legions.find((l) => l.faction === 'atreides')?.units.regular).toBe(2);
@@ -150,6 +155,7 @@ test('closing a Harkonnen battle keeps their attack to resolve, and their ornith
   await page.getByRole('button', { name: /Begin battle/ }).click();
   await page.getByLabel('Swords +1').first().click();
   await page.getByRole('button', { name: 'Apply round' }).click();
+  await takeLosses(page);
   await page.getByRole('button', { name: 'Apply to the game' }).click();
   await expect(page.locator('.dc-battle')).toHaveCount(0);
   const s = await saved(page);
@@ -190,6 +196,7 @@ test('a card that orders an attack waits until it is fought: the Emperor joins, 
   await bs.getByRole('button', { name: /Begin battle/ }).click();
   await page.getByLabel('Swords +1').first().click();
   await bs.getByRole('button', { name: 'Apply round' }).click();
+  await takeLosses(page);
   await bs.getByRole('button', { name: 'Apply to the game' }).click();
   await expect(fight).toHaveCount(0);
   await expect(page.locator('.mentat-play')).toContainText('Card 2 of 2');
@@ -198,4 +205,67 @@ test('a card that orders an attack waits until it is fought: the Emperor joins, 
   const legion = s.legions.find((l) => l.area === 'hobars_gap')!;
   expect(legion.faction).toBe('harkonnen');
   expect(legion.leaders.map((l) => l.name)).toContain('Emperor Shaddam IV');
+});
+
+test('a battle says what to change on the table, you choose your losses, and the log keeps it', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await open(page, game((s) => {
+    s.actionTurn = 'harkonnen';
+    s.targetSietchId = 'gara_kulon';
+    s.harvestingSector = 's3';
+    s.sandworms = [];
+    s.wormsigns = [];
+    s.sietches = s.sietches.map((x) => (x.area === 'gara_kulon' ? { ...x, revealed: true, rank: 2 } : x));
+    s.legions = [
+      { faction: 'harkonnen', area: 's1_11', units: { regular: 2, elite: 3, special_elite: 1 }, deploymentTokens: 0, leaders: [{ kind: 'generic', faction: 'harkonnen' }] },
+      { faction: 'atreides', area: 'gara_kulon', units: { regular: 1, elite: 1, special_elite: 0 }, deploymentTokens: 0, leaders: [{ kind: 'named', faction: 'atreides', name: 'Stilgar' }] },
+    ];
+  }));
+  await page.locator('.g-dice').getByRole('button', { name: 'Strategy' }).click();
+  await page.locator('.dc-battle').click();
+  await page.getByRole('button', { name: /Begin battle/ }).click();
+  const bs = page.locator('.battle-screen');
+  const hk = bs.locator('.bs-rollrow.harkonnen');
+  const at = bs.locator('.bs-rollrow.atreides');
+  await hk.getByRole('button', { name: 'Swords +1' }).click();
+  await at.getByRole('button', { name: 'Swords +1' }).click();
+  await bs.getByRole('button', { name: 'Apply round' }).click();
+  const losses = page.getByTestId('bs-losses');
+  await expect(losses).toContainText('Harkonnen, 1 Hit: replace 1 Elite with 1 Regular in');
+  // An Elite hit once becomes a Regular; it does not leave the board.
+  await expect(losses).toContainText('Replace 1 Elite with 1 Regular in Gara Kulon.');
+  // A mistyped die: back, and nothing was applied.
+  await losses.getByRole('button', { name: /Change the dice/ }).click();
+  await expect(bs.locator('.bs-col.atreides')).toContainText('1 Elite');
+  await bs.getByRole('button', { name: 'Apply round' }).click();
+  // Lose the Regular instead. Only exactly 1 Hit is accepted.
+  await losses.getByRole('button', { name: 'Choose others' }).click();
+  await losses.getByRole('button', { name: 'Elite +1', exact: true }).click();
+  await expect(losses.getByRole('button', { name: 'Take these losses' })).toBeDisabled();
+  await losses.getByRole('button', { name: 'Regular −1', exact: true }).click();
+  await losses.getByRole('button', { name: 'Regular −1', exact: true }).click();
+  await losses.getByRole('button', { name: 'Take these losses' }).click();
+  await expect(bs.locator('.bs-col.atreides')).toContainText('1 Elite');
+  await expect(bs.locator('.bs-col.atreides')).not.toContainText('Regular');
+
+  for (let i = 0; i < 3; i++) await hk.getByRole('button', { name: 'Swords +1' }).click();
+  await bs.getByRole('button', { name: 'Apply round' }).click();
+  await takeLosses(page);
+  const out = page.getByTestId('bs-outcome');
+  await expect(out).toContainText('Harkonnen: move');
+  await expect(out).toContainText('Remove the destroyed sietch from Gara Kulon.');
+  const target = /New Target Sietch: ([^.]+)\./.exec(await out.innerText())![1];
+  await out.getByRole('button', { name: 'Apply to the game' }).click();
+
+  // The log line opens to the same list, also after a reload.
+  await page.reload();
+  await page.getByRole('button', { name: /Continue|Back to the game|Carry on/ }).first().click({ timeout: 2000 }).catch(() => {});
+  await openSheet(page, 'Log');
+  const line = page.locator('.chron-more').first();
+  await expect(line.locator('.report')).toBeHidden();
+  await line.locator('summary').click();
+  await expect(line.locator('.report')).toContainText('Round 1');
+  await expect(line.locator('.report')).toContainText('Atreides, 1 Hit: remove 1 Regular from Gara Kulon.');
+  await expect(line.locator('.report')).toContainText(`New Target Sietch: ${target}.`);
+  await page.screenshot({ path: 'test-results/log-battle.png' });
 });

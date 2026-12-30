@@ -10,7 +10,7 @@
 
 import { ADJACENCY, AREAS, AREA_IDS } from '../board';
 import { ATREIDES_UNIT_TOTALS } from '../figureBudget';
-import { applyHarkonnenHits, harkonnenShouldContinueAttack, type BattleSession } from '../combat';
+import { applyAtreidesHits, applyHarkonnenHits, harkonnenShouldContinueAttack, type BattleSession } from '../combat';
 import { commitBattle } from '../battleApply';
 import { resolveCombatRoll, withSurprise, type RawRoll } from '../combatRoll';
 import { combatDiceDiscardBanned } from '../imperiumBans';
@@ -23,6 +23,7 @@ import { isStormVulnerable } from '../storms';
 import { takeTestingStation, gameOutcome } from '../victory';
 import { atreidesLeaderByName } from '../atreidesLeaders';
 import { atreidesDiceLeft } from '../atreidesTurn';
+import { mulberry32, type Rng } from '../rng';
 import { emptyLegion, unitCount, type ActionResult, type Faction, type GameState, type Legion, type UnitType } from '../state';
 
 /** The numbers v0.2 marks as unplaytested guesses, plus its difficulty switches. */
@@ -85,16 +86,7 @@ export const COMPONENTS_V1: Components = {
   objectives: [[3, 5, 10], [3, 10, 5], [5, 3, 10], [5, 10, 3], [10, 3, 5], [10, 5, 3]],
 };
 
-export type Rng = () => number;
-export function mulberry32(seed: number): Rng {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { mulberry32, type Rng };
 
 // --- Board reading ---------------------------------------------------------------------------
 
@@ -366,26 +358,6 @@ export class Table {
     return r;
   }
 
-  /** Casualties by v0.2: Elite, Fedaykin (if a Regular is free), Naib, Regulars to the last Unit, Named Leaders, the rest. */
-  atreidesHits(l: Legion, hits: number, freeRegulars: number): Legion {
-    const units = { ...l.units };
-    let leaders = [...l.leaders];
-    let free = freeRegulars;
-    const total = () => units.regular + units.elite + units.special_elite;
-    for (let i = 0; i < hits && total() > 0; i++) {
-      const naib = leaders.findIndex((x) => x.kind === 'generic');
-      if (units.elite > 0 && free > 0) { units.elite--; units.regular++; free--; }
-      else if (units.special_elite > 0 && free > 0) { units.special_elite--; units.regular++; free--; }
-      else if (naib >= 0) leaders.splice(naib, 1);
-      else if (units.regular > 0 && total() > 1) { units.regular--; free++; }
-      else if (leaders.length > 0) leaders = leaders.slice(1);
-      else if (units.regular > 0) units.regular--;
-      else if (units.elite > 0) units.elite--;
-      else units.special_elite--;
-    }
-    return { ...l, units, leaders: total() > 0 ? leaders : [] };
-  }
-
   /** Fight a whole battle by the two-player rules. The attacker always pays 1 Hit to press on at a Settlement. */
   battle(f: Faction, from: string, to: string, o: BattleOpts = {}): BattleOutcome {
     const df = other(f);
@@ -416,7 +388,7 @@ export class Table {
     for (let r = 0; r < 20 && unitCount(D) > 0 && unitCount(A) > 0; r++) {
       if (r > 0) {
         // Continue? The Harkonnen use the Mahdi's rule; the bot must survive the cost and still match.
-        const cost = inSettlement ? (f === 'harkonnen' ? applyHarkonnenHits(A, 1).legion : this.atreidesHits(A, 1, this.unitsFree().regular)) : A;
+        const cost = inSettlement ? (f === 'harkonnen' ? applyHarkonnenHits(A, 1).legion : applyAtreidesHits(A, 1, this.unitsFree().regular)) : A;
         if (unitCount(cost) === 0) break;
         const goes = f === 'harkonnen'
           ? this.ask({ kind: 'yesno', area: to, text: inSettlement ? 'Keep attacking? It costs you 1 Hit first.' : 'Keep attacking?', yes: 'Attack again', no: 'Cease the attack' }, () => harkonnenShouldContinueAttack(cost, D))
@@ -508,7 +480,8 @@ export class Table {
     const cheapest = applyHarkonnenHits(l, n).legion;
     return n === 0 || unitCount(l) === 0 ? cheapest : this.ask({ kind: 'losses', legion: l, hits: n, suggested: cheapest, why: 'battle' }, () => cheapest);
   }
-  botLosses(l: Legion, n: number): Legion { return this.atreidesHits(l, n, this.unitsFree().regular); }
+  /** Casualties by v0.2: Elite, Fedaykin (if a Regular is free), Naib, Regulars to the last Unit, Named Leaders, the rest. */
+  botLosses(l: Legion, n: number): Legion { return applyAtreidesHits(l, n, this.unitsFree().regular); }
   /** Where a beaten defender can go (rulebook p26). */
   retreatAreas(from: string, f: Faction): string[] {
     return (ADJACENCY[from] ?? []).filter((a) => !at(this.s, 'harkonnen', a) && !at(this.s, 'atreides', a) && !this.s.sandworms.some((w) => w.area === a)

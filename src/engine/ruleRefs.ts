@@ -135,7 +135,7 @@ export const RULES = {
   'continue-hit': {
     title: 'Paying 1 hit to continue',
     body:
-      'Attacking a defended settlement, the attacker must take 1 hit at the end of each round to keep fighting — or cease. Solo exception: the Harkonnen never pay this when attacking a sietch.',
+      'Attacking a defended settlement, the attacker must take 1 hit after each round to keep fighting, or cease. A shield left over from the roll can\'t stop it (FAQ). Solo exception: the Harkonnen never pay this when attacking a sietch.',
     source: 'Rulebook p26 — Battle Sequence step 4; p41 — Harkonnen Combat Criteria, "Important"',
   },
   advance: {
@@ -155,6 +155,12 @@ export const RULES = {
     body:
       'Harkonnen legions never retreat during a battle. They cease an attack only when, at the start of a round, their combat power is ≤ half the enemy\'s (counting individual units: Bashar 1, Regular/Named 2, Elite 3, Sardaukar 4). An attack also needs strictly more combat power to start.',
     source: 'Rulebook p39 — Combat Power; p41 — End of the Battle',
+  },
+  'taking-hits': {
+    title: 'Taking hits',
+    body:
+      'For each hit on your legion you choose one: remove 1 Regular, replace 1 Elite or Special Elite (Fedaykin, Sardaukar) with 1 Regular, or remove 1 Leader. If no Regular figure is left off the board, the Elite is simply removed. When the last unit falls, its Leaders are removed too. Units and generic Leaders can be deployed again; Named Leaders go to the Regeneration Tank. The app suggests losses that keep the most dice; "Choose others" changes them.',
+    source: 'Rulebook p26 — Remove Casualties; FAQ 3.1',
   },
   'harkonnen-hits': {
     title: 'Harkonnen casualties',
