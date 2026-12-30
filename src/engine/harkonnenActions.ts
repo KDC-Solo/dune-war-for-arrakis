@@ -8,7 +8,7 @@
 
 import { terrainOf } from "./boardChanges";
 import type { GameState, Legion, UnitType, ActionResult } from "./state";
-import { combatPower } from "./combatPower";
+import { combatPower, fineCombatPower, outmatches } from "./combatPower";
 import { unitCount } from "./state";
 import {
   harkonnenAreAdjacent,
@@ -19,6 +19,8 @@ import {
 } from "./movement";
 import { AREAS } from "./board";
 import { stackingLimit } from "./imperiumBans";
+import { applyHarkonnenAction } from "./applyAction";
+import { ornithopterUsed } from "./vehiclePlacement";
 
 // ---------------------------------------------------------------------------
 // State accessors
@@ -57,6 +59,20 @@ export function blockedForHarkonnen(s: GameState): (area: string) => boolean {
     enemy.has(area) || settlements.has(area) || worms.has(area);
 }
 
+/**
+ * Whether the Harkonnen follow the solo rules to the letter (p38–41): Hard, and the fan-made
+ * opponents above it. Easy and Normal move 1 legion per die, never fly to move, take one House
+ * effect instead of both, and don't break Combat Power ties.
+ */
+export function byBook(s: GameState): boolean {
+  return s.harkonnenLevel !== "normal" && s.harkonnenLevel !== "recruit";
+}
+
+/** "Must possess a Combat Power greater than" the defender (p39). */
+function beats(s: GameState, a: Legion, d: Legion): boolean {
+  return byBook(s) ? outmatches(a, d) : combatPower(a) > combatPower(d);
+}
+
 function leaderRank(l: Legion): number {
   return l.leaders.some((x) => x.kind === "named") ? 1 : 0;
 }
@@ -90,6 +106,21 @@ export interface DeployPlacement {
   leader: string | null;
 }
 
+/** One legion's move. `ornithopter`: it flies (troop transport), which removes the ornithopter. */
+export interface MoveLeg {
+  legion: string;
+  path: string[];
+  ornithopter?: boolean;
+}
+export type MoveAction = { kind: "move"; /** The die's other legion, moved after this one. */ also?: MoveLeg[] } & MoveLeg;
+
+/** Every legion a move action moves, in order. */
+export function moveLegs(a: MoveAction): MoveLeg[] {
+  return [{ legion: a.legion, path: a.path, ...(a.ornithopter ? { ornithopter: true } : {}) }, ...(a.also ?? [])];
+}
+export const legFrom = (m: MoveLeg) => m.path[0];
+export const legTo = (m: MoveLeg) => m.path[m.path.length - 1];
+
 export type HarkonnenAction =
   | {
       kind: "attack_sietch";
@@ -98,11 +129,12 @@ export type HarkonnenAction =
       useOrnithopter: boolean;
     }
   | { kind: "attack_legion"; attacker: string; defender: string }
-  | { kind: "move"; legion: string; path: string[] }
+  | MoveAction
   | { kind: "deploy"; placements: DeployPlacement[] }
   | { kind: "mentat" } // draw 2 planning cards (alternating Harkonnen/Corrino) and play immediately
   | { kind: "house_replace"; legion: string; count: number } // replace `count` regulars with elites
   | { kind: "house_place_vehicles" } // place 1 harvester + 1 ornithopter (per vehicle rules)
+  | { kind: "house_both"; swaps: { area: string; count: number }[] } // both House effects, top one first (p40)
   | { kind: "none"; reason: string };
 
 // ---------------------------------------------------------------------------
@@ -134,10 +166,9 @@ export function selectSietchAttack(
   const options: SietchAttackOption[] = [];
 
   for (const attacker of attackers) {
-    const transport = canTroopTransport(
-      AREAS[attacker.area].sector,
-      ornithopterZones(s),
-    );
+    const transport =
+      canTroopTransport(AREAS[attacker.area].sector, ornithopterZones(s)) &&
+      !(byBook(s) && ornithopterUsed(s));
     for (const si of s.sietches) {
       if (si.destroyed) continue;
       const adjacent = harkonnenAreAdjacent(attacker.area, si.area);
@@ -147,7 +178,7 @@ export function selectSietchAttack(
       if (!reachable) continue;
       const defender = sietchDefender(s, si.area);
       const cpDiff = combatPower(attacker) - combatPower(defender);
-      if (cpDiff <= 0) continue; // attacker must be strictly stronger
+      if (!beats(s, attacker, defender)) continue; // attacker must be strictly stronger
       options.push({
         attacker,
         sietchArea: si.area,
@@ -201,7 +232,7 @@ export function selectLegionAttack(
     const eligible = attackers.filter(
       (a) =>
         harkonnenAreAdjacent(a.area, target.area) &&
-        combatPower(a) > combatPower(target),
+        beats(s, a, target),
     );
     if (eligible.length === 0) continue;
     if (
@@ -266,7 +297,6 @@ function pickNextStep(
     allowBlockedTarget: true,
   });
   if (!isFinite(d) || d <= 0) return null;
-  const worms = new Set(s.wormsigns.map((w) => w.area));
   const hByArea = new Map(harkonnenLegions(s).map((l) => [l.area, l] as const));
   const limit = stackingLimit(s.spice.activeBans);
   // A Harkonnen legion already at the stacking limit takes no more units (p13), so its area is
@@ -276,15 +306,23 @@ function pickNextStep(
     return !!here && unitCount(here) >= limit;
   };
 
-  const cands = harkonnenNeighbors(from).filter(
+  return bestLanding(s, harkonnenNeighbors(from).filter(
     (n) =>
       n !== target && // entering the target is an attack, not a move
       !blocked(n) &&
       !full(n) &&
       harkonnenDistance(n, target, { blocked, allowBlockedTarget: true }) ===
         d - 1,
-  );
-  if (cands.length === 0) return null;
+  ));
+}
+
+/** The area to end a move in, among equally short routes, by the 5 tie-breakers (p41). */
+function bestLanding(s: GameState, areas: string[]): string | null {
+  if (areas.length === 0) return null;
+  const cands = [...areas];
+  const worms = new Set(s.wormsigns.map((w) => w.area));
+  const hByArea = new Map(harkonnenLegions(s).map((l) => [l.area, l] as const));
+  const limit = stackingLimit(s.spice.activeBans);
 
   // Tie-break key: 1. merge w/ a non-full Harkonnen legion · 2. closest to a sietch ·
   // 3. mountain · 4. plateau/minor_erg · 5. desert without wormsign.
@@ -317,15 +355,18 @@ function pickNextStep(
  * shortest impassable-ignoring path, choosing the step by the 5 tie-breakers. A legion adjacent to
  * the target is not moved unless it is also adjacent to another Harkonnen legion, in which case it
  * merges into the adjacent legion nearest the target. Returns null if no legion should move.
+ * By the book, this is the first legion `selectBookMoves` moves.
  */
-export function selectMove(s: GameState): HarkonnenAction | null {
+export function selectMove(s: GameState, opts: MoveOptions = {}): MoveAction | null {
+  if (byBook(s)) return selectBookMoves(s, 1, opts);
+  const may = (l: Legion) => (!opts.requireLeader || l.leaders.length > 0) && (!opts.pred || opts.pred(l));
   const target = effectiveTarget(s);
   if (!target) return null;
   const blocked = blockedForHarkonnen(s);
   const hAreas = new Set(harkonnenLegions(s).map((l) => l.area));
 
   const movable = harkonnenLegions(s).filter((l) => {
-    if (l.area === target || unitCount(l) === 0) return false;
+    if (l.area === target || unitCount(l) === 0 || !may(l)) return false;
     const d = harkonnenDistance(l.area, target, {
       blocked,
       allowBlockedTarget: true,
@@ -359,6 +400,99 @@ export function selectMove(s: GameState): HarkonnenAction | null {
     }
     const next = pickNextStep(s, chosen.area, target);
     if (next) return { kind: "move", legion: chosen.area, path: [chosen.area, next] };
+  }
+  return null;
+}
+
+export interface MoveOptions {
+  /** Leadership moves only legions with 1+ Leaders (p39). */
+  requireLeader?: boolean;
+  /** Only these legions may move (cards and leader specials). */
+  pred?: (l: Legion) => boolean;
+  /** No troop transport (an effect that says "to an adjacent Area"). */
+  onFoot?: boolean;
+}
+
+/**
+ * The Harkonnen Movement Criteria to the letter (p40–41), for up to `n` different legions:
+ *  - only legions with more Combat Power than the Target Sietch's defenders march; if none has, a
+ *    temporary Target Sietch is used for the whole turn (closest to the real one, then highest rank);
+ *  - one at a time, closest to the target first, then highest Combat Power, along the shortest path;
+ *  - a legion flies (2 areas) when that brings it closer than walking: 1 ornithopter a turn;
+ *  - legions next to the target only move to merge there into a stronger legion.
+ */
+export function selectBookMoves(s: GameState, n: number, opts: MoveOptions = {}): MoveAction | null {
+  if (!s.targetSietchId) return null;
+  const real = s.targetSietchId;
+  const may = (l: Legion) =>
+    unitCount(l) > 0 && (!opts.requireLeader || l.leaders.length > 0) && (!opts.pred || opts.pred(l));
+  const strong = (l: Legion, sietch: string) => may(l) && outmatches(l, sietchDefender(s, sietch));
+  const target = s.sietches
+    .filter((si) => !si.destroyed && harkonnenLegions(s).some((l) => strong(l, si.area)))
+    .map((si) => si.area)
+    .sort(
+      (a, b) =>
+        harkonnenDistance(a, real) - harkonnenDistance(b, real) || sietchRank(s, b) - sietchRank(s, a) || a.localeCompare(b),
+    )[0];
+  if (!target) return null;
+
+  const legs: MoveLeg[] = [];
+  const still = new Set<string>(); // areas whose figures already moved, or hold a fresh garrison
+  let cur = s;
+  while (legs.length < n) {
+    const leg = nextBookMove(cur, target, (l) => strong(l, target) && !still.has(l.area), !!opts.onFoot);
+    if (!leg) break;
+    legs.push(leg);
+    const held = (st: GameState, a: string) => (legionAt(st, a, "harkonnen") ? unitCount(legionAt(st, a, "harkonnen")!) : 0);
+    const next = applyHarkonnenAction(cur, { kind: "move", ...leg }).state;
+    still.add(legTo(leg));
+    // Figures left behind may move as the second legion (p22); a garrison placed just now may not.
+    if (held(next, legTo(leg)) - held(cur, legTo(leg)) === held(cur, legFrom(leg))) still.add(legFrom(leg));
+    cur = next;
+  }
+  if (legs.length === 0) return null;
+  return { kind: "move", ...legs[0], ...(legs.length > 1 ? { also: legs.slice(1) } : {}) };
+}
+
+function nextBookMove(s: GameState, target: string, may: (l: Legion) => boolean, onFoot: boolean): MoveLeg | null {
+  const blocked = blockedForHarkonnen(s);
+  const dist = (a: string) => harkonnenDistance(a, target, { blocked, allowBlockedTarget: true });
+  const limit = stackingLimit(s.spice.activeBans);
+  const at = (a: string) => legionAt(s, a, "harkonnen");
+  const room = (a: string) => !at(a) || unitCount(at(a)!) < limit;
+  const ordered = harkonnenLegions(s)
+    .filter((l) => l.area !== target && may(l))
+    .sort(
+      (a, b) =>
+        // Infinity - Infinity is NaN: two legions cut off by land tie on distance.
+        (dist(a.area) === dist(b.area) ? 0 : dist(a.area) - dist(b.area)) ||
+        combatPower(b) - combatPower(a) ||
+        fineCombatPower(b) - fineCombatPower(a) ||
+        a.area.localeCompare(b.area),
+    );
+  for (const l of ordered) {
+    const from = l.area;
+    if (harkonnenAreAdjacent(from, target)) {
+      const merged = harkonnenNeighbors(from)
+        .filter((n) => at(n) && n !== target && harkonnenAreAdjacent(n, target) && room(n))
+        .map((n) => ({ n, legion: legionAt(applyHarkonnenAction(s, { kind: "move", legion: from, path: [from, n] }).state, n, "harkonnen")! }))
+        .filter((m) => outmatches(m.legion, l) && outmatches(m.legion, at(m.n)!))
+        .sort((a, b) => (outmatches(a.legion, b.legion) ? -1 : outmatches(b.legion, a.legion) ? 1 : a.n.localeCompare(b.n)));
+      if (merged.length > 0) return { legion: from, path: [from, merged[0].n] };
+      continue;
+    }
+    const step = pickNextStep(s, from, target);
+    const walked = step ? dist(step) : dist(from);
+    if (!onFoot && !ornithopterUsed(s) && canTroopTransport(AREAS[from].sector, ornithopterZones(s))) {
+      // The flight jumps whatever is in between; only the landing area must be free (p23).
+      const landings = [...new Set(harkonnenNeighbors(from).flatMap((m) => harkonnenNeighbors(m)))].filter(
+        (a) => a !== from && a !== target && !blocked(a) && room(a) && dist(a) < walked,
+      );
+      const best = Math.min(...landings.map(dist));
+      const land = bestLanding(s, landings.filter((a) => dist(a) === best));
+      if (land) return { legion: from, path: [from, land], ornithopter: true };
+    }
+    if (step) return { legion: from, path: [from, step] };
   }
   return null;
 }
@@ -498,9 +632,11 @@ export function resolveLeadershipOrStrategy(
   return (
     selectSietchAttack(s, requireLeader) ??
     selectLegionAttack(s, requireLeader) ??
-    selectMove(s) ?? {
+    (byBook(s) ? selectBookMoves(s, 2, { requireLeader }) : selectMove(s, { requireLeader })) ?? {
       kind: "none",
-      reason: "no sietch/legion attack and no move available",
+      reason: requireLeader
+        ? "no legion with a Leader can attack or move closer to a sietch it could take"
+        : "no legion can attack or move closer to a sietch it could take",
     }
   );
 }
@@ -541,6 +677,8 @@ function distanceToNearestSietch(
  * priority — closest to a sietch, then highest combat power relative to that sietch's defender,
  * then closest to the target sietch. If no replacement is possible, place vehicles instead
  * (1 harvester + 1 ornithopter, per the vehicle rules).
+ * By the book: "Apply both effects … starting from the top one" (p40), and the 2 upgrades spill
+ * over to the next legion in that order.
  */
 export function resolveHouse(s: GameState): HarkonnenAction {
   const elitesAvail = s.harkonnenReserve.units.elite;
@@ -569,6 +707,16 @@ export function resolveHouse(s: GameState): HarkonnenAction {
           b.cpDiff - a.cpDiff ||
           a.targetDist - b.targetDist,
       );
+    if (byBook(s)) {
+      const swaps: { area: string; count: number }[] = [];
+      let left = Math.min(2, elitesAvail);
+      for (const { legion } of ranked) {
+        const count = Math.min(left, legion.units.regular);
+        if (count > 0) swaps.push({ area: legion.area, count });
+        left -= count;
+      }
+      return { kind: "house_both", swaps };
+    }
     const best = ranked[0];
     const count = Math.min(2, best.legion.units.regular, elitesAvail);
     return { kind: "house_replace", legion: best.legion.area, count };

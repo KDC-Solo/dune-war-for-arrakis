@@ -23,6 +23,8 @@ import {
   legionAt,
   effectiveTarget,
   selectMove,
+  byBook,
+  type MoveAction,
   selectSietchAttack,
   selectLegionAttack,
 } from "./harkonnenActions";
@@ -220,10 +222,11 @@ export function chooseLegionForLeader(
 export function recommendMove(
   s: GameState,
   pred?: (l: Legion) => boolean,
-): Extract<HarkonnenAction, { kind: "move" }> | null {
-  const st = pred ? restrictHarkonnen(s, pred) : s;
-  const a = selectMove(st);
-  return a && a.kind === "move" ? a : null;
+  onFoot = false,
+): MoveAction | null {
+  // By the book the other legions stay in view: they fill areas and are merged with.
+  if (byBook(s)) return selectMove(s, { pred, onFoot });
+  return selectMove(pred ? restrictHarkonnen(s, pred) : s);
 }
 
 /** The full LEADERSHIP-style cascade (attack sietch → attack legion → move), optionally restricted. */
@@ -236,7 +239,7 @@ export function recommendMoveOrAttack(
   return (
     selectSietchAttack(st) ??
     selectLegionAttack(st) ??
-    (opts.attackOnly ? null : selectMove(st))
+    (opts.attackOnly ? null : recommendMove(s, pred))
   );
 }
 
@@ -436,7 +439,7 @@ export function actionText(a: HarkonnenAction | null): string | null {
   if (!a) return null;
   switch (a.kind) {
     case "move":
-      return `Move the legion in ${areaLabel(a.path[0])} to ${areaLabel(a.path[a.path.length - 1])}`;
+      return `Move the legion in ${areaLabel(a.path[0])} to ${areaLabel(a.path[a.path.length - 1])}${a.ornithopter ? " by ornithopter (remove it)" : ""}`;
     case "attack_sietch":
       return `Attack the sietch in ${areaLabel(a.sietch)} with the legion in ${areaLabel(a.attacker)}${a.useOrnithopter ? " (troop transport via ornithopter)" : ""}`;
     case "attack_legion":

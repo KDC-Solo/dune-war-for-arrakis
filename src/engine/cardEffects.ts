@@ -189,7 +189,7 @@ export function moveThenAttackSteps(
   const a = recommendMoveOrAttack(s, pred);
   if (!a || !actionText(a)) return [manual(fallback)];
   if (a.kind === "attack_sietch" && a.useOrnithopter) {
-    const walk = recommendMove({ ...s, targetSietchId: a.sietch }, (l) => l.area === a.attacker);
+    const walk = recommendMove({ ...s, targetSietchId: a.sietch }, (l) => l.area === a.attacker, true);
     if (walk) {
       const to = walk.path[walk.path.length - 1];
       const near = recommendMoveOrAttack(applyHarkonnenAction(s, walk).state, (l) => l.area === to, { attackOnly: true });

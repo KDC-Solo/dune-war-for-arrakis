@@ -4,7 +4,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { newGameState } from '../src/engine/newGame';
 import { placeAreas } from '../src/engine/atreidesTurn';
-import type { GameState } from '../src/engine/state';
+import { emptyLegion, type GameState } from '../src/engine/state';
+import { AREAS } from '../src/engine/board';
+import { airZonesConnectedToSector } from '../src/engine/movement';
 import { STORAGE_KEY } from '../src/ui/persistence';
 import { openNewGame, completeSetupFlow, harkonnenTurn, openSheet } from './helpers';
 
@@ -422,23 +424,66 @@ test('v2: the Atreides can attack an adjacent Harkonnen legion — dice roll, no
   await expect(page.locator('.area-sheet')).toContainText('Harkonnen');
 });
 
-test('v2: a difficulty brain can be selected and resolves dice into directives', async ({ page }) => {
+test('v2: the difficulty setting: Hard by default, compared level by level, remembered', async ({ page }) => {
   const s = newGameState();
   s.phase = 'action_resolution';
   await seed(page, s);
   await page.goto('/');
   await openSheet(page, 'More');
-  await page.locator('.more-brain select').selectOption('baron');
+  const box = page.getByTestId('difficulty');
+  await expect(box.getByRole('radio', { name: 'Hard' })).toBeChecked();
+  await expect(page.getByTestId('difficulty-about')).toContainText('2 legions a die');
+  await page.getByTestId('difficulty-compare').locator('summary').click();
+  await expect(page.getByTestId('difficulty-compare').locator('table')).toContainText('Yes, once a turn');
+  await box.getByRole('button', { name: 'Rule: How the Harkonnen move (Hard)' }).first().click();
+  await expect(page.locator('.rule-card')).toContainText('p39–41');
+  await page.getByRole('button', { name: 'Close rule' }).click();
+  await box.getByRole('radio', { name: 'Normal' }).click();
+  await expect(page.locator('.toast2')).toContainText('Normal');
+  await page.reload();
+  await openSheet(page, 'More');
+  await expect(box.getByRole('radio', { name: 'Normal' })).toBeChecked();
+  // A fan-made opponent plays its dice too, and an older save of the setting still loads.
+  await page.getByTestId('difficulty-fan').locator('summary').click();
+  await box.getByRole('radio', { name: /Baron/ }).click();
   await expect(page.locator('.toast2')).toContainText('Baron');
   await page.locator('.sheet-veil').click({ position: { x: 10, y: 10 } });
-  // Roll a die: the Baron brain must produce a directive card like the Mahdi bot does.
   await harkonnenTurn(page);
   await page.locator('.g-dice').getByRole('button', { name: 'Strategy' }).click();
   await expect(page.locator('.directive-card')).toBeVisible();
-  // The choice persists across reloads.
+});
+
+test('v2: on Hard a Strategy die moves 2 legions, one by ornithopter; Undo takes both back; Normal moves 1', async ({ page }) => {
+  const s = newGameState();
+  s.phase = 'action_resolution';
+  s.targetSietchId = 'hobars_gap';
+  s.harvestingSector = 'central';
+  s.sietches = s.sietches.filter((x) => x.area === 'hobars_gap');
+  s.wormsigns = [];
+  const hk = (area: string, regular: number) => ({ ...emptyLegion('harkonnen', area), units: { regular, elite: 0, special_elite: 0 } });
+  s.legions = [hk('carthag', 4), hk('arrakeen', 5)];
+  s.vehicles = airZonesConnectedToSector(AREAS.carthag.sector).map((location) => ({ type: 'ornithopter' as const, location }));
+  const flown = s.vehicles.length;
+  await seed(page, s);
+  await page.goto('/');
+  await harkonnenTurn(page);
+  await page.locator('.g-dice').getByRole('button', { name: 'Strategy' }).click();
+  await expect(page.getByTestId('move-leg')).toHaveCount(2);
+  await expect(page.getByTestId('move-leg').filter({ hasText: 'by ornithopter' })).toHaveCount(1);
+  const board = () => page.evaluate(() => JSON.parse(localStorage.getItem('dwfa.state.v1')!)) as Promise<typeof s>;
+  await page.getByRole('button', { name: 'Confirm & apply' }).click();
+  await expect.poll(async () => (await board()).vehicles.length).toBe(flown - 1);
+  const after = await board();
+  for (const from of ['carthag', 'arrakeen']) expect(after.legions.find((l) => l.area === from)?.deploymentTokens).toBe(2);
+  await openSheet(page, 'Log');
+  await page.getByRole('button', { name: /Undo last/ }).click();
+  await expect.poll(async () => (await board()).legions.map((l) => l.area).sort()).toEqual(['arrakeen', 'carthag']);
+  expect((await board()).vehicles).toHaveLength(flown);
+  await page.evaluate(() => localStorage.setItem('dwfa.aiBrain', 'normal'));
   await page.reload();
-  await openSheet(page, 'More');
-  await expect(page.locator('.more-brain select')).toHaveValue('baron');
+  await harkonnenTurn(page);
+  await page.locator('.g-dice').getByRole('button', { name: 'Strategy' }).click();
+  await expect(page.getByTestId('move-leg')).toHaveCount(1);
 });
 
 test('v2: the More sheet lists tips for beating the Harkonnen, each with its rules', async ({ page }) => {

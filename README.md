@@ -97,8 +97,9 @@ install it to your phone/tablet home screen and it works offline at the table.
   House) via the solo priority cascade, shortest‑path movement with all tie‑breakers, stacking
   limits (CHOAM ban aware), the "cease attack" rule, deployment, vehicle placement, and
   planning‑card / named‑leader special abilities.
-- **Five Harkonnen opponents** — the official Mahdi bot, or four human-like difficulty levels:
-  Recruit, Bashar, Baron and Mentat.
+- **Three difficulty levels** — Easy, Normal and Hard, with an in‑app comparison. Hard is the official
+  Mahdi solo rules to the letter: 2 legions a die, ornithopter moves, both House effects. Three
+  fan‑made opponents (Bashar, Baron, Mentat) choose for themselves.
 - **ⓘ rule buttons** — wherever the app blocks or limits something, a button explains the rule and
   gives its rulebook page.
 - **Both victory paths** — the Harkonnen supremacy track *and* the Atreides Secret Objective:

@@ -257,6 +257,9 @@ export interface BrainPlan {
 // Aggregate game state
 // ---------------------------------------------------------------------------
 
+/** 'recruit' = Easy, 'normal' = Normal, 'mahdi' = Hard (the rulebook); the rest are fan-made. */
+export type HarkonnenLevel = 'recruit' | 'normal' | 'mahdi' | 'bashar' | 'baron' | 'mentat';
+
 export interface GameState {
   /** Set only in a Muad'Dib game (the player is the Harkonnen): the bot's own pieces and the turn
    *  being worked through (muaddib/live.ts). */
@@ -327,6 +330,10 @@ export interface GameState {
    * Optional for save-compatibility.
    */
   brainPlan?: BrainPlan | null;
+  /** Who runs the Harkonnen (the difficulty setting, stamped on by the app). Missing = the rulebook. */
+  harkonnenLevel?: HarkonnenLevel;
+  /** The Harkonnen turn (round-die) that already used its 1 ornithopter (p41). */
+  ornithopterTurn?: string;
 
   // Action-die pools (counts; faces are assigned as dice are rolled/placed).
   harkonnenUnusedDice: number;

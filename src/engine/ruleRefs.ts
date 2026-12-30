@@ -204,6 +204,18 @@ export const RULES = {
       'Attacking a sietch or settlement with no defending units wins automatically — no dice are rolled. A destroyed sietch scores its rank in Supremacy; a destroyed settlement advances all prescience markers by its rank.',
     source: 'Rulebook p27 — Destroying Settlements',
   },
+  'mahdi-moves': {
+    title: 'How the Harkonnen move (Hard)',
+    body:
+      "If they can't attack, a Strategy die moves 2 different legions and a Leadership die 2 legions with a Leader. They move one at a time toward the target sietch, closest first, then highest Combat Power. Only legions with more Combat Power than its defenders march; if none has, they head for the nearest sietch they could beat, for that turn. A legion flies 2 areas when an ornithopter is available and that gets it closer, at most 1 ornithopter a turn. Legions already next to the target stay, unless they can merge into a stronger one there. They ignore impassable borders.",
+    source: 'Rulebook p17–18 — Strategy, Leadership; p39–41 — Move the Legions, Harkonnen Movement Criteria',
+  },
+  'mahdi-house': {
+    title: 'The Harkonnen House die (Hard)',
+    body:
+      'In solo play both effects are applied, top one first: replace 2 Regular Units with 2 Elites (in the legions closest to a sietch, then the strongest against its defenders), then place 1 harvester and 1 ornithopter. In a two-player game it is one or the other.',
+    source: 'Rulebook p40 — House Action (solo); p18 — House Action (Harkonnen version)',
+  },
   'troop-transport': {
     title: 'Troop transport (ornithopter)',
     body:

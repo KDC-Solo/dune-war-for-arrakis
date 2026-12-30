@@ -13,7 +13,7 @@ import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../atreidesCards';
 import { ATREIDES_FACES } from '../atreidesDice';
 import { recommendMoveOrAttack } from '../cardChoices';
 import { commitCardPlay, mentatStartDeck, otherHarkonnenDeck, resolveCardPlay, playMoreCount, type HarkonnenDeck } from '../cardEffects';
-import type { HarkonnenAction } from '../harkonnenActions';
+import { legFrom, legTo, moveLegs, type HarkonnenAction } from '../harkonnenActions';
 import { decideHarkonnenAction, ensureBrainPlan, type BrainId } from '../harkonnenBrain';
 import { CARD_DRAW_LEADERS, leaderSpecialFor, resolveLeaderSpecial, spendLeaderCard } from '../leaderEffects';
 import { applyEffectSteps } from '../effectSteps';
@@ -39,6 +39,10 @@ export interface SimOptions {
   /** false: the Harkonnen take the die the brain rolls next, instead of choosing from their pool. */
   choosesDice?: boolean;
   maxRounds?: number;
+  /** Compare the Mahdi difficulty levels: the Harkonnen play `brain` exactly as the app runs it (random
+   *  dice, its own number of legions per die, 1 Supremacy a round). Without it they are the two-player
+   *  stand-in the v0.2 thresholds were judged against. */
+  asLevel?: boolean;
 }
 export interface GameResult {
   winner: 'harkonnen' | 'atreides' | null;
@@ -56,7 +60,7 @@ const FACES: ActionResult[] = ['leadership', 'strategy', 'mentat', 'deployment',
 
 class Harkonnen {
   decks: Record<HarkonnenDeck, string[]>;
-  constructor(readonly t: Table, readonly brain: BrainId, readonly choose: boolean) {
+  constructor(readonly t: Table, readonly brain: BrainId, readonly choose: boolean, readonly asLevel = false) {
     const of = (d: HarkonnenDeck) => shuffle(HARKONNEN_PLANNING_CARDS.filter((c) => c.deck === d).flatMap((c) => Array.from({ length: c.copies ?? 1 }, () => c.id)), t.rng);
     this.decks = { house_harkonnen: of('house_harkonnen'), corrino_ally: of('corrino_ally') };
   }
@@ -76,15 +80,17 @@ class Harkonnen {
       return count(a.kind);
     }
     if (a.kind === 'move') {
-      const [from, to] = [a.path[0], a.path[a.path.length - 1]];
+      const [leg, ...more] = moveLegs(a);
+      const [from, to] = [legFrom(leg), legTo(leg)];
       t.revealHarkonnen(from);
       const before = t.s;
-      const r = applyHarkonnenAction(t.s, a);
+      const r = applyHarkonnenAction(t.s, { kind: 'move', ...leg });
       if (!r.applied) return count('none');
-      if (transportNeeded(from, to)) r.state = removeOrnithopterForSector(r.state, AREAS[from].sector) ?? r.state;
+      if (!leg.ornithopter && transportNeeded(from, to)) r.state = removeOrnithopterForSector(r.state, AREAS[from].sector) ?? r.state;
       t.set(r.state);
       if (before.settlements.some((x) => x.area === from && !x.destroyed)) t.leaveOneBehind('harkonnen', from, to, before);
       enterWormsign(t, to);
+      for (const m of more) if (at(t.s, 'harkonnen', legFrom(m))) this.run({ kind: 'move', ...m }, false);
       return count('move');
     }
     const r = applyHarkonnenAction(t.s, a);
@@ -143,7 +149,7 @@ class Harkonnen {
     } else {
       const a = this.decide(face);
       if (a.kind === 'mentat') { this.playCards(2); t.stats.hkActions.mentat = (t.stats.hkActions.mentat ?? 0) + 1; t.note('HK mentat'); }
-      else if (this.run(a, face === 'leadership') === 'move' && a.kind === 'move') {
+      else if (this.run(a, face === 'leadership') === 'move' && a.kind === 'move' && !this.asLevel) {
         const b = this.decide(face);
         if (b.kind === 'move' && b.path[0] !== a.path[a.path.length - 1] && b.path[0] !== a.path[0]) this.run(b, false);
       }
@@ -242,7 +248,8 @@ export function playGame(seed: number, o: SimOptions = {}, check?: (t: Table) =>
   const tuning = { ...V02, ...o.tuning };
   const t = new Table(newGameState(), rng, tuning, { ...COMPONENTS_V1, ...o.parts });
   setUp(t);
-  const hk = new Harkonnen(t, o.brain ?? 'baron', o.choosesDice ?? true);
+  t.s = { ...t.s, harkonnenLevel: o.asLevel ? (o.brain ?? 'mahdi') : 'normal' };
+  const hk = new Harkonnen(t, o.brain ?? 'baron', o.choosesDice ?? !o.asLevel, o.asLevel);
   const over = () => gameOutcome(t.s).winner;
   const done = (winner: GameResult['winner']): GameResult => ({ winner, rounds: t.s.round, supremacy: t.s.tracks.supremacy, gaps: t.gaps, stats: t.stats, log: t.log, final: t.s });
   const arrakeen = () => !t.s.settlements.find((x) => x.area === 'arrakeen')!.destroyed;
@@ -276,6 +283,8 @@ export function playGame(seed: number, o: SimOptions = {}, check?: (t: Table) =>
     check?.(t);
     if (over() === 'atreides') return done('atreides');
     // 6 Reset.
+    if (o.asLevel) t.set({ ...t.s, tracks: { ...t.s.tracks, supremacy: Math.min(SUPREMACY_WIN, t.s.tracks.supremacy + 1) } });
+    if (t.s.tracks.supremacy >= SUPREMACY_WIN) return done('harkonnen');
     endRound(t);
   }
   return done(null);

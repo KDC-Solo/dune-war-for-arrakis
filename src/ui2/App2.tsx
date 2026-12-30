@@ -9,7 +9,7 @@ import '@fontsource/rajdhani/700.css';
 import '../ui/styles.css';
 import './tokens.css';
 import './shell.css';
-import type { ActionResult, GameState } from '../engine/state';
+import type { ActionResult, GameState, HarkonnenLevel } from '../engine/state';
 import { mustReroll } from '../engine/state';
 import { atreidesDicePool, atreidesBgHeld, canPlaceBeneGesserit, placeBeneGesserit } from '../engine/beneGesserit';
 import { adviseAtreides } from '../engine/atreidesAdvisor';
@@ -30,10 +30,13 @@ import { transportNeeded } from '../engine/movement';
 import { removeOrnithopterForSector } from '../engine/vehiclePlacement';
 import { AREAS } from '../engine/board';
 import { moveLegionUnits, harvesterAt, applyHarkonnenAction, isAutoApplied, tokenPoolShortNote, WORMSIGN_ENTRY_NOTE, deployFromReserve, reserveDeployAreas } from '../engine/applyAction';
-import { type HarkonnenAction } from '../engine/harkonnenActions';
-import { decideHarkonnenAction, ensureBrainPlan, BRAIN_LABELS, type BrainId } from '../engine/harkonnenBrain';
+import { byBook, legFrom, legTo, moveLegs, type HarkonnenAction } from '../engine/harkonnenActions';
+import { decideHarkonnenAction, ensureBrainPlan } from '../engine/harkonnenBrain';
+import { isLevel, levelInfo } from '../engine/difficulty';
+import { DifficultyPicker } from './Difficulty';
 import { describeAction, actionHeadline } from '../ui/describeAction';
 import { areaLabel } from '../ui/describeAction';
+import { airZoneLabel } from '../engine/describeArea';
 import { syncTokenPool } from '../engine/revealTokens';
 import { BoardMap, type BoardMarks } from '../ui/BoardMap';
 import { Icon, type IconName } from './icons';
@@ -93,7 +96,26 @@ export function App2() {
 }
 
 /** The official solo mode: you play the Atreides, the app runs the Harkonnen. */
-function MahdiApp({ game }: { game: Game }) {
+function MahdiApp({ game: saved }: { game: Game }) {
+  // Who runs the Harkonnen: the difficulty setting. It belongs to this device, not to a saved game,
+  // and is stamped on the state so dice, cards and leader specials all play at that level.
+  const [brain, setBrain] = useState<HarkonnenLevel>(() => {
+    try {
+      const v = localStorage.getItem('dwfa.aiBrain');
+      return isLevel(v) ? v : 'mahdi';
+    } catch {
+      return 'mahdi';
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('dwfa.aiBrain', brain);
+    } catch {
+      /* ignore */
+    }
+  }, [brain]);
+  const state = useMemo(() => ({ ...saved.s, harkonnenLevel: brain }), [saved.s, brain]);
+  const game: Game = { ...saved, s: state };
   const { s, commit, toast, setToast, startNew } = game;
   const [sheet, setSheet] = useState<SheetId>(null);
   // The docked panel's sheets menu (wide screens): which row is folded open.
@@ -125,22 +147,6 @@ function MahdiApp({ game }: { game: Game }) {
   const [directiveNote, setDirectiveNote] = useState<string | null>(null);
   /** Round in which you chose not to enter your Atreides roll (the offer stays closed). */
   const [rollSkipped, setRollSkipped] = useState<number | null>(null);
-  // Which Harkonnen brain resolves the dice — Mahdi (official bot) or a human-like difficulty.
-  const [brain, setBrain] = useState<BrainId>(() => {
-    try {
-      const v = localStorage.getItem('dwfa.aiBrain');
-      return v === 'recruit' || v === 'bashar' || v === 'baron' || v === 'mentat' ? v : 'mahdi';
-    } catch {
-      return 'mahdi';
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem('dwfa.aiBrain', brain);
-    } catch {
-      /* ignore */
-    }
-  }, [brain]);
   // The player Advisor: optional suggested move during the action phase (off by default).
   const [advisorOn, setAdvisorOn] = useState(() => {
     try {
@@ -198,11 +204,13 @@ function MahdiApp({ game }: { game: Game }) {
       case 'attack_legion':
         return [directive.attacker, directive.defender];
       case 'move':
-        return [directive.path[0], directive.path[directive.path.length - 1]];
+        return moveLegs(directive).flatMap((m) => [legFrom(m), legTo(m)]);
       case 'deploy':
         return directive.placements.map((p) => p.settlement);
       case 'house_replace':
         return [directive.legion];
+      case 'house_both':
+        return directive.swaps.map((x) => x.area);
       default:
         return [];
     }
@@ -241,19 +249,21 @@ function MahdiApp({ game }: { game: Game }) {
     setLeaderTurn(null);
   };
 
+  // Both legions of a move entered a wormsign: the second area opens when the first one closes.
+  const [wormsNext, setWormsNext] = useState<string[]>([]);
   const confirmDirective = () => {
     if (!directive) return;
     const res = applyHarkonnenAction(s, directive);
     if (res.applied) {
       // An AI move onto a wormsign: open the destination so the sign is revealed at once (p30).
-      const dest = directive.kind === 'move' ? directive.path[directive.path.length - 1] : null;
-      const intoWorm = !!dest && s.wormsigns.some((w) => w.area === dest);
+      const worms = directive.kind === 'move' ? moveLegs(directive).map(legTo).filter((a) => s.wormsigns.some((w) => w.area === a)) : [];
       commit(res.state, {
-        headline: intoWorm ? `${actionHeadline(directive)} — reveal the wormsign` : actionHeadline(directive),
+        headline: worms.length > 0 ? `${actionHeadline(directive)} — reveal the wormsign${worms.length > 1 ? 's' : ''}` : actionHeadline(directive),
         text: describeAction(directive),
         note: res.note,
       });
-      if (intoWorm && dest) setAreaOpen(dest);
+      if (worms.length > 0) setAreaOpen(worms[0]);
+      setWormsNext(worms.slice(1));
     } else {
       setToast(res.note ?? 'Nothing to apply');
     }
@@ -279,6 +289,12 @@ function MahdiApp({ game }: { game: Game }) {
     return paid ? { state: paid, note: 'Troop transport: 1 ornithopter is removed.' } : { state: next };
   };
   const [battlePair, setBattlePair] = useState<{ atk: string; def: string; faction: 'harkonnen' | 'atreides'; surprise?: boolean; battleLanguage?: boolean; warPlan?: boolean; /** Attack started from your turn panel (it takes the die). */ ofTurn?: boolean; /** The Harkonnen action being fought. */ directive?: HarkonnenAction; /** Ordered by a card or special: runs once the result is applied. */ settled?: () => void } | null>(null);
+  useEffect(() => {
+    if (areaOpen || battlePair || wormsNext.length === 0) return;
+    const [next, ...rest] = wormsNext;
+    setWormsNext(rest);
+    if (s.wormsigns.some((w) => w.area === next)) setAreaOpen(next);
+  }, [areaOpen, battlePair, wormsNext, s.wormsigns]);
   const startFight = (f: CardFight, settled: () => void) => {
     const { action } = f;
     setBattlePair({ atk: action.attacker, def: action.kind === 'attack_sietch' ? action.sietch : action.defender, faction: 'harkonnen', surprise: f.surprise, directive: action, settled });
@@ -343,6 +359,7 @@ function MahdiApp({ game }: { game: Game }) {
     setDirective(null);
     setLeaderTurn(null);
     setBattlePair(null);
+    setWormsNext([]);
     atTurn.close();
   };
   // First visit (no saved game yet): open on the choice between a new game and the demo.
@@ -485,6 +502,20 @@ function MahdiApp({ game }: { game: Game }) {
   // The question belongs to this turn only.
   useEffect(() => setTableAsk(false), [s.actionTurn, s.phase, s.round]);
 
+  // Where the House die puts its vehicles, named before you confirm.
+  const housePlaces = (() => {
+    if (directive?.kind !== 'house_both' && directive?.kind !== 'house_place_vehicles') return null;
+    const fresh = applyHarkonnenAction(s, directive).state.vehicles.slice(s.vehicles.length);
+    if (fresh.length === 0) return <>place no vehicles: there is no legal place for them</>;
+    return (
+      <span data-testid="house-vehicles">
+        place {fresh.map((v, i) => (
+          <span key={v.type}>{i > 0 ? ' and ' : ''}1 {v.type} in {v.type === 'harvester' ? <AreaRef id={v.location} /> : airZoneLabel(v.location)}</span>
+        ))}
+      </span>
+    );
+  })();
+
   const marks: BoardMarks | null = (() => {
     if (inSetup) return setupMarks;
     if (movePick) return { pieces: [{ area: movePick.from, faction: movePick.faction }] };
@@ -493,8 +524,12 @@ function MahdiApp({ game }: { game: Game }) {
     if (directive) {
       switch (directive.kind) {
         case 'move': {
-          const to = directive.path[directive.path.length - 1];
-          return { areas: [to], pieces: [{ area: directive.path[0], faction: 'harkonnen' }], arrows: [{ from: directive.path[0], to, faction: 'harkonnen' }] };
+          const legs = moveLegs(directive);
+          return {
+            areas: legs.map(legTo),
+            pieces: legs.map((m) => ({ area: legFrom(m), faction: 'harkonnen' as const })),
+            arrows: legs.map((m) => ({ from: legFrom(m), to: legTo(m), faction: 'harkonnen' as const })),
+          };
         }
         case 'attack_sietch':
           return { areas: [directive.sietch], pieces: [{ area: directive.attacker, faction: 'harkonnen' }], arrows: [{ from: directive.attacker, to: directive.sietch, faction: 'harkonnen' }] };
@@ -504,6 +539,8 @@ function MahdiApp({ game }: { game: Game }) {
           return { areas: directive.placements.map((p) => p.settlement) };
         case 'house_replace':
           return { areas: [directive.legion], pieces: [{ area: directive.legion, faction: 'harkonnen' }] };
+        case 'house_both':
+          return { areas: directive.swaps.map((x) => x.area), pieces: directive.swaps.map((x) => ({ area: x.area, faction: 'harkonnen' as const })) };
         default:
           return null;
       }
@@ -571,25 +608,36 @@ function MahdiApp({ game }: { game: Game }) {
           ) : directive.kind === 'attack_legion' ? (
             <>Attack the Atreides legion in <AreaRef id={directive.defender} /> with the legion in <AreaRef id={directive.attacker} />.</>
           ) : directive.kind === 'move' ? (
-            <>Move the legion from <AreaRef id={directive.path[0]} /> to <AreaRef id={directive.path[directive.path.length - 1]} />.</>
+            moveLegs(directive).map((m, i) => (
+              <span key={i} className="dc-leg" data-testid="move-leg">
+                {i > 0 ? 'Then move' : 'Move'} the legion from <AreaRef id={legFrom(m)} /> to <AreaRef id={legTo(m)} />
+                {m.ornithopter ? <> by ornithopter, and remove the ornithopter <RuleInfo id="troop-transport" /></> : null}.
+              </span>
+            ))
           ) : directive.kind === 'deploy' ? (
             <>Deploy{directive.placements.map((pl, i) => (
               <span key={i}>{i > 0 ? ';' : ''} in <AreaRef id={pl.settlement} /></span>
             ))} — {describeAction(directive)}</>
-          ) : directive.kind === 'house_replace' ? (
+          ) : directive.kind === 'house_replace' || (directive.kind === 'house_both' && directive.swaps.length > 0) ? (
             <>
-              House: upgrade {directive.count} regular{directive.count === 1 ? '' : 's'} to elite in <AreaRef id={directive.legion} />.{' '}
+              House: {(directive.kind === 'house_both' ? directive.swaps : [{ area: directive.legion, count: directive.count }]).map((x, i) => (
+                <span key={x.area}>{i > 0 ? ', and ' : 'upgrade '}{x.count} regular{x.count === 1 ? '' : 's'} to elite in <AreaRef id={x.area} /></span>
+              ))}
+              {'. '}{directive.kind === 'house_both' && <>Then {housePlaces}. </>}
               <span data-testid="upgrade-reserve">
                 The app counts {s.harkonnenReserve.units.elite} Elite{s.harkonnenReserve.units.elite === 1 ? '' : 's'} in the Harkonnen reserve — if you have fewer figures, upgrade only as many as you have (then a legion on the table holds Elites the app doesn't show: tap its area to fix it).
               </span>
             </>
+          ) : directive.kind === 'house_both' || directive.kind === 'house_place_vehicles' ? (
+            <>House: {housePlaces}.</>
           ) : (
             describeAction(directive)
           )}
           {directive.kind === 'attack_sietch' && directive.useOrnithopter && <RuleInfo id="troop-transport" />}
           {(directive.kind === 'attack_sietch' || directive.kind === 'attack_legion') && <RuleInfo id="harkonnen-cease" label="attack rules" />}
-          {directive.kind === 'move' && <RuleInfo id="target-sietch" label="why here" />}
-          {directive.kind === 'none' && <RuleInfo id="target-sietch" />}
+          {directive.kind === 'move' && <RuleInfo id={byBook(s) ? 'mahdi-moves' : 'target-sietch'} label="why here" />}
+          {directive.kind === 'house_both' && <RuleInfo id="mahdi-house" />}
+          {directive.kind === 'none' && <RuleInfo id={byBook(s) ? 'mahdi-moves' : 'target-sietch'} />}
         </p>
         {directiveNote && (
           <p className="sheet-hint dc-note" data-testid="leader-note">
@@ -978,21 +1026,14 @@ function MahdiApp({ game }: { game: Game }) {
                 <div className="more-rows">
                   <RefresherRows />
                   <DisplayRows display={display} />
-                  <label className="more-brain">
-                    <span className="more-brain-lbl"><Icon name="mentat" size={16} /> Harkonnen AI</span>
-                    <select
-                      className="ts-select"
-                      value={brain}
-                      onChange={(e) => {
-                        setBrain(e.target.value as BrainId);
-                        setToast(`Harkonnen AI: ${BRAIN_LABELS[e.target.value as BrainId]}`);
-                      }}
-                    >
-                      {(Object.keys(BRAIN_LABELS) as BrainId[]).map((id) => (
-                        <option key={id} value={id}>{BRAIN_LABELS[id]}</option>
-                      ))}
-                    </select>
-                  </label>
+                  <DifficultyPicker
+                    full
+                    level={brain}
+                    setLevel={(l) => {
+                      setBrain(l);
+                      setToast(`Harkonnen difficulty: ${levelInfo(l).name}. It applies from their next die.`);
+                    }}
+                  />
                   <button
                     onClick={() => {
                       setAdvisorOn(!advisorOn);
@@ -1069,6 +1110,7 @@ function MahdiApp({ game }: { game: Game }) {
               Play one side on your physical board. This app runs the other and always shows the one next
               thing to do.
             </p>
+            <DifficultyPicker level={brain} setLevel={setBrain} />
             <div className="opening-choices">
               <button
                 type="button"

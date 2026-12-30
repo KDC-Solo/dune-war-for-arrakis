@@ -39,6 +39,11 @@ export function fineCombatPower(l: Legion): number {
   return total;
 }
 
+/** Strictly greater Combat Power; a tie is settled by the individual units (p39). */
+export function outmatches(a: Legion, b: Legion): boolean {
+  return combatPower(a) - combatPower(b) > 0 || (combatPower(a) === combatPower(b) && fineCombatPower(a) > fineCombatPower(b));
+}
+
 /**
  * Combat-power difference (attacker − defender), the AI's "greatest combat power difference"
  * comparator. Uses the coarse measure; callers fall back to fineCombatPower on ties.

@@ -5,8 +5,10 @@
 
 import type { GameState, Legion, UnitType } from "./state";
 import { emptyLegion, unitCount } from "./state";
-import type { DeployPlacement, HarkonnenAction } from "./harkonnenActions";
-import { placeHarvesters, placeOrnithopters } from "./vehiclePlacement";
+import type { DeployPlacement, HarkonnenAction, MoveLeg } from "./harkonnenActions";
+import { AREAS } from "./board";
+import { airZoneLabel, areaLabel } from "./describeArea";
+import { placeHarvesters, placeOrnithopters, removeOrnithopterForSector } from "./vehiclePlacement";
 import { stackingLimit, stackingLimitFor } from "./imperiumBans";
 import { syncTokenPool } from "./revealTokens";
 
@@ -156,6 +158,28 @@ function applyMove(s: GameState, from: string, to: string): ApplyResult {
     applied: true,
     note: notes.join(" "),
   };
+}
+
+/** One legion's move, and the ornithopter it flew with (removed, p23). */
+function applyLeg(s: GameState, m: MoveLeg): ApplyResult {
+  const r = applyMove(s, m.path[0], m.path[m.path.length - 1]);
+  if (!r.applied || !m.ornithopter) return r;
+  const paid = removeOrnithopterForSector(r.state, AREAS[m.path[0]].sector);
+  return paid ? { ...r, state: paid, note: `${r.note ?? ""} Troop transport: 1 ornithopter is removed.`.trim() } : r;
+}
+
+/** Every legion of a move action, one at a time. */
+function applyMoves(s: GameState, legs: MoveLeg[]): ApplyResult {
+  let state = s;
+  let applied = false;
+  const notes: string[] = [];
+  for (const m of legs) {
+    const r = applyLeg(state, m);
+    state = r.state;
+    applied ||= r.applied;
+    if (r.note) notes.push(legs.length > 1 ? `${areaLabel(m.path[0])}: ${r.note}` : r.note);
+  }
+  return { state, applied, note: notes.join(" ") };
 }
 
 // --- deploy ----------------------------------------------------------------
@@ -415,7 +439,10 @@ function applyPlaceVehicles(s: GameState): ApplyResult {
   return {
     state: { ...s, vehicles },
     applied: true,
-    note: "Placed 1 harvester + 1 ornithopter.",
+    note: `Placed ${[
+      harvester ? `1 harvester in ${areaLabel(harvester)}` : "",
+      ornithopter ? `1 ornithopter in ${airZoneLabel(ornithopter)}` : "",
+    ].filter(Boolean).join(" and ")}.`,
   };
 }
 
@@ -428,13 +455,23 @@ export function applyHarkonnenAction(
 ): ApplyResult {
   switch (a.kind) {
     case "move":
-      return applyMove(s, a.path[0], a.path[a.path.length - 1]);
+      return applyMoves(s, [a, ...(a.also ?? [])]);
     case "deploy":
       return applyDeploy(s, a.placements);
     case "house_replace":
       return applyHouseReplace(s, a.legion, a.count);
     case "house_place_vehicles":
       return applyPlaceVehicles(s);
+    case "house_both": {
+      const swapped = a.swaps.reduce((st, x) => applyHouseReplace(st, x.area, x.count).state, s);
+      const placed = applyPlaceVehicles(swapped);
+      const n = a.swaps.reduce((k, x) => k + x.count, 0);
+      return {
+        state: placed.state,
+        applied: placed.state !== s,
+        note: [n > 0 ? `Upgraded ${n} regular${n === 1 ? "" : "s"} to elite.` : "No upgrade possible.", placed.note].filter(Boolean).join(" "),
+      };
+    }
     case "attack_sietch":
       return {
         state: s,
@@ -464,6 +501,7 @@ export function isAutoApplied(a: HarkonnenAction): boolean {
     a.kind === "move" ||
     a.kind === "deploy" ||
     a.kind === "house_replace" ||
+    a.kind === "house_both" ||
     a.kind === "house_place_vehicles"
   );
 }

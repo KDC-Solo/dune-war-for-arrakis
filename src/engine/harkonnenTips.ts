@@ -13,12 +13,13 @@ export interface Tip {
 export const HARKONNEN_TIPS: Tip[] = [
   {
     title: 'Make your sietches too strong to attack',
-    rules: ['harkonnen-attacks', 'target-sietch'],
+    rules: ['harkonnen-attacks', 'mahdi-moves', 'target-sietch'],
     points: [
       'The AI attacks a sietch or legion only with a greater Combat Power: 1 per unit, 2 per deployment token, 1 per leader (p39).',
       'Facedown deployment tokens are the cheapest defence: 2 each.',
       "Don't count on a tie. The rulebook then compares individual units (Regular or Named Leader 2, Elite 3, Fedaykin 4), so stay ahead.",
       'It goes for the highest-rank sietch it can beat, even unrevealed, and each sietch lost scores Supremacy equal to its rank (p27, p39). Guard your rank 3s first.',
+      'On Hard, a Strategy or Leadership die moves 2 legions and one may fly 2 areas (p40–41), so a legion 3 areas away can be next to your sietch after 1 die.',
       "If no Harkonnen legion can beat the target sietch's defenders, the legions head for the nearest sietch they can beat (p40). A strong defence pushes the AI around.",
     ],
   },

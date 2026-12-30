@@ -1,7 +1,7 @@
 // Human-readable rendering of a resolved Harkonnen action (the instruction shown to the player).
 // Pure & testable — no React. Turns a HarkonnenAction into a plain-English directive.
 
-import type { HarkonnenAction } from "../engine/harkonnenActions";
+import { moveLegs, legFrom, legTo, type HarkonnenAction } from "../engine/harkonnenActions";
 import { areaLabel } from "../engine/describeArea";
 import { IMPASSABLE } from "../engine/board";
 
@@ -47,7 +47,7 @@ export function actionHeadline(a: HarkonnenAction): string {
     case "attack_legion":
       return "Attack a legion";
     case "move":
-      return "Move";
+      return a.also?.length ? `Move ${a.also.length + 1} legions` : "Move";
     case "deploy":
       return "Deploy";
     case "mentat":
@@ -56,6 +56,8 @@ export function actionHeadline(a: HarkonnenAction): string {
       return "House — upgrade units";
     case "house_place_vehicles":
       return "House — place vehicles";
+    case "house_both":
+      return a.swaps.length > 0 ? "House — upgrade units and place vehicles" : "House — place vehicles";
     case "none":
       return "No action";
   }
@@ -73,9 +75,14 @@ export function describeAction(a: HarkonnenAction): string {
         a.attacker,
       )}.`;
     case "move":
-      return `Move the Harkonnen legion from ${areaLabel(a.path[0])} to ${areaLabel(
-        a.path[a.path.length - 1],
-      )}.${pathCrossesImpassable(a.path) ? ` (${IMPASSABLE_NOTE})` : ""}`;
+      return moveLegs(a)
+        .map(
+          (m, i) =>
+            `${i > 0 ? "Then move" : "Move"} the Harkonnen legion from ${areaLabel(legFrom(m))} to ${areaLabel(legTo(m))}${
+              m.ornithopter ? " by ornithopter (remove it)" : ""
+            }.${pathCrossesImpassable(m.path) ? ` (${IMPASSABLE_NOTE})` : ""}`,
+        )
+        .join(" ");
     case "deploy": {
       const lines = a.placements.map((p) => {
         const where = areaLabel(p.settlement);
@@ -93,6 +100,12 @@ export function describeAction(a: HarkonnenAction): string {
       } in the legion at ${areaLabel(a.legion)}.`;
     case "house_place_vehicles":
       return "House: place 2 vehicles (1 harvester + 1 ornithopter), following the vehicle-placement rules.";
+    case "house_both":
+      return `House: ${
+        a.swaps.length > 0
+          ? `${a.swaps.map((x) => `replace ${x.count} regular${x.count === 1 ? "" : "s"} with ${x.count === 1 ? "an elite" : "elites"} in ${areaLabel(x.area)}`).join(", ")}, then `
+          : ""
+      }place 1 harvester and 1 ornithopter, following the vehicle-placement rules.`;
     case "none":
       return `No Harkonnen action is possible (${a.reason}).`;
   }

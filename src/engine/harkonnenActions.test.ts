@@ -383,7 +383,9 @@ describe("resolveHouse", () => {
       },
     });
     const a = resolveHouse(s);
-    expect(a).toEqual({ kind: "house_replace", legion: "s1_11", count: 2 });
+    expect(a).toEqual({ kind: "house_both", swaps: [{ area: "s1_11", count: 2 }] });
+    // Easy and Normal take one effect only.
+    expect(resolveHouse({ ...s, harkonnenLevel: "normal" })).toEqual({ kind: "house_replace", legion: "s1_11", count: 2 });
   });
 
   it("places vehicles when no elites are available", () => {
@@ -411,7 +413,7 @@ describe("resolveHouse", () => {
       },
     });
     const a = resolveHouse(s);
-    expect(a).toEqual({ kind: "house_replace", legion: "s1_11", count: 1 });
+    expect(a).toEqual({ kind: "house_both", swaps: [{ area: "s1_11", count: 1 }] });
   });
 });
 
@@ -422,7 +424,7 @@ describe("resolveAction dispatch", () => {
       settlements: [{ area: "carthag", rank: 2, destroyed: false }],
     });
     expect(resolveAction(s, "mentat").kind).toBe("mentat");
-    expect(["house_replace", "house_place_vehicles"]).toContain(
+    expect(["house_both", "house_place_vehicles"]).toContain(
       resolveAction(s, "house").kind,
     );
     expect(resolveAction(s, "deployment").kind).toBe("deploy");
@@ -448,7 +450,7 @@ describe("resolveLeadershipOrStrategy cascade", () => {
     const s = state({ legions: [] });
     expect(resolveLeadershipOrStrategy(s, "strategy")).toEqual({
       kind: "none",
-      reason: "no sietch/legion attack and no move available",
+      reason: "no legion can attack or move closer to a sietch it could take",
     });
   });
 });

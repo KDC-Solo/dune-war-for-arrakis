@@ -3,6 +3,29 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.48.0] — 2026-12-30
+
+### Added
+- **Difficulty: Easy, Normal or Hard** (opening screen, and More → Harkonnen difficulty). "What is the
+  difference?" compares the levels line by line. **Hard is the official Mahdi rules to the letter** and
+  the default, also for a game in progress. Normal is how the app's Mahdi played until now, Easy is the
+  old Recruit. Bashar, Baron and Mentat are now under "Fan-made opponents".
+
+### Changed (Hard follows the rulebook)
+- A Strategy or Leadership die moves **2 different legions**, not 1 (p17–18, p39).
+- A legion **flies 2 areas** when an ornithopter is available and that gets it closer to the target. At
+  most 1 ornithopter a turn, counting cards and attacks too (p40–41).
+- Only legions with more Combat Power than the target sietch's defenders march; if none has, they head
+  for the nearest sietch they can beat (p40). Two legions next to the target merge there only when that
+  makes a stronger one.
+- The House die applies **both** effects: upgrade 2 units, then place a harvester and an ornithopter
+  (p40). The instruction names the exact places.
+- A tie in Combat Power is settled by the individual units (p39).
+- The fan-made opponents also move 2 legions a die and take both House effects.
+
+### Fixed
+- On every level, a Leadership die moves only legions with a Leader (p39).
+
 ## [1.47.2] — 2026-12-30
 
 ### Fixed

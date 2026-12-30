@@ -64,7 +64,7 @@ const LEADER_STEPS: Record<string, Builder> = {
     if (!mv) return [manual(`Rabban's legion in ${areaLabel(area)} has no useful move — it holds.`)];
     const after = applyHarkonnenAction(s, mv).state;
     const at = legionAreaOf(after, 'Beast Rabban');
-    const next = at ? recommendMove(after, (l) => l.area === at) : null;
+    const next = at ? recommendMove(after, (l) => l.area === at, true) : null;
     return [
       autoMove(s, mv),
       at && next

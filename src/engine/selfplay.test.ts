@@ -72,7 +72,7 @@ function checkInvariants(s: GameState, where: string): void {
 /** Play one full solo game with the given brain; returns the rounds it took the Harkonnen. */
 function playGame(brain: BrainId, seed: number): number {
   const rng = mulberry32(seed);
-  let s = setupRound(newGameState(), rng);
+  let s: GameState = { ...setupRound(newGameState(), rng), harkonnenLevel: brain };
   for (let round = 1; round <= 20; round++) {
     // Action phase: roll the whole pool.
     const dice = availability(s.spice.markers).diceAvailable;
@@ -112,7 +112,7 @@ describe('self-play: every brain finishes real games', () => {
   const GAMES = 12;
   const tempo: Record<string, number> = {};
 
-  for (const brain of ['mahdi', 'recruit', 'bashar', 'baron', 'mentat'] as const) {
+  for (const brain of ['mahdi', 'normal', 'recruit', 'bashar', 'baron', 'mentat'] as const) {
     it(`${brain} plays ${GAMES} full games to a win`, () => {
       let total = 0;
       for (let g = 0; g < GAMES; g++) {

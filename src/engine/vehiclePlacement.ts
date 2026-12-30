@@ -332,7 +332,14 @@ export function removeOrnithopterForSector(
   let i = connectedVehicleIndex(s, "ornithopter", sector);
   if (i < 0) i = s.vehicles.findIndex((v) => v.type === "ornithopter");
   if (i < 0) return null;
-  return { ...s, vehicles: s.vehicles.filter((_, k) => k !== i) };
+  return { ...s, ornithopterTurn: harkonnenTurnKey(s), vehicles: s.vehicles.filter((_, k) => k !== i) };
+}
+
+const harkonnenTurnKey = (s: GameState) => `${s.round}-${s.harkonnenDiceUsed ?? 0}`;
+
+/** "Do not use more than 1 Ornithopter on the same turn" (p41): this turn's is gone. */
+export function ornithopterUsed(s: GameState): boolean {
+  return s.ornithopterTurn === harkonnenTurnKey(s);
 }
 
 /** Whether a carryall sits in an air zone connected to `sector` (it could rescue a harvester there). */

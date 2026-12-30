@@ -15,7 +15,7 @@
 // — push a sietch or defend a settlement — and `decideHarkonnenAction` biases candidates toward
 // it, so a brain follows through across dice instead of re-deciding from zero every roll.
 
-import type { BrainPlan, GameState, Legion } from './state';
+import type { BrainPlan, GameState, HarkonnenLevel, Legion } from './state';
 import type { ActionResult } from './state';
 import { combatPower, fineCombatPower } from './combatPower';
 import { harkonnenDistance, harkonnenNeighbors, harkonnenAreAdjacent } from './movement';
@@ -28,15 +28,18 @@ import {
   atreidesLegions,
   legionAt,
   blockedForHarkonnen,
+  byBook,
+  legFrom,
+  legTo,
   type HarkonnenAction,
+  type MoveAction,
 } from './harkonnenActions';
 import { applyHarkonnenAction } from './applyAction';
 
-export type BrainId = 'mahdi' | 'recruit' | 'bashar' | 'baron' | 'mentat';
+export type BrainId = HarkonnenLevel;
 
 export interface BrainProfile {
-  id: Exclude<BrainId, 'mahdi'>;
-  label: string;
+  id: Exclude<BrainId, 'mahdi' | 'normal'>;
   /** Softmax temperature over candidate scores — higher = more erratic. */
   temperature: number;
   /** How much it cares about threats to its settlements (defense). */
@@ -54,19 +57,11 @@ export interface BrainProfile {
 }
 
 export const BRAIN_PROFILES: readonly BrainProfile[] = [
-  { id: 'recruit', label: 'Recruit — careless & erratic', temperature: 2.2, threatWeight: 0, attackCaution: 0, useOrnithopter: false, planWeight: 0, planHorizon: 0, lookahead: false },
-  { id: 'bashar', label: 'Bashar — a solid opponent', temperature: 0.8, threatWeight: 1, attackCaution: 1, useOrnithopter: true, planWeight: 1, planHorizon: 2, lookahead: false },
-  { id: 'baron', label: 'Baron — ruthless & watchful', temperature: 0.3, threatWeight: 2.5, attackCaution: 1, useOrnithopter: true, planWeight: 1.2, planHorizon: 3, lookahead: false },
-  { id: 'mentat', label: 'Mentat — calculating & farsighted', temperature: 0.15, threatWeight: 2, attackCaution: 1, useOrnithopter: true, planWeight: 1.5, planHorizon: 4, lookahead: true },
+  { id: 'recruit', temperature: 2.2, threatWeight: 0, attackCaution: 0, useOrnithopter: false, planWeight: 0, planHorizon: 0, lookahead: false },
+  { id: 'bashar', temperature: 0.8, threatWeight: 1, attackCaution: 1, useOrnithopter: true, planWeight: 1, planHorizon: 2, lookahead: false },
+  { id: 'baron', temperature: 0.3, threatWeight: 2.5, attackCaution: 1, useOrnithopter: true, planWeight: 1.2, planHorizon: 3, lookahead: false },
+  { id: 'mentat', temperature: 0.15, threatWeight: 2, attackCaution: 1, useOrnithopter: true, planWeight: 1.5, planHorizon: 4, lookahead: true },
 ];
-
-export const BRAIN_LABELS: Record<BrainId, string> = {
-  mahdi: 'Mahdi — the official solo bot',
-  recruit: BRAIN_PROFILES[0].label,
-  bashar: BRAIN_PROFILES[1].label,
-  baron: BRAIN_PROFILES[2].label,
-  mentat: BRAIN_PROFILES[3].label,
-};
 
 function profileOf(brain: BrainId): BrainProfile {
   return BRAIN_PROFILES.find((p) => p.id === brain) ?? BRAIN_PROFILES[1];
@@ -208,7 +203,7 @@ function choosePlan(s: GameState, p: BrainProfile): BrainPlan | null {
  * commit the result alongside the die spend so plans survive save/undo.
  */
 export function ensureBrainPlan(s: GameState, brain: BrainId): GameState {
-  if (brain === 'mahdi') return s;
+  if (brain === 'mahdi' || brain === 'normal') return s;
   const p = profileOf(brain);
   if (p.planHorizon <= 0) return s.brainPlan ? { ...s, brainPlan: null } : s;
   if (s.brainPlan && planIsValid(s, s.brainPlan, p)) return s;
@@ -266,7 +261,7 @@ function attackScore(s: GameState, p: BrainProfile, attacker: Legion, defenderAr
 }
 
 /** One-step move candidate for `legion` toward `goal` (null if already there / unreachable). */
-function stepToward(s: GameState, legion: Legion, goal: string): HarkonnenAction | null {
+function stepToward(s: GameState, legion: Legion, goal: string): MoveAction | null {
   const blocked = blockedForHarkonnen(s);
   const d = harkonnenDistance(legion.area, goal, { blocked, allowBlockedTarget: true });
   if (!isFinite(d) || d <= 1) return null;
@@ -313,18 +308,18 @@ function candidatesFor(s: GameState, face: ActionResult, p: BrainProfile): Candi
     // Moves: the Mahdi step plus one-step advances for the two legions nearest the target,
     // a plan-serving step, and (for watchful profiles) a defensive move toward the most
     // threatened settlement.
-    const mahdiMove = selectMove(s);
+    const mahdiMove = selectMove(s, { requireLeader: face === 'leadership' });
     if (mahdiMove) out.push({ action: mahdiMove, score: scoreApplied(mahdiMove) });
     const target = effectiveTarget(s);
     if (target) {
-      const near = [...hk].sort((x, y) => harkonnenDistance(x.area, target) - harkonnenDistance(y.area, target)).slice(0, 2);
+      const near = [...attackers].sort((x, y) => harkonnenDistance(x.area, target) - harkonnenDistance(y.area, target)).slice(0, 2);
       for (const l of near) {
         const mv = stepToward(s, l, target);
         if (mv) out.push({ action: mv, score: scoreApplied(mv) });
       }
     }
     if (plan && plan.area !== target) {
-      const near = [...hk].sort((x, y) => harkonnenDistance(x.area, plan.area) - harkonnenDistance(y.area, plan.area)).slice(0, 2);
+      const near = [...attackers].sort((x, y) => harkonnenDistance(x.area, plan.area) - harkonnenDistance(y.area, plan.area)).slice(0, 2);
       for (const l of near) {
         const mv = stepToward(s, l, plan.area);
         if (mv) out.push({ action: mv, score: scoreApplied(mv) });
@@ -335,7 +330,7 @@ function candidatesFor(s: GameState, face: ActionResult, p: BrainProfile): Candi
         atreidesLegions(s).some((l) => harkonnenAreAdjacent(l.area, st.area)),
       );
       if (threatened) {
-        for (const l of hk.slice(0, 3)) {
+        for (const l of attackers.slice(0, 3)) {
           const mv = stepToward(s, l, threatened.area);
           if (mv) out.push({ action: mv, score: scoreApplied(mv, 0.5) });
         }
@@ -366,7 +361,8 @@ function candidatesFor(s: GameState, face: ActionResult, p: BrainProfile): Candi
     const elites = s.harkonnenReserve.units.elite;
     if (elites > 0) {
       for (const l of hk.filter((x) => x.units.regular > 0).slice(0, 4)) {
-        const a: HarkonnenAction = { kind: 'house_replace', legion: l.area, count: Math.min(2, l.units.regular, elites) };
+        const count = Math.min(2, l.units.regular, elites);
+        const a: HarkonnenAction = byBook(s) ? { kind: 'house_both', swaps: [{ area: l.area, count }] } : { kind: 'house_replace', legion: l.area, count };
         out.push({ action: a, score: scoreApplied(a) });
       }
     }
@@ -421,6 +417,17 @@ function softmaxPick(cands: Candidate[], temperature: number, rng: () => number)
   return cands[cands.length - 1];
 }
 
+/** A Strategy or Leadership die moves 2 different legions (p17–18): add the best other one. */
+function withSecondMove(s: GameState, face: ActionResult, p: BrainProfile, first: MoveAction, rng: () => number): MoveAction {
+  const after = applyHarkonnenAction(s, first);
+  if (!after.applied) return first;
+  const taken = new Set([legFrom(first), legTo(first)]);
+  const cands = candidatesFor(after.state, face, p).filter((c) => c.action.kind === 'move' && !taken.has(legFrom(c.action)));
+  if (cands.length === 0) return first;
+  const second = softmaxPick(cands, p.temperature, rng).action as MoveAction;
+  return { ...first, also: [{ legion: second.legion, path: second.path, ...(second.ornithopter ? { ornithopter: true } : {}) }] };
+}
+
 /**
  * Resolve a rolled die face with the chosen brain. 'mahdi' delegates to the official solo bot;
  * the others generate + score candidates and pick by temperature. `rng` returns [0,1).
@@ -432,8 +439,9 @@ export function decideHarkonnenAction(
   brain: BrainId,
   rng: () => number = Math.random,
 ): HarkonnenAction {
-  if (brain === 'mahdi') return resolveAction(s, face);
+  if (brain === 'mahdi' || brain === 'normal') return resolveAction(s, face);
   const profile = profileOf(brain);
   const cands = candidatesFor(s, face, profile);
-  return softmaxPick(cands, profile.temperature, rng).action;
+  const pick = softmaxPick(cands, profile.temperature, rng).action;
+  return pick.kind === 'move' && byBook(s) ? withSecondMove(s, face, profile, pick, rng) : pick;
 }

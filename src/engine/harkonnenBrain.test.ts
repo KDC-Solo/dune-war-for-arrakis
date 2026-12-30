@@ -1,10 +1,10 @@
+import { levelInfo } from './difficulty';
 import { describe, it, expect } from 'vitest';
 import {
   decideHarkonnenAction,
   ensureBrainPlan,
   atreidesReplyThreat,
   BRAIN_PROFILES,
-  BRAIN_LABELS,
   type BrainId,
 } from './harkonnenBrain';
 import { resolveAction, resolveDeployment } from './harkonnenActions';
@@ -74,8 +74,8 @@ describe('decideHarkonnenAction', () => {
   });
 
   it('every difficulty has a label and a profile (including Mentat)', () => {
-    const ids: BrainId[] = ['mahdi', 'recruit', 'bashar', 'baron', 'mentat'];
-    for (const id of ids) expect(BRAIN_LABELS[id]).toBeTruthy();
+    const ids: BrainId[] = ['mahdi', 'normal', 'recruit', 'bashar', 'baron', 'mentat'];
+    for (const id of ids) expect(levelInfo(id).name).toBeTruthy();
     expect(BRAIN_PROFILES.map((p) => p.id)).toContain('mentat');
   });
 
