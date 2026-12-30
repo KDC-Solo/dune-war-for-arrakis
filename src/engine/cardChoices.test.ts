@@ -166,12 +166,18 @@ describe('chooseSpiesArea', () => {
     expect(chooseSpiesArea(s)).toBe(s.targetSietchId);
   });
 
-  it('falls back to the biggest token stack when the target is revealed', () => {
+  it('target revealed: still the target while tokens there are facedown (p40, "as close as possible")', () => {
     const s = s0();
-    s.sietches.find((si) => si.area === s.targetSietchId)!.revealed = true;
-    const atr = s.legions.find((l) => l.faction === 'atreides')!;
-    atr.deploymentTokens = 3;
-    expect(chooseSpiesArea(s)).toBe(atr.area);
+    const target = s.targetSietchId!;
+    s.sietches.find((si) => si.area === target)!.revealed = true;
+    const legion = (area: string, deploymentTokens: number) => ({ faction: 'atreides' as const, area, units: { regular: 1, elite: 0, special_elite: 0 }, deploymentTokens, leaders: [] });
+    s.legions = [...s.legions.filter((l) => l.faction === 'harkonnen'), legion(target, 1), legion('windgap', 3)];
+    expect(chooseSpiesArea(s)).toBe(target);
+    // Nothing left to reveal there: the nearest area that hides something, not the biggest stack.
+    s.legions = s.legions.map((l) => (l.area === target ? { ...l, deploymentTokens: 0 } : l));
+    const next = chooseSpiesArea(s)!;
+    expect(next).not.toBe(target);
+    expect(harkonnenDistance(next, target)).toBeLessThanOrEqual(harkonnenDistance('windgap', target));
   });
 });
 

@@ -156,3 +156,46 @@ test('closing a Harkonnen battle keeps their attack to resolve, and their ornith
   expect(s.vehicles).toHaveLength(0);
   expect(s.sietches.find((x) => x.area === 'gara_kulon')?.destroyed).toBe(true);
 });
+
+test('a card that orders an attack waits until it is fought: the Emperor joins, the legion walks up, the battle opens as a surprise', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  const units = (regular: number, elite = 0, special_elite = 0) => ({ regular, elite, special_elite });
+  const leader = (faction: 'harkonnen' | 'atreides', name?: string) => (name ? { kind: 'named' as const, faction, name } : { kind: 'generic' as const, faction });
+  await open(page, game((s) => {
+    s.actionTurn = 'harkonnen';
+    s.targetSietchId = 'hobars_gap';
+    s.sandworms = [];
+    s.wormsigns = [];
+    s.vehicles = [{ type: 'ornithopter', location: 'az5' }];
+    s.sietches = s.sietches.map((x) => (x.area === 'hobars_gap' ? { ...x, revealed: true, rank: 3 } : x));
+    s.harkonnenReserve = { ...s.harkonnenReserve, namedLeaders: [] };
+    s.legions = [
+      { faction: 'harkonnen', area: 's6_1', units: units(3, 2, 1), deploymentTokens: 0, leaders: [leader('harkonnen'), leader('harkonnen', 'Feyd-Rautha')] },
+      { faction: 'harkonnen', area: 's8_4', units: units(2), deploymentTokens: 0, leaders: [leader('harkonnen', 'Emperor Shaddam IV')] },
+      { faction: 'atreides', area: 'hobars_gap', units: units(1), deploymentTokens: 0, leaders: [leader('atreides')] },
+    ];
+  }));
+  await page.locator('.g-dice').getByRole('button', { name: 'Mentat' }).click();
+  await page.locator('#mentat-card').selectOption('rage_overcame_shaddam_iv_c');
+  await page.getByRole('button', { name: /^Apply 2 auto steps/ }).click();
+  const fight = page.getByTestId('card-fight');
+  await expect(fight).toContainText('Attack the sietch in Hobars Gap');
+  await expect(page.locator('#mentat-card')).toHaveCount(0); // the next card waits
+  // Closing the battle screen keeps the attack.
+  await fight.getByRole('button', { name: /To battle/ }).click();
+  const bs = page.locator('.battle-screen');
+  await expect(bs.locator('.bs-surprise input')).toBeChecked();
+  await bs.locator('.bs-close').click();
+  await fight.getByRole('button', { name: /To battle/ }).click();
+  await bs.getByRole('button', { name: /Begin battle/ }).click();
+  await page.getByLabel('Swords +1').first().click();
+  await bs.getByRole('button', { name: 'Apply round' }).click();
+  await bs.getByRole('button', { name: 'Apply to the game' }).click();
+  await expect(fight).toHaveCount(0);
+  await expect(page.locator('.mentat-play')).toContainText('Card 2 of 2');
+  const s = await saved(page);
+  expect(s.vehicles).toHaveLength(1); // walked up: no Ornithopter needed (p39)
+  const legion = s.legions.find((l) => l.area === 'hobars_gap')!;
+  expect(legion.faction).toBe('harkonnen');
+  expect(legion.leaders.map((l) => l.name)).toContain('Emperor Shaddam IV');
+});

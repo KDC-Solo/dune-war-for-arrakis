@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.47.2] — 2026-12-30
+
+### Fixed
+- **An attack ordered by a Harkonnen card or leader special can't be missed any more.** It was only a
+  line of text in the card's steps, and an attack from 2 areas away could not be opened at all. Now the
+  panel says "Now fight it" with a To battle button (Surprise already ticked), and the next card waits.
+- "Move and attack" first walks up to the sietch when that puts the legion next to it, instead of
+  spending an Ornithopter ("only if necessary", p39).
+- **Spies All Over Arrakis** looks as close to the Target Sietch as possible (p40), not at the biggest
+  stack of tokens.
+
 ## [1.47.1] — 2026-12-30
 
 ### Fixed

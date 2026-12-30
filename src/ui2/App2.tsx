@@ -49,6 +49,8 @@ import { LeaderSpecialPlay } from './LeaderSpecialPlay';
 import { leaderSpecialFor, leaderSpecialBlocked, resolveLeaderSpecial } from '../engine/leaderEffects';
 import { AreaSheet, type MovePick } from './AreaSheet';
 import { StageFocusContext, AreaRef } from './refs';
+import { FightContext } from './CardSteps';
+import type { CardFight } from '../engine/effectSteps';
 import { BattleScreen } from './BattleScreen';
 import { YouSheet } from './YouSheet';
 import { VictoryScene } from './VictoryScene';
@@ -276,7 +278,11 @@ function MahdiApp({ game }: { game: Game }) {
     const paid = d?.kind === 'attack_sietch' && d.useOrnithopter ? removeOrnithopterForSector(next, AREAS[d.attacker].sector) : null;
     return paid ? { state: paid, note: 'Troop transport: 1 ornithopter is removed.' } : { state: next };
   };
-  const [battlePair, setBattlePair] = useState<{ atk: string; def: string; faction: 'harkonnen' | 'atreides'; surprise?: boolean; battleLanguage?: boolean; warPlan?: boolean; /** Attack started from your turn panel (it takes the die). */ ofTurn?: boolean; /** The Harkonnen action being fought. */ directive?: HarkonnenAction } | null>(null);
+  const [battlePair, setBattlePair] = useState<{ atk: string; def: string; faction: 'harkonnen' | 'atreides'; surprise?: boolean; battleLanguage?: boolean; warPlan?: boolean; /** Attack started from your turn panel (it takes the die). */ ofTurn?: boolean; /** The Harkonnen action being fought. */ directive?: HarkonnenAction; /** Ordered by a card or special: runs once the result is applied. */ settled?: () => void } | null>(null);
+  const startFight = (f: CardFight, settled: () => void) => {
+    const { action } = f;
+    setBattlePair({ atk: action.attacker, def: action.kind === 'attack_sietch' ? action.sietch : action.defender, faction: 'harkonnen', surprise: f.surprise, directive: action, settled });
+  };
   // Your action turn ended: hand the turn to the Harkonnen once this render's commits have landed
   // (the action's own commit and the hand-off are separate undo steps).
   const [turnHandoff, setTurnHandoff] = useState(false);
@@ -881,6 +887,7 @@ function MahdiApp({ game }: { game: Game }) {
 
   return (
     <StageFocusContext.Provider value={focusStage}>
+    <FightContext.Provider value={startFight}>
     <div className="ui2">
       {atmosphere && <div className="dunes" aria-hidden />}
 
@@ -1034,13 +1041,15 @@ function MahdiApp({ game }: { game: Game }) {
           settle={settleBattle}
           onCancel={() => {
             // Nothing happened: back to the Harkonnen action, or to choosing your attack.
-            if (battlePair.directive) setDirective(battlePair.directive);
+            if (battlePair.directive && !battlePair.settled) setDirective(battlePair.directive);
             if (battlePair.ofTurn) atTurn.battleCancelled();
             setBattlePair(null);
             setToast('Attack cancelled');
           }}
           onClose={(revealAt) => {
-            if (battlePair.faction === 'harkonnen') setHkTurnOver(true);
+            // A card's battle in the middle of the turn: more cards may follow.
+            if (battlePair.faction === 'harkonnen' && !directive && !leaderTurn) setHkTurnOver(true);
+            battlePair.settled?.();
             if (battlePair.ofTurn) atTurn.afterBattle();
             setBattlePair(null);
             // The victors advanced onto a wormsign: open the area so it is flipped now (p30).
@@ -1120,6 +1129,7 @@ function MahdiApp({ game }: { game: Game }) {
 
       {toast && <div className="toast2" role="status">✓ {toast}</div>}
     </div>
+    </FightContext.Provider>
     </StageFocusContext.Provider>
   );
 }

@@ -202,6 +202,25 @@ describe('Corrino Ally cards, as printed', () => {
     expect(units(n, dest).regular).toBe(units(inPlay, dest).regular + 4);
   });
 
+  it('Rage Overcame Shaddam IV (C), Emperor in play: he joins a Sardaukar legion, which walks up and surprise-attacks, its Ornithopter unused', () => {
+    const s = board([...base(), hk('s6_1', { regular: 3, elite: 2, special_elite: 1 }, ['bashar', 'Feyd-Rautha']), hk('s8_4', { regular: 2 }, ['Emperor Shaddam IV'])], (st) => {
+      st.targetSietchId = 'hobars_gap';
+      st.legions = [...st.legions.filter((l) => l.faction === 'harkonnen'), at('hobars_gap', { regular: 3 }, ['naib', 'naib'])];
+      st.sietches = st.sietches.map((x) => (x.area === 'hobars_gap' ? { ...x, revealed: true, rank: 3 } : x));
+      st.vehicles = [{ type: 'ornithopter', location: 'az5' }];
+      st.wormsigns = [];
+      st.sandworms = [];
+    });
+    const steps = resolveCardPlay('rage_overcame_shaddam_iv_c', s)!.steps;
+    expect(steps[steps.length - 1].fight).toEqual({ action: { kind: 'attack_sietch', attacker: 's6_4', sietch: 'hobars_gap', useOrnithopter: false }, surprise: true });
+    const n = applyCardSteps(s, steps);
+    expect(leadersAt(n, 's6_4')).toEqual(expect.arrayContaining(['Emperor Shaddam IV', 'Feyd-Rautha']));
+    // A sandworm on the way up: then the Ornithopter is necessary.
+    const blocked = { ...s, sandworms: [{ area: 's6_4' }] };
+    const alt = resolveCardPlay('rage_overcame_shaddam_iv_c', blocked)!.steps;
+    expect(alt[alt.length - 1].fight?.action).toEqual({ kind: 'attack_sietch', attacker: 's6_1', sietch: 'hobars_gap', useOrnithopter: true });
+  });
+
   it('Rage Overcame Shaddam IV (B), Emperor in play: he and 2 Sardaukar in a legion', () => {
     const s = board([...base(), hk('s5_1', { regular: 2 }, ['Emperor Shaddam IV'])]);
     const n = play('rage_overcame_shaddam_iv_b', s);

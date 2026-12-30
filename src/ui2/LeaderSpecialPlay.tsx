@@ -9,7 +9,7 @@ import { useMemo } from 'react';
 import { resolveLeaderSpecial, spendLeaderCard, CARD_DRAW_LEADERS } from '../engine/leaderEffects';
 import { applyEffectSteps } from '../engine/effectSteps';
 import { leaderByName } from '../engine/leaders';
-import { CardSteps } from './CardSteps';
+import { CardSteps, useCardFight } from './CardSteps';
 import { CardQueue } from './MentatPlay';
 import type { Game } from './useGame';
 
@@ -29,6 +29,8 @@ export function LeaderSpecialPlay({
   const def = leaderByName(leader);
   const res = useMemo(() => resolveLeaderSpecial(leader, s), [leader, s]);
   const drawDeck = CARD_DRAW_LEADERS[leader];
+  const fight = useCardFight(s);
+  if (fight.panel) return <div className="leader-special" data-testid="leader-special">{fight.panel}</div>;
   if (!def || !res) return null;
   const autoCount = res.steps.filter((st) => st.auto).length;
 
@@ -58,7 +60,7 @@ export function LeaderSpecialPlay({
                   text: def.special,
                   note: `Leader card spent until next round${autoCount > 0 ? ` · ${autoCount} auto step${autoCount === 1 ? '' : 's'} applied` : ''}`,
                 });
-                onDone();
+                fight.after(res.steps, onDone);
               }}
             >
               {autoCount > 0 ? `Apply ${autoCount} auto step${autoCount === 1 ? '' : 's'}` : 'Done — special resolved'}

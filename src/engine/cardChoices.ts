@@ -376,27 +376,17 @@ export function chooseHunterSeekerTarget(
 }
 
 /**
- * Spies All Over Arrakis ("…in an Area of your choice"): the most informative single area —
- * the unrevealed target sietch, else the Atreides legion hiding the most deployment tokens,
- * else any unrevealed sietch nearest a Harkonnen legion.
+ * Spies All Over Arrakis ("…in an Area of your choice"): a card effect that is no regular action
+ * happens "as close as possible" to the Target Sietch (p40), so the nearest area that still hides
+ * something: an unrevealed sietch or facedown Atreides tokens. Equally near: the most hidden there.
  */
 export function chooseSpiesArea(s: GameState): string | null {
-  const unrevealed = s.sietches.filter((si) => !si.destroyed && !si.revealed);
-  const t = s.targetSietchId;
-  if (t && unrevealed.some((si) => si.area === t)) return t;
-  const tokenHolders = atreidesLegions(s)
-    .filter((l) => l.deploymentTokens > 0)
-    .sort((a, b) => b.deploymentTokens - a.deploymentTokens || a.area.localeCompare(b.area));
-  if (tokenHolders.length > 0) return tokenHolders[0].area;
-  if (unrevealed.length > 0) {
-    const legs = harkonnenLegions(s);
-    const nearest = (area: string) =>
-      legs.length
-        ? Math.min(...legs.map((l) => distTo(l.area, area)))
-        : 0;
-    return rankAreas(unrevealed.map((si) => si.area), (id) => [nearest(id)])[0];
-  }
-  return null;
+  const hidden = new Map<string, number>();
+  for (const l of atreidesLegions(s)) if (l.deploymentTokens > 0) hidden.set(l.area, l.deploymentTokens);
+  for (const si of s.sietches)
+    if (!si.destroyed && !si.revealed) hidden.set(si.area, (hidden.get(si.area) ?? 0) + 1);
+  const target = s.targetSietchId ?? marchTarget(s);
+  return rankAreas([...hidden.keys()], (id) => [distTo(id, target), -hidden.get(id)!])[0] ?? null;
 }
 
 /**

@@ -15,6 +15,7 @@ import {
 import { areaLabel } from "./describeArea";
 import { excessNote, harkonnenExcess, trimHarkonnenStack } from "./stacking";
 import { stackingLimit } from "./imperiumBans";
+import type { HarkonnenAction } from "./harkonnenActions";
 
 export interface EffectStep {
   /** Human-readable directive for this step. */
@@ -31,6 +32,14 @@ export interface EffectStep {
   wants?: Partial<Record<UnitType, number>>;
   /** Area a Leader goes to: skipped if no Unit is there for them to join (see placeLeader). */
   leaderArea?: string;
+  /** A battle the player fights in the battle screen once the auto steps are applied. */
+  fight?: CardFight;
+}
+
+/** An attack a card or leader special orders. */
+export interface CardFight {
+  action: Extract<HarkonnenAction, { kind: "attack_sietch" | "attack_legion" }>;
+  surprise: boolean;
 }
 
 /** A Leader can't stand alone: when a Legion has no Units left, its Leaders are removed (p26). */

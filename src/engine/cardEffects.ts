@@ -95,7 +95,7 @@ export function legionAreaOf(s: GameState, name: string): string | null {
 }
 
 const WORM_HINT = " A wormsign is there — tap the area and reveal it.";
-const SURPRISE = "Make it a surprise attack (tick Surprise in the battle screen).";
+const SURPRISE = "It is a surprise attack.";
 
 /**
  * "Place <named leader> in …": Place takes a piece from wherever it is — the pool, or relocated
@@ -150,11 +150,15 @@ export function moveStep(
 }
 
 /** A battle the player fights in the battle screen. */
-function attackStep(a: HarkonnenAction, suffix?: string, lead = ""): EffectStep {
+function attackStep(a: HarkonnenAction, opts: { surprise?: boolean; suffix?: string } = {}, lead = ""): EffectStep {
   const text = actionText(a) ?? "";
-  return manual(`${lead}${lead ? text.charAt(0).toLowerCase() + text.slice(1) : text}${PICK}.${suffix ? ` ${suffix}` : ""}`, {
+  const suffix = [opts.surprise ? SURPRISE : "", opts.suffix ?? ""].filter(Boolean).join(" ");
+  const step = manual(`${lead}${lead ? text.charAt(0).toLowerCase() + text.slice(1) : text}${PICK}.${suffix ? ` ${suffix}` : ""}`, {
     ground: actionAreas(a),
   });
+  return a.kind === "attack_sietch" || a.kind === "attack_legion"
+    ? { ...step, fight: { action: a, surprise: !!opts.surprise } }
+    : step;
 }
 
 /** Step carrying a move-or-attack recommendation: a move auto-applies, an attack is a battle. */
@@ -167,12 +171,14 @@ export function moveOrAttackStep(
   const a = recommendMoveOrAttack(s, pred, { attackOnly: opts.attackOnly });
   if (!a || !actionText(a)) return manual(fallback);
   if (a.kind === "move") return autoMove(s, a);
-  return attackStep(a, [opts.surprise ? SURPRISE : "", opts.suffix ?? ""].filter(Boolean).join(" "));
+  return attackStep(a, opts);
 }
 
 /**
  * "Move and attack": attack at once when a battle is in reach; otherwise move toward the target
- * (auto) and then attack from the destination if a favourable target is adjacent there.
+ * (auto) and then attack from the destination if a favourable target is adjacent there. A sietch
+ * 2 areas away is walked up to when that puts it next door: "Use an Ornithopter only if
+ * necessary" (p39).
  */
 export function moveThenAttackSteps(
   s: GameState,
@@ -180,17 +186,25 @@ export function moveThenAttackSteps(
   pred: (l: Legion) => boolean,
   opts: { surprise?: boolean } = {},
 ): EffectStep[] {
-  const suffix = opts.surprise ? SURPRISE : undefined;
   const a = recommendMoveOrAttack(s, pred);
   if (!a || !actionText(a)) return [manual(fallback)];
-  if (a.kind !== "move") return [attackStep(a, suffix)];
+  if (a.kind === "attack_sietch" && a.useOrnithopter) {
+    const walk = recommendMove({ ...s, targetSietchId: a.sietch }, (l) => l.area === a.attacker);
+    if (walk) {
+      const to = walk.path[walk.path.length - 1];
+      const near = recommendMoveOrAttack(applyHarkonnenAction(s, walk).state, (l) => l.area === to, { attackOnly: true });
+      if (near?.kind === "attack_sietch" && near.sietch === a.sietch && !near.useOrnithopter)
+        return [autoMove(s, walk), attackStep(near, opts, "Then ")];
+    }
+  }
+  if (a.kind !== "move") return [attackStep(a, opts)];
   const dest = a.path[a.path.length - 1];
   const after = applyHarkonnenAction(s, a).state;
   const atk = recommendMoveOrAttack(after, (l) => l.area === dest, { attackOnly: true });
   return [
     autoMove(s, a),
     atk
-      ? attackStep(atk, suffix, "Then ")
+      ? attackStep(atk, opts, "Then ")
       : manual(`Then attack from ${areaLabel(dest)} — no favourable target in reach, so no attack.`),
   ];
 }

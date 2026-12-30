@@ -25,7 +25,7 @@ import { POWERS, POWER_NAME, PowerName } from './Markers';
 import { RuleInfo } from './RuleInfo';
 import type { Game } from './useGame';
 import { AreaRef } from './refs';
-import { CardSteps, RAGE } from './CardSteps';
+import { CardSteps, RAGE, useCardFight } from './CardSteps';
 import { CardQueue } from './MentatPlay';
 import { leaderCardReady } from '../engine/leaderEffects';
 import { LeaderSpecialPlay } from './LeaderSpecialPlay';
@@ -51,6 +51,7 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
   const [dep, setDep] = useState<Record<UnitType, number>>({ regular: 0, elite: 0, special_elite: 0 });
   const [depLeader, setDepLeader] = useState('');
   const depTotal = dep.regular + dep.elite + dep.special_elite;
+  const fight = useCardFight(s);
   const resolution = useMemo(() => (sel.startsWith('card:') ? resolveCardPlay(sel.slice(5), s) : null), [sel, s]);
   // "Then, play 1 Planning card" on the card just played: draw the next one from the other deck.
   const [followUp, setFollowUp] = useState<{ deck: HarkonnenDeck; from: string } | null>(null);
@@ -280,7 +281,8 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
       {sel.startsWith('leader:') && (
         <LeaderSpecialPlay key={sel} game={game} leader={sel.slice(7)} onDone={() => setSel('')} />
       )}
-      {followUp && (
+      {fight.panel}
+      {followUp && !fight.panel && (
         <>
           <p className="sheet-hint">{followUp.from} says “Then, play 1 Planning card”:</p>
           <CardQueue
@@ -309,6 +311,7 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
                 if (playMoreCount(resolution) > 0 && (deck === 'house_harkonnen' || deck === 'corrino_ally'))
                   setFollowUp({ deck, from: resolution.name });
                 setSel('');
+                fight.after(resolution.steps, () => {});
               }}
             >
               {autoCount > 0 ? `Apply ${autoCount} auto step${autoCount === 1 ? '' : 's'}` : 'Done — card resolved'}

@@ -17,7 +17,7 @@ import {
 import type { GameState } from '../engine/state';
 import { cardById, HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../engine/planningCards';
 import { RuleInfo } from './RuleInfo';
-import { CardSteps, RAGE } from './CardSteps';
+import { CardSteps, RAGE, useCardFight } from './CardSteps';
 import type { Game } from './useGame';
 
 const DECKS: Record<HarkonnenDeck, { label: string; cards: typeof HOUSE_HARKONNEN_CARDS }> = {
@@ -55,6 +55,7 @@ export function CardQueue({
   const [done, setDone] = useState(0);
   const [lastDeck, setLastDeck] = useState<HarkonnenDeck | null>(initialLast);
   const [sel, setSel] = useState('');
+  const fight = useCardFight(s);
   const index = done + 1;
   const total = done + queue.length;
   const head = queue[0] ?? 'alt';
@@ -75,14 +76,17 @@ export function CardQueue({
     });
     setSel('');
     const rest = [...(noEffect ? [] : Array<Draw>(more).fill('alt')), ...queue.slice(1)];
-    if (rest.length === 0) {
-      onDone();
-      return;
-    }
-    setQueue(rest);
-    setDone(done + 1);
-    setLastDeck(deck);
+    fight.after(noEffect ? [] : resolution.steps, () => {
+      if (rest.length === 0) {
+        onDone();
+        return;
+      }
+      setQueue(rest);
+      setDone(done + 1);
+      setLastDeck(deck);
+    });
   };
+  if (fight.panel) return <div className="mentat-play">{fight.panel}</div>;
 
   return (
     <div className="mentat-play">
