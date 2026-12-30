@@ -6,8 +6,9 @@ import { newGameState } from '../newGame';
 import { ATREIDES_PLANNING_CARDS } from '../atreidesCards';
 import { setAtreidesRoll } from '../atreidesDice';
 import { emptyLegion, type ActionResult, type GameState, type Legion, type UnitType } from '../state';
-import { findAttack, muaddibTurn, passes, saveSietch } from './bot';
+import { detonate, findAttack, muaddibTurn, passes, saveSietch } from './bot';
 import { CARD_IDS, playFromHand } from './cards';
+import { describeChange } from './describe';
 import { at, mulberry32, sietchesAtRisk, sietchStrength, strength, Table, V02 } from './table';
 import { playGame, problems } from './sim';
 
@@ -154,3 +155,38 @@ describe('whole games', () => {
     expect(at(t.s, 'atreides', 'gara_kulon')).toBeDefined();
   });
 });
+
+describe('the bot and the Family Atomics (p29)', () => {
+  const atEight: Partial<GameState> = { tracks: { ...newGameState().tracks, prescience: [8, 0, 0] }, wormsigns: [], sandworms: [] };
+
+  it('detonates them on its first turn at step 8, pushing your legion out, and only once', () => {
+    const t = table([START, legion('harkonnen', 'rimwall_west', { regular: 2 })], { mentat: 2 }, 0, atEight);
+    const before = t.s;
+    muaddibTurn(t);
+    expect(t.s.atomicsArea).toBe('rimwall_west');
+    expect(at(t.s, 'harkonnen', 'rimwall_west')).toBeUndefined();
+    expect(legionsOf(t.s)).toBe(legionsOf(before));
+    expect(describeChange(before, t.s).map((l) => l.text).join(' ')).toContain('The Family Atomics go off: cover Rimwall West');
+    muaddibTurn(t);
+    expect(t.s.atomicsArea).toBe('rimwall_west');
+  });
+
+  it('waits below step 8', () => {
+    const t = table([START], { mentat: 1 }, 0, { ...atEight, tracks: { ...newGameState().tracks, prescience: [7, 7, 7] } });
+    muaddibTurn(t);
+    expect(t.s.atomicsArea ?? null).toBeNull();
+  });
+
+  it('your legion pushed onto a wormsign flips it at once', () => {
+    // Splintered Rock is used only when the other two hold the bot's own legions.
+    const t = table(
+      [legion('atreides', 'rimwall_west', { regular: 1 }), legion('atreides', 'hole_in_the_rock', { regular: 1 }), legion('harkonnen', 'splintered_rock', { regular: 2 }), legion('harkonnen', 'hagga_basin', { regular: 6 })],
+      {}, 0, { ...atEight, wormsigns: [{ area: 'wind_pass' }] },
+    );
+    detonate(t);
+    expect(t.s.atomicsArea).toBe('splintered_rock');
+    expect(t.s.wormsigns.some((w) => w.area === 'wind_pass')).toBe(false);
+    expect(at(t.s, 'harkonnen', 'splintered_rock')).toBeUndefined();
+  });
+});
+const legionsOf = (s: GameState) => s.legions.filter((l) => l.faction === 'harkonnen').reduce((n, l) => n + l.units.regular, 0);

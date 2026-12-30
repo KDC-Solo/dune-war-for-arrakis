@@ -28,6 +28,8 @@ describe('trackTriggers', () => {
     expect(trackTriggers(at(g, 0, [5, 0, 0]), at(g, 0, [6, 0, 0])).map((t) => t.id)).toEqual(['pre-6']);
     expect(trackTriggers(at(g, 0, [6, 5, 0]), at(g, 0, [6, 6, 0]))).toEqual([]);
     expect(trackTriggers(at(g, 0, [7, 0, 0]), at(g, 0, [8, 0, 0])).map((t) => t.id)).toEqual(['pre-8']);
+    // Already detonated by Our Family Atomics: no additional effect (p29).
+    expect(trackTriggers(at(g, 0, [7, 0, 0]), { ...at(g, 0, [8, 0, 0]), atomicsArea: 'rimwall_west' })).toEqual([]);
   });
   it('withTrackAlerts queues alerts without duplicating ids', () => {
     const a = withTrackAlerts(at(g, 3), at(g, 4));

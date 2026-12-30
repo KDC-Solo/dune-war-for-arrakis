@@ -3,6 +3,22 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.46.1] — 2026-12-30
+
+### Fixed
+- **The Family Atomics**, when a legion stands on the area that is hit (p8, p29):
+  - it is no longer pushed into an enemy settlement or sietch, which is not a free area;
+  - it may join a friendly legion if both fit the stacking limit. Before, a legion with only friendly
+    legions around it was destroyed;
+  - a destroyed Harkonnen legion returns to the reserve, and Named Leaders of both sides go to the
+    Regeneration Tank. The app lost track of them;
+  - pushed onto a wormsign, a Harkonnen legion flips it at once (p30).
+- No "Prescience 8" alert once the Atomics have already gone off.
+
+### Tests
+- The Atomics are covered from the detonation to what follows: the three tokens, storms and sandworms
+  on the settlements they open, undo, reload, and the Muad'Dib bot.
+
 ## [1.46.0] — 2026-12-30
 
 ### Added

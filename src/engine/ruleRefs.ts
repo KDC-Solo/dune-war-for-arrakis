@@ -165,8 +165,8 @@ export const RULES = {
   atomics: {
     title: 'The Family Atomics',
     body:
-      'Once any prescience marker is on step 8+, you may detonate them as a free action on one of your turns — or Our Family Atomics detonates them at once if a marker is on step 4+. Choose 1 of the 3 tokens and place it over its Mountain area: Splintered Rock, Hole in the Rock or Rimwall West. That area becomes Desert for the rest of the game (wormsigns, sandworms, storms). Splintered Rock exposes Hagga Basin; Hole in the Rock exposes Imperial Basin; Rimwall West exposes Imperial Basin and Arrakeen — Harkonnen legions there can be hit by storms and sandworms (the settlement is not conquered). A legion in the area moves to an adjacent free area chosen by its opponent, or is destroyed if there is none.',
-    source: 'Rulebook p28 — Step 8; p29–30 — The Family Atomics; House Atreides card "Our Family Atomics"',
+      'Once any prescience marker is on step 8+, you may detonate them as a free action on one of your turns — or Our Family Atomics detonates them at once if a marker is on step 4+. Choose 1 of the 3 tokens and place it over its Mountain area: Splintered Rock, Hole in the Rock or Rimwall West. That area becomes Desert for the rest of the game (wormsigns, sandworms, storms). Splintered Rock exposes Hagga Basin; Hole in the Rock exposes Imperial Basin; Rimwall West exposes Imperial Basin and Arrakeen — Harkonnen legions there can be hit by storms and sandworms (the settlement is not conquered). A legion in the area moves to an adjacent free area (no enemy units, settlement or sietch, no sandworm) chosen by its opponent, or is destroyed if there is none.',
+    source: 'Rulebook p8 — Free Area; p28 — Step 8; p29–30 — The Family Atomics; House Atreides card "Our Family Atomics"',
   },
   'the-voice-solo': {
     title: 'The Voice in solo',

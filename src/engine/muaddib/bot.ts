@@ -22,6 +22,7 @@ import {
   sietchesAtRisk, stationAt, strength, threatensASietch, threatsTo, type Risk,
 } from './table';
 import { playFromHand } from './cards';
+import { enterWormsign } from './round';
 
 // --- Movement --------------------------------------------------------------------------------
 
@@ -588,8 +589,10 @@ const ATOMIC_ORDER: AtomicsArea[] = ['rimwall_west', 'hole_in_the_rock', 'splint
 export function detonate(t: Table) {
   const site = ATOMIC_ORDER.find((a) => !at(t.s, 'atreides', a)) ?? 'rimwall_west';
   const here = at(t.s, 'harkonnen', site) ?? at(t.s, 'atreides', site);
-  const outs = here ? atomicsRefuges(t.s, site).filter((a) => !(here.faction === 'harkonnen' ? sietchAt(t.s, a) : settlementAt(t.s, a))) : [];
-  t.set(detonateAtomics(t.s, site, outs.sort((a, b) => Number(terrainOf(b, t.s) !== 'mountain') - Number(terrainOf(a, t.s) !== 'mountain'))[0] ?? null).state);
+  const outs = here ? atomicsRefuges(t.s, site) : [];
+  const to = outs.sort((a, b) => Number(terrainOf(b, t.s) !== 'mountain') - Number(terrainOf(a, t.s) !== 'mountain'))[0] ?? null;
+  t.set(detonateAtomics(t.s, site, to).state);
+  if (to && here?.faction === 'harkonnen') enterWormsign(t, to);
   t.note(`atomics at ${site}`);
 }
 

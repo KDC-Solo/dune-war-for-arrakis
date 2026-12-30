@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newGameState } from './newGame';
 import type { GameState, Legion } from './state';
 import {
+  ATOMICS,
   atomicsAvailable,
   atomicsCardDetonates,
   atomicsRefuges,
@@ -12,10 +13,12 @@ import {
   moveSietch,
   sietchAreaOf,
   terrainOf,
+  type AtomicsArea,
 } from './boardChanges';
 import { isStormVulnerable, specialHitValue, stormTargets } from './storms';
 import { canPlaceWormsign } from './wormsigns';
-import { sandwormAttackTargets } from './sandwormAttack';
+import { sandwormAttack, sandwormAttackTargets } from './sandwormAttack';
+import { sandwormDestinations } from './atreidesTurn';
 import { setupRound } from './round';
 
 const legion = (faction: Legion['faction'], area: string, regular = 1): Legion => ({
@@ -85,6 +88,84 @@ describe('The Family Atomics (p28–30)', () => {
     const to = mahdiRefugeFor(s, 'hole_in_the_rock')!;
     expect(atomicsRefuges(s, 'hole_in_the_rock')).toContain(to);
     expect(to).not.toBe('imperial_basin'); // occupied: not free
+  });
+
+  it.each([
+    ['splintered_rock', ['hagga_basin']],
+    ['hole_in_the_rock', ['imperial_basin']],
+    ['rimwall_west', ['arrakeen', 'imperial_basin']],
+  ] as [AtomicsArea, string[]][])('%s opens exactly its own settlements, and only its area turns to Desert', (site, open) => {
+    const plateaus = ['arrakeen', 'arsunt', 'carthag', 'hagga_basin', 'imperial_basin'];
+    const s = detonateAtomics(fresh(), site, null).state;
+    expect(plateaus.filter((a) => isStormVulnerable(a, s))).toEqual(open);
+    expect((Object.keys(ATOMICS) as AtomicsArea[]).filter((a) => terrainOf(a, s) === 'desert')).toEqual([site]);
+    expect(open.map((a) => specialHitValue(a, s))).toEqual(open.map(() => 0)); // still Plateau
+  });
+
+  it('a sandworm can move in and hit the settlement from there; the settlement stands', () => {
+    const base = fresh((s) => {
+      s.legions = [legion('harkonnen', 'hagga_basin', 2)];
+      s.sandworms = [{ area: 'wind_pass' }];
+      s.vehicles = [];
+      s.testingStations = [];
+    });
+    expect([...sandwormDestinations(base, 'wind_pass')]).not.toContain('splintered_rock');
+    const s = detonateAtomics(base, 'splintered_rock', null).state;
+    expect([...sandwormDestinations(s, 'wind_pass')]).toContain('splintered_rock');
+    const there = { ...s, sandworms: [{ area: 'splintered_rock' }] };
+    expect(sandwormAttackTargets(there, 'splintered_rock').map((t) => t.area)).toContain('hagga_basin');
+    const hit = sandwormAttack(there, 'splintered_rock', 'hagga_basin', { swords: 2, specials: 2 }).state;
+    expect(hit.legions).toEqual([]);
+    expect(hit.settlements.find((x) => x.area === 'hagga_basin')!.destroyed).toBeFalsy();
+  });
+
+  it('free area (p8): never an enemy settlement or sietch, even undefended, nor a sandworm', () => {
+    const mine = fresh((s) => (s.legions = [legion('atreides', 'hole_in_the_rock')]));
+    expect(atomicsRefuges(mine, 'hole_in_the_rock')).not.toContain('imperial_basin');
+    const razed = { ...mine, settlements: mine.settlements.map((x) => (x.area === 'imperial_basin' ? { ...x, destroyed: true } : x)) };
+    expect(atomicsRefuges(razed, 'hole_in_the_rock')).toContain('imperial_basin');
+    // Kitab al-Ibar can bring a sietch next door.
+    const theirs = fresh((s) => {
+      s.legions = [legion('harkonnen', 'splintered_rock')];
+      s.sietches = s.sietches.map((x, i) => (i === 0 ? { ...x, area: 'wind_pass', home: x.area } : x));
+      s.sandworms = [{ area: 's5_2' }];
+    });
+    const outs = atomicsRefuges(theirs, 'splintered_rock');
+    expect(outs).not.toContain('wind_pass');
+    expect(outs).not.toContain('s5_2');
+    expect(outs).toContain('hagga_basin'); // its own settlement
+  });
+
+  it('joins a friendly legion if both fit, instead of being destroyed', () => {
+    const s = fresh((st) => {
+      st.legions = [legion('harkonnen', 'rimwall_west', 2), legion('harkonnen', 's5_5', 4), legion('harkonnen', 'broken_land', 5)];
+    });
+    const outs = atomicsRefuges(s, 'rimwall_west');
+    expect(outs).toContain('s5_5');
+    expect(outs).not.toContain('broken_land'); // 7 units
+    const after = detonateAtomics(s, 'rimwall_west', 's5_5').state;
+    expect(after.legions.filter((l) => l.area === 's5_5')).toHaveLength(1);
+    expect(after.legions.find((l) => l.area === 's5_5')!.units.regular).toBe(6);
+  });
+
+  it('a destroyed legion goes back to the reserve, its Named Leaders to the Regeneration Tank', () => {
+    const s = fresh((st) => {
+      const l = legion('harkonnen', 'splintered_rock', 2);
+      l.units.elite = 1;
+      l.units.special_elite = 1;
+      l.leaders = [{ kind: 'generic', faction: 'harkonnen' }, { kind: 'named', faction: 'harkonnen', name: 'Beast Rabban' }];
+      st.legions = [l];
+      st.harkonnenReserve = { ...st.harkonnenReserve, units: { regular: 10, elite: 5, special_elite: 3 }, bashars: 2, namedLeaders: [] };
+    });
+    const r = detonateAtomics(s, 'splintered_rock', null);
+    expect(r.state.harkonnenReserve.units).toEqual({ regular: 12, elite: 6, special_elite: 4 });
+    expect(r.state.harkonnenReserve.bashars).toBe(3);
+    expect(r.state.harkonnenReserve.regenerationTank).toEqual(['Beast Rabban']);
+    expect(r.note).toContain('Beast Rabban to the Regeneration Tank');
+    const paul = fresh((st) => {
+      st.legions = [{ ...legion('atreides', 'hole_in_the_rock'), leaders: [{ kind: 'named', faction: 'atreides', name: 'Paul Atreides' }] }];
+    });
+    expect(detonateAtomics(paul, 'hole_in_the_rock', null).state.atreidesTank).toEqual(['Paul Atreides']);
   });
 });
 

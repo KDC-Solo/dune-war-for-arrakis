@@ -83,7 +83,8 @@ export function trackTriggers(before: GameState, after: GameState): TrackTrigger
   const max1 = Math.max(...p1);
   if (crossed(max0, max1, 6))
     out.push({ id: 'pre-6', track: 'prescience', step: 6, title: 'Prescience 6 — Alia', text: 'Alia (pre-born) enters play.' });
-  if (crossed(max0, max1, 8))
+  // Already detonated (Our Family Atomics can do it from step 4): no additional effect (p29).
+  if (crossed(max0, max1, 8) && !after.atomicsArea)
     out.push({
       id: 'pre-8',
       track: 'prescience',

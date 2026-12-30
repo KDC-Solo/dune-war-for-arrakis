@@ -326,6 +326,8 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
     const r = detonateAtomics(s, token, refuge);
     // The step-8 free action costs no die and doesn't end your turn (p28).
     commit(m.free ? r.state : charge(r.state), { headline: 'The Family Atomics', text: `Detonated on ${ATOMICS[token].name}`, note: r.note });
+    // Pushed onto a wormsign: it is flipped at once (p30), in the area's sheet.
+    if (refuge && legionOnAtomics(s, token)?.faction === 'harkonnen' && s.wormsigns.some((w) => w.area === refuge)) host.openArea(refuge);
     if (m.free) setMode({ kind: 'menu' });
     else finish();
   };

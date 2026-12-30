@@ -4,6 +4,7 @@
 // app computed. Glowing areas are read from the map (data-glow) to check where each card may act.
 
 import { test, expect, type Page } from '@playwright/test';
+import { openSheet } from './helpers';
 import { newGameState } from '../src/engine/newGame';
 import type { GameState, Legion } from '../src/engine/state';
 import { STORAGE_KEY } from '../src/ui/persistence';
@@ -373,6 +374,125 @@ test.describe('Board changes: the Family Atomics and Kitab al-Ibar', () => {
     tools = await play(page, after, 'our_family_atomics');
     await expect(tools.getByRole('button', { name: /Desert Power/ })).toHaveCount(2);
     await expect(tools).not.toContainText('Detonate');
+  });
+
+  test('After the Atomics: undo takes them back, they survive a reload, and the storm reaches Arrakeen', async ({ page }) => {
+    const s = board((st) => {
+      st.tracks.prescience = [8, 0, 0];
+      st.legions = st.legions.filter((l) => l.area !== 'arrakeen');
+      st.legions.push(hk('arrakeen', { regular: 3 }));
+    });
+    await page.goto('/');
+    await page.evaluate(([k, json]) => localStorage.setItem(k, json), [STORAGE_KEY, JSON.stringify(s)] as const);
+    await page.reload();
+    const detonate = async () => {
+      await page.getByTestId('at-open').click();
+      await page.getByTestId('at-atomics-free').click();
+      await page.getByTestId('at-atomics').getByRole('button', { name: /Rimwall West/ }).click();
+      await expect(page.getByTestId('atomics-mark')).toHaveCount(1);
+    };
+    await detonate();
+    await expect(page.getByTestId('at-atomics-free')).toHaveCount(0); // once per game
+    await openSheet(page, 'Log');
+    await page.getByRole('button', { name: /Undo last/ }).first().click();
+    await expect(page.getByTestId('atomics-mark')).toHaveCount(0);
+    expect((await saved(page)).atomicsArea ?? null).toBeNull();
+    await page.reload();
+    await detonate();
+
+    const after = await saved(page);
+    after.phase = 'desert_hazards';
+    after.actionTurn = undefined;
+    await page.evaluate(([k, json]) => localStorage.setItem(k, json), [STORAGE_KEY, JSON.stringify(after)] as const);
+    await page.reload();
+    await expect(page.getByTestId('atomics-mark')).toHaveCount(1);
+    const worms = page.getByRole('button', { name: /Apply wormsigns|Resolve signs|Continue to storms/ });
+    if (await worms.isVisible().catch(() => false)) await worms.click();
+    const resolved = page.getByRole('button', { name: /Signs resolved/ });
+    if (await resolved.isVisible().catch(() => false)) await resolved.click();
+    const row = page.locator('.pp-storm').filter({ hasText: 'Arrakeen' });
+    await row.getByRole('button', { name: 'swords +1' }).click();
+    await row.getByRole('button', { name: 'specials +1' }).click();
+    await expect(row).toContainText('1 hit'); // a special does nothing on a Plateau
+    await page.getByRole('button', { name: 'Apply storms' }).click();
+    expect(harkonnenAt(await saved(page), 'arrakeen')!.units.regular).toBe(2);
+  });
+
+  test('After the Atomics: a sandworm may move into Splintered Rock', async ({ page }) => {
+    const s = board((st) => {
+      st.atomicsArea = 'splintered_rock';
+      st.sandworms = [{ area: 'wind_pass' }];
+      st.legions = st.legions.filter((l) => l.area !== 'hagga_basin');
+      st.legions.push(hk('hagga_basin', { regular: 3 }));
+      st.atreidesDiceUsed = 6;
+    });
+    await seed(page, s);
+    await page.goto('/');
+    await page.getByTestId('at-open').click();
+    await page.getByTestId('at-dp').click();
+    await page.getByRole('button', { name: /Move 2 sandworms/ }).click();
+    await tap(page, 'wind_pass');
+    expect(await glowing(page)).toContain('splintered_rock');
+    await tap(page, 'splintered_rock');
+    expect((await saved(page)).sandworms.map((w) => w.area)).toEqual(['splintered_rock']);
+  });
+
+  test('After the Atomics: a sandworm in Splintered Rock wipes out Hagga Basin; the settlement stands', async ({ page }) => {
+    const s = board((st) => {
+      st.atomicsArea = 'splintered_rock';
+      st.sandworms = [{ area: 'splintered_rock' }];
+      st.legions = st.legions.filter((l) => l.area !== 'hagga_basin');
+      st.legions.push(hk('hagga_basin', { regular: 2 }));
+    });
+    await seed(page, s);
+    await page.goto('/');
+    await tap(page, 'splintered_rock');
+    await expect(page.locator('.as-terrain')).toHaveText('desert (Atomics)');
+    await page.getByRole('button', { name: 'Sandworm attack', exact: true }).click();
+    await page.getByTestId('worm-targets').getByRole('button', { name: /Hagga Basin/ }).click();
+    await page.getByRole('button', { name: 'Worm swords +1' }).click();
+    await page.getByRole('button', { name: 'Worm swords +1' }).click();
+    await page.getByRole('button', { name: 'Worm specials +1' }).click();
+    await page.getByRole('button', { name: 'Apply 2 hits' }).click();
+    const after = await saved(page);
+    expect(harkonnenAt(after, 'hagga_basin')).toBeUndefined();
+    expect(after.sandworms).toEqual([]);
+    expect(after.settlements.find((x) => x.area === 'hagga_basin')!.destroyed).toBeFalsy();
+  });
+
+  test('A Harkonnen legion pushed onto a wormsign: its area opens to flip the sign', async ({ page }) => {
+    const s = board((st) => {
+      st.tracks.prescience = [8, 0, 0];
+      st.legions.push(hk('splintered_rock', { regular: 2 }));
+      st.wormsigns = [{ area: 'wind_pass' }];
+    });
+    await seed(page, s);
+    await page.goto('/');
+    await page.getByTestId('at-open').click();
+    await page.getByTestId('at-atomics-free').click();
+    await page.getByTestId('at-atomics').getByRole('button', { name: /Splintered Rock/ }).click();
+    await tap(page, 'wind_pass');
+    await page.getByRole('group', { name: 'Reveal the wormsign' }).getByRole('button', { name: /Sandworm/ }).first().click();
+    await expect(page.getByRole('group', { name: 'Sandworm with the Harkonnen legion' })).toBeVisible();
+    expect((await saved(page)).sandworms.map((w) => w.area)).toEqual(['wind_pass']);
+  });
+
+  test('Your legion on the Atomics area: the Harkonnen push it, never into their settlement', async ({ page }) => {
+    const s = board((st) => {
+      st.tracks.prescience = [8, 0, 0];
+      st.legions = st.legions.filter((l) => l.area !== 'imperial_basin');
+      st.legions.push(at('hole_in_the_rock', { regular: 2 }), hk('arrakeen', { regular: 6 }));
+    });
+    await seed(page, s);
+    await page.goto('/');
+    await page.getByTestId('at-open').click();
+    await page.getByTestId('at-atomics-free').click();
+    await page.getByTestId('at-atomics').getByRole('button', { name: /Hole in the Rock/ }).click();
+    const after = await saved(page);
+    expect(after.atomicsArea).toBe('hole_in_the_rock');
+    const pushed = ['s5_1', 's5_2', 's5_3', 's5_4'].filter((a) => atreidesAt(after, a));
+    expect(pushed).toHaveLength(1);
+    expect(atreidesAt(after, 'imperial_basin')).toBeUndefined();
   });
 
   test('Kitab al-Ibar: the Sietch and your legion move to an empty Desert area next to it', async ({ page }) => {

@@ -88,3 +88,33 @@ test('both modes share one frame: round track, step title, folding menu, victory
     await expect(page.locator('.guide .g-now')).toHaveText('The Baron rules Arrakis.');
   }
 });
+
+test('the bot detonates the Family Atomics at step 8: the steps say so and the map shows it', async ({ page }) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto('/');
+  await page.getByTestId('start-muad').click();
+  await page.getByRole('button', { name: 'Next →' }).click();
+  const plus = page.locator('.garrison-entry').getByRole('button', { name: /Regular \+1/ });
+  for (let i = 0; i < (await plus.count()); i++) await plus.nth(i).click();
+  await page.getByRole('button', { name: 'Next →' }).click();
+  await page.getByTestId('muad-secret').click();
+  await page.getByRole('button', { name: 'Start Round 1' }).click();
+  await expect(page.getByRole('button', { name: 'Place vehicles →' })).toBeVisible();
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('dwfa.state.v1')!);
+    s.atreidesObjective = [9, 9, 9];
+    s.tracks.prescience = [8, 4, 3];
+    s.legions.push({ faction: 'harkonnen', area: 'rimwall_west', units: { regular: 2, elite: 0, special_elite: 0 }, deploymentTokens: 0, leaders: [] });
+    localStorage.setItem('dwfa.state.v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Place vehicles →' }).click();
+  await page.getByRole('button', { name: 'Roll the dice →' }).click();
+  for (const f of ['Mentat', 'Mentat', 'House', 'House']) await page.getByLabel(`Bot ${f} +1`).click();
+  for (const f of ['Leadership', 'Leadership', 'Leadership', 'Strategy', 'Strategy', 'Strategy', 'Mentat', 'Mentat']) await page.getByLabel(`Your ${f} +1`).click();
+  await page.getByRole('button', { name: 'Start the actions →' }).click();
+  await expect(page.getByTestId('muad-lines')).toContainText('The Family Atomics go off: cover Rimwall West');
+  await expect(page.getByTestId('muad-lines')).toContainText(/Rimwall West .*(→|to) /);
+  await page.getByTestId('muad-done').click();
+  await expect(page.getByTestId('atomics-mark')).toHaveCount(1);
+});

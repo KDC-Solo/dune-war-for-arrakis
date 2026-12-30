@@ -11,6 +11,11 @@ import type { Terrain } from './board';
 import { unitCount } from './state';
 import { ADJACENCY, AREAS } from './board';
 import { combatPower } from './combatPower';
+import { stackingLimitFor } from './imperiumBans';
+import { harkonnenNeighbors } from './movement';
+import { lostNamedLeaders, sendToTank } from './regenTank';
+import { applyReserveDelta, reserveDeltaFromCasualties } from './reserve';
+import { syncTokenPool } from './revealTokens';
 
 // --- Terrain, as changed by the Atomics ------------------------------------------------------
 
@@ -49,15 +54,27 @@ const live = (l: Legion) => unitCount(l) + l.leaders.length > 0;
 export const legionOnAtomics = (s: GameState, area: string): Legion | undefined =>
   s.legions.find((l) => l.area === area && live(l));
 
-/** Adjacent free areas a displaced legion may go to: no legion, no sandworm. */
+/**
+ * Adjacent free areas the displaced legion may go to (p8, p29): no enemy units, no enemy settlement
+ * (or sietch) and no sandworm. A friendly legion doesn't stop it, if both fit the stacking limit.
+ * The solo Harkonnen ignore impassable borders (p41).
+ */
 export function atomicsRefuges(s: GameState, area: string): string[] {
-  return (ADJACENCY[area] ?? []).filter(
-    (a) => !s.legions.some((l) => l.area === a && live(l)) && !s.sandworms.some((w) => w.area === a),
-  );
+  const here = legionOnAtomics(s, area);
+  if (!here) return [];
+  const hk = here.faction === 'harkonnen';
+  const limit = stackingLimitFor(here.faction, s.spice.activeBans);
+  const enemyHomes = hk ? s.sietches : s.settlements;
+  return (hk && !s.muad ? harkonnenNeighbors(area) : (ADJACENCY[area] ?? [])).filter((a) => {
+    if (s.sandworms.some((w) => w.area === a) || enemyHomes.some((h) => h.area === a && !h.destroyed)) return false;
+    const other = legionOnAtomics(s, a);
+    return !other || (other.faction === here.faction && unitCount(other) + unitCount(here) <= limit);
+  });
 }
 
 /** The Harkonnen choose where YOUR legion goes ("If you can, you choose": the best for them) —
- *  the refuge next to the most Harkonnen strength, exposed Desert first, then by name. */
+ *  the refuge next to the most Harkonnen strength, exposed Desert first, then by name. An empty area
+ *  comes before joining another of your legions, as when you retreat (p41). */
 export function mahdiRefugeFor(s: GameState, area: string): string | null {
   const opts = atomicsRefuges(s, area);
   if (opts.length === 0) return null;
@@ -67,30 +84,60 @@ export function mahdiRefugeFor(s: GameState, area: string): string | null {
       return n + (h ? combatPower(h) : 0);
     }, 0);
   const sand = (a: string) => (terrainOf(a, s) === 'desert' ? 0 : 1);
-  return [...opts].sort((x, y) => threat(y) - threat(x) || sand(x) - sand(y) || x.localeCompare(y))[0];
+  const joins = (a: string) => (legionOnAtomics(s, a) ? 1 : 0);
+  return [...opts].sort((x, y) => joins(x) - joins(y) || threat(y) - threat(x) || sand(x) - sand(y) || x.localeCompare(y))[0];
 }
 
 /**
  * Place the Atomics token over `area`. A legion there moves to `refuge` (chosen by its opponent),
- * or is destroyed when `refuge` is null. Returns the new state and a note.
+ * or is destroyed when `refuge` is null: its figures go back to the reserve and its Named Leaders
+ * to the Regeneration Tank. Returns the new state and a note.
  */
 export function detonateAtomics(s: GameState, area: AtomicsArea, refuge: string | null): { state: GameState; note: string } {
   const here = legionOnAtomics(s, area);
-  let legions = s.legions;
+  let state: GameState = { ...s, atomicsArea: area };
   let note = `${ATOMICS[area].name} becomes a Desert area for the rest of the game; ${ATOMICS[area].exposes
     .map((a) => AREAS[a].name)
     .join(' and ')} ${ATOMICS[area].exposes.length > 1 ? 'are' : 'is'} now exposed to Coriolis Storms and sandworms.`;
-  if (here) {
-    const who = here.faction === 'harkonnen' ? 'The Harkonnen legion' : 'Your legion';
-    if (refuge) {
-      legions = legions.map((l) => (l === here ? { ...l, area: refuge } : l));
-      note += ` ${who} there moves to ${AREAS[refuge]?.name ?? refuge}.`;
-    } else {
-      legions = legions.filter((l) => l !== here);
-      note += ` ${who} there has no free area to go to and is destroyed.`;
+  if (!here) return { state, note };
+  const hk = here.faction === 'harkonnen';
+  const who = hk ? 'The Harkonnen legion' : 'Your legion';
+  if (refuge) {
+    const other = s.legions.find((l) => l.faction === here.faction && l.area === refuge);
+    const moved: Legion = other
+      ? {
+          ...other,
+          units: {
+            regular: other.units.regular + here.units.regular,
+            elite: other.units.elite + here.units.elite,
+            special_elite: other.units.special_elite + here.units.special_elite,
+          },
+          deploymentTokens: other.deploymentTokens + here.deploymentTokens,
+          leaders: [...other.leaders, ...here.leaders],
+        }
+      : { ...here, area: refuge };
+    state = { ...state, legions: [...s.legions.filter((l) => l !== here && l !== other), moved] };
+    note += ` ${who} there moves to ${AREAS[refuge]?.name ?? refuge}.`;
+    if (hk && s.wormsigns.some((w) => w.area === refuge)) note += ' It enters a wormsign: flip it now.';
+    // An Atreides legion ending its movement with a lone harvester removes it, and it takes a station.
+    if (!hk && s.vehicles.some((v) => v.type === 'harvester' && v.location === refuge)) {
+      state = { ...state, vehicles: s.vehicles.filter((v) => !(v.type === 'harvester' && v.location === refuge)) };
+      note += ' The harvester there is destroyed.';
     }
+    if (!hk && s.testingStations.some((t) => t.area === refuge && !t.revealed))
+      note += ' It reached a testing station: flip its token and pick the marker it advances (Atreides sheet).';
+    return { state, note };
   }
-  return { state: { ...s, atomicsArea: area, legions }, note };
+  const legions = s.legions.filter((l) => l !== here);
+  const lost = lostNamedLeaders(s.legions, legions, here.faction);
+  state = { ...state, legions };
+  if (hk) {
+    const none: Legion = { ...here, units: { regular: 0, elite: 0, special_elite: 0 }, deploymentTokens: 0, leaders: [] };
+    state = syncTokenPool({ ...state, harkonnenReserve: applyReserveDelta(s.harkonnenReserve, reserveDeltaFromCasualties(here, none)) });
+  } else state = lost.reduce((acc, n) => sendToTank(acc, 'atreides', n), state);
+  note += ` ${who} there has no free area to go to and is destroyed.`;
+  if (lost.length > 0) note += ` ${lost.join(' and ')} to the Regeneration Tank.`;
+  return { state, note };
 }
 
 // --- Kitab al-Ibar: move a Sietch -----------------------------------------------------------
