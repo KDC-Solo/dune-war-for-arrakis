@@ -59,6 +59,27 @@ function ornithopterZones(s: GameState): string[] {
 }
 
 /**
+ * Every area next to the chain of consecutive Wormsign/Sandworm areas an Atreides legion in `from`
+ * can ride (rulebook p23): where a sandriding move may end, or what a sandriding attack may target
+ * (p24). An enemy legion breaks the chain; a harvester doesn't. Callers check the area itself.
+ */
+export function rideReach(s: GameState, from: string): Set<string> {
+  const worms = new Set([...s.wormsigns, ...s.sandworms].map((w) => w.area));
+  const enemies = new Set(s.legions.filter((l) => l.faction === "harkonnen" && unitCount(l) + l.leaders.length > 0).map((l) => l.area));
+  const chain = new Set<string>();
+  const queue = [from];
+  while (queue.length)
+    for (const nb of standardNeighbors(queue.shift()!))
+      if (worms.has(nb) && !enemies.has(nb) && !chain.has(nb)) {
+        chain.add(nb);
+        queue.push(nb);
+      }
+  const out = new Set<string>();
+  for (const c of chain) for (const nb of standardNeighbors(c)) if (nb !== from) out.add(nb);
+  return out;
+}
+
+/**
  * The set of area ids a legion may legally MOVE to (attacks into enemy areas are excluded).
  * Empty for a legion with no figures.
  */
@@ -105,39 +126,8 @@ export function legalMoveDestinations(
 
   // 3. Atreides sandriding: ride the consecutive Wormsign/Sandworm chain adjacent to the legion.
   if (faction === "atreides") {
-    const wormAreas = new Set<string>([
-      ...s.wormsigns.map((w) => w.area),
-      ...s.sandworms.map((w) => w.area),
-    ]);
-    const enemyLegions = new Set(
-      s.legions
-        .filter((l) => l.faction === "harkonnen" && unitCount(l) > 0)
-        .map((l) => l.area),
-    );
-    // The chain: worm areas reachable from the legion across consecutive worm areas (no enemy legions).
-    const chain = new Set<string>();
-    const queue: string[] = [];
-    for (const nb of standardNeighbors(from)) {
-      if (wormAreas.has(nb) && !enemyLegions.has(nb)) {
-        chain.add(nb);
-        queue.push(nb);
-      }
-    }
-    while (queue.length) {
-      const cur = queue.shift()!;
-      for (const nb of standardNeighbors(cur)) {
-        if (wormAreas.has(nb) && !enemyLegions.has(nb) && !chain.has(nb)) {
-          chain.add(nb);
-          queue.push(nb);
-        }
-      }
-    }
     // End adjacent to the chain, in a free area (blocked already excludes sandworms + enemies).
-    for (const c of chain) {
-      for (const nb of standardNeighbors(c)) {
-        if (nb !== from && !blocked(nb)) dests.add(nb);
-      }
-    }
+    for (const nb of rideReach(s, from)) if (!blocked(nb)) dests.add(nb);
   }
 
   dests.delete(from);

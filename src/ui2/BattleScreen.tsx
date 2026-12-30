@@ -9,7 +9,7 @@
 
 import { useState, type ReactNode } from 'react';
 import type { Legion } from '../engine/state';
-import { emptyLegion } from '../engine/state';
+import { emptyLegion, unitCount } from '../engine/state';
 import {
   beginBattle,
   battleRoundSetup,
@@ -247,9 +247,15 @@ export function BattleScreen({
     onClose(wormsignAfter(state));
   };
 
-  const finish = () => {
+  /** Your attack won from next door (or by sandriding): move in, or stay (p26). */
+  const mayStay =
+    session?.status === 'attacker_won' && attackerFaction === 'atreides' && attackerArea !== area &&
+    unitCount(session.attacker) > 0;
+  const leavesSietch = s.sietches.some((x) => x.area === attackerArea && !x.destroyed);
+
+  const finish = (stay = false) => {
     if (!session) return;
-    const { state, note } = commitBattle(s, session);
+    const { state, note } = commitBattle(s, session, Math.random, stay);
     const who = NAME[attackerFaction];
     const outcomes: Record<Exclude<BattleSession['status'], 'ongoing'>, string> = {
       attacker_won: `${who} victory — defender eliminated`,
@@ -462,9 +468,22 @@ export function BattleScreen({
                 <p className="bs-note">The sietch is destroyed.</p>
               )}
               {settlement && session.status === 'attacker_won' && attackerFaction === 'atreides' && (
-                <p className="bs-note">The settlement is destroyed — all prescience markers advance by {settlement.rank}.</p>
+                <p className="bs-note">
+                  {mayStay ? 'If you move in, the settlement is destroyed and' : 'The settlement is destroyed:'} all prescience markers advance by {settlement.rank}.
+                </p>
               )}
-              <button className="g-primary" onClick={finish}>Apply to the game</button>
+              {mayStay && leavesSietch && (
+                <p className="bs-note">Moving in leaves your sietch at {areaLabel(attackerArea)} undefended.</p>
+              )}
+              {mayStay ? (
+                <div className="bs-advance" data-testid="bs-advance">
+                  <button className="g-primary" onClick={() => finish()}>Move into {areaLabel(area)}</button>
+                  <button type="button" className="as-btn" onClick={() => finish(true)}>Stay in {areaLabel(attackerArea)}</button>
+                  <RuleInfo id="advance" />
+                </div>
+              ) : (
+                <button className="g-primary" onClick={() => finish()}>Apply to the game</button>
+              )}
             </div>
           )}
         </>

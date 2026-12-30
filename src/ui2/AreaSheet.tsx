@@ -28,6 +28,7 @@ import { sandwormAttackTargets, sandwormAttack } from '../engine/sandwormAttack'
 import { specialHitValue } from '../engine/storms';
 import { revealDeploymentTokensNoted } from '../engine/revealTokens';
 import { ADJACENCY } from '../engine/board';
+import { atreidesAttackTargets } from '../engine/atreidesTurn';
 import { harkonnenNeighbors } from '../engine/movement';
 import { NAMED_LEADERS } from '../engine/leaders';
 import { ATREIDES_LEADERS } from '../engine/atreidesLeaders';
@@ -335,16 +336,16 @@ export function AreaSheet({
           ));
         })()}
         {!s.muad && (hk || (settlement && !settlement.destroyed)) && (() => {
-          // The player can attack too: adjacent Atreides legions (physical adjacency — impassable
-          // borders block you, unlike the Harkonnen AI) or a co-located legion (legacy states).
+          // The player can attack too: Atreides legions next door (impassable borders block you,
+          // unlike the Harkonnen AI) or within a sandride, or a co-located legion (legacy states).
           // An undefended settlement is likewise an automatic win.
           const nbrs = new Set(ADJACENCY[area] ?? []);
           const attackers = s.legions.filter(
-            (l) => l.faction === 'atreides' && unitCount(l) > 0 && (l.area === area || nbrs.has(l.area)),
+            (l) => l.faction === 'atreides' && unitCount(l) > 0 && (l.area === area || atreidesAttackTargets(s, l.area).includes(area)),
           );
           return attackers.map((l) => (
             <button key={l.area} type="button" className="g-primary as-battle at" onClick={() => onBattleHere(l.area, area, 'atreides')}>
-              ⚔ Battle — Atreides attack from {l.area === area ? 'here' : areaLabel(l.area)}{!hk ? ' (undefended)' : ''}
+              ⚔ Battle — Atreides attack from {l.area === area ? 'here' : areaLabel(l.area)}{l.area !== area && !nbrs.has(l.area) ? ' by sandriding' : ''}{!hk ? ' (undefended)' : ''}
             </button>
           ));
         })()}

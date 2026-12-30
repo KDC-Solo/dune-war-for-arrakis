@@ -7,7 +7,7 @@
 import { ADJACENCY, AREAS } from '../board';
 import { terrainOf, atomicsAvailable, atomicsRefuges, detonateAtomics, type AtomicsArea } from '../boardChanges';
 import { moveLegionUnits } from '../applyAction';
-import { legalMoveDestinations } from '../moveTargets';
+import { legalMoveDestinations, rideReach } from '../moveTargets';
 import { atreidesDeploySietches, desertPowerWormsignAreas, deployAtreides, moveSandworm, sandwormDestinations, spendAtreidesDie } from '../atreidesTurn';
 import { leaderSpecialStatus, spendLeaderSpecial, aliaDiscardHarkonnenDie, WILD_MAKER } from '../atreidesLeaderSpecials';
 import { claimPrescience, familiesFleeSietches, prescienceCard, prescienceRequirement, prescienceRow, prescienceClaimed, prescienceClaimsLeft, tahaddiLegions, PAUL, type PrescienceId } from '../prescienceCards';
@@ -28,18 +28,6 @@ import { enterWormsign } from './round';
 
 export interface MoveOpt { from: string; to: string; blind: boolean; power: number; ride: boolean }
 export interface MoveFilter { leader?: boolean; desert?: boolean; fedaykin?: boolean; named?: string; exclude?: readonly string[] }
-
-/** Areas next to the chain of Wormsign/Sandworms a Legion in `from` can ride (rulebook p23). */
-export function rideReach(s: GameState, from: string): Set<string> {
-  const worm = new Set([...s.wormsigns, ...s.sandworms].map((w) => w.area));
-  const enemy = (a: string) => !!at(s, 'harkonnen', a);
-  const chain = new Set<string>();
-  const q = [from];
-  while (q.length) for (const n of ADJACENCY[q.shift()!] ?? []) if (worm.has(n) && !enemy(n) && !chain.has(n)) { chain.add(n); q.push(n); }
-  const out = new Set<string>();
-  for (const c of chain) for (const n of ADJACENCY[c] ?? []) if (n !== from) out.add(n);
-  return out;
-}
 
 /** Every move the Garrisons rule allows: one Unit or token stays at a Sietch, which must not become at risk. */
 export function moveOptions(t: Table, f: MoveFilter = {}): MoveOpt[] {

@@ -8,7 +8,7 @@ import { takeFromRoll } from './atreidesDice';
 import { emptyLegion, unitCount } from './state';
 import { atreidesDicePool } from './beneGesserit';
 import { ADJACENCY, AREAS } from './board';
-import { legalMoveDestinations, standardNeighbors } from './moveTargets';
+import { legalMoveDestinations, rideReach, standardNeighbors } from './moveTargets';
 import { stackingLimitFor } from './imperiumBans';
 import { canPlaceSandworm, canPlaceWormsign } from './wormsigns';
 import { isDesertArea } from './describeArea';
@@ -50,9 +50,10 @@ export function atreidesMovers(s: GameState, f: LegionFilter = {}, exclude: read
   return out;
 }
 
-/** Areas an Atreides legion in `from` may attack: adjacent (white borders) enemy legions or settlements, never a sandworm. */
+/** Areas an Atreides legion in `from` may attack: enemy legions or settlements that are adjacent (white
+ *  borders) or reached by sandriding (p23–24), never a sandworm's area. */
 export function atreidesAttackTargets(s: GameState, from: string): string[] {
-  return (ADJACENCY[from] ?? []).filter((a) => {
+  return [...new Set([...(ADJACENCY[from] ?? []), ...rideReach(s, from)])].filter((a) => {
     if (s.sandworms.some((w) => w.area === a)) return false;
     const hk = s.legions.find((l) => l.faction === 'harkonnen' && l.area === a);
     const hasHk = !!hk && unitCount(hk) + hk.leaders.length > 0;

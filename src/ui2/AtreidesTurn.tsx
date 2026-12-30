@@ -637,7 +637,7 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
           <>
             {head(
               mode.surprise ? 'Surprise attack' : 'Attack',
-              mode.from ? <>Tap the target next to {areaLabel(mode.from)}.</> : <>Tap the attacking legion{mode.filter.leader ? ' (with a Leader)' : ''}.{mode.surprise && <> <RuleInfo id="surprise" /></>}</>,
+              mode.from ? <>Tap a glowing target: next to {areaLabel(mode.from)}, or reached by sandriding over wormsigns and sandworms. <RuleInfo id="sandriding" /></> : <>Tap the attacking legion{mode.filter.leader ? ' (with a Leader)' : ''}.{mode.surprise && <> <RuleInfo id="surprise" /></>}</>,
             )}
             <div className="dc-actions">
               {mode.from && <button type="button" className="as-btn" onClick={() => setMode({ ...mode, from: null })}>← Other legion</button>}

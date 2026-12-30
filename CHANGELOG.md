@@ -3,6 +3,17 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.47.0] — 2026-12-30
+
+### Added
+- **Move in or stay after a won attack** (p26). The app always moved your legion in. Now you choose,
+  and it warns you when moving in would leave a sietch undefended.
+
+### Fixed
+- **Your legions can attack by sandriding** (p23–24), not only move: across any number of consecutive
+  wormsigns and sandworms, onto a legion or settlement next to the last one. This works from your turn,
+  the area sheet and cards, and the advisor counts it too.
+
 ## [1.46.1] — 2026-12-30
 
 ### Fixed

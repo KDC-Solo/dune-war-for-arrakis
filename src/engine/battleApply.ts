@@ -42,8 +42,10 @@ export interface CommitBattleResult {
  * Atreides (Mahdi solo). If the defender is eliminated in a sietch, that sietch is destroyed (and
  * cleared as the current target). Reinforcement cards used are removed from the deck and the
  * Harkonnen reserve is replenished with the attacker's casualties.
+ * `stay`: the victorious Atreides remain where they were (p26) — a settlement then stands, and a
+ * harvester or testing station there is left alone.
  */
-export function commitBattle(s: GameState, session: BattleSession, rng: () => number = Math.random): CommitBattleResult {
+export function commitBattle(s: GameState, session: BattleSession, rng: () => number = Math.random, stay = false): CommitBattleResult {
   const atk = session.ctx.attacker;
   const def = session.ctx.defender;
   const hkAttacking = atk.faction === 'harkonnen';
@@ -60,7 +62,8 @@ export function commitBattle(s: GameState, session: BattleSession, rng: () => nu
   const advanceNotes: string[] = [];
   let vehicles = s.vehicles;
   let advanced = false;
-  if (session.status === 'attacker_won' && atk.area !== def.area && !isEmpty(session.attacker)) {
+  const stays = stay && !hkAttacking;
+  if (session.status === 'attacker_won' && atk.area !== def.area && !isEmpty(session.attacker) && !stays) {
     advanced = true;
     // Merge with any friendly legion already in the taken area (legacy saves / manual edits) —
     // one legion per faction per area is a state invariant.
@@ -143,7 +146,8 @@ export function commitBattle(s: GameState, session: BattleSession, rng: () => nu
   const where = areaLabel(def.area);
   const who = hkAttacking ? 'Harkonnen' : 'Atreides';
   const notes: string[] = [];
-  if (session.status === 'attacker_won')
+  if (session.status === 'attacker_won' && stays) notes.push(`Atreides win at ${where} and stay in ${areaLabel(atk.area)}.`);
+  else if (session.status === 'attacker_won')
     notes.push(
       `${who} take ${where}` +
         (destroyedSietch

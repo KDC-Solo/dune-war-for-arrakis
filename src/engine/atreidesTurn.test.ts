@@ -45,6 +45,24 @@ describe('Atreides turn helpers', () => {
     expect(atreidesAttackTargets(s, 's1_11')).toEqual([]);
   });
 
+  it('attacks by sandriding (p23–24): across consecutive wormsigns or sandworms, stopped by a gap or an enemy legion', () => {
+    const s = base();
+    s.sandworms = [];
+    s.vehicles = [];
+    s.legions = [legion('atreides', 'windgap', { regular: 2 }), legion('harkonnen', 'north_pole', { regular: 2 })];
+    // Windgap → s7_5 → s7_4 → North Pole.
+    s.wormsigns = [{ area: 's7_5' }, { area: 's7_4' }];
+    expect(atreidesAttackTargets(s, 'windgap')).toEqual(['north_pole']);
+    expect(atreidesAttackers(s).get('windgap')).toEqual(['north_pole']);
+    expect(atreidesAttackTargets({ ...s, vehicles: [{ type: 'harvester', location: 's7_4' }] }, 'windgap')).toEqual(['north_pole']);
+    expect(atreidesAttackTargets({ ...s, wormsigns: [{ area: 's7_5' }], sandworms: [{ area: 's7_4' }] }, 'windgap')).toEqual(['north_pole']);
+    expect(atreidesAttackTargets({ ...s, wormsigns: [{ area: 's7_4' }] }, 'windgap')).toEqual([]);
+    expect(atreidesAttackTargets({ ...s, sandworms: [{ area: 'north_pole' }] }, 'windgap')).toEqual([]);
+    // A Harkonnen legion on the way can be attacked, but not crossed.
+    const blocked = { ...s, legions: [...s.legions, legion('harkonnen', 's7_4', { regular: 1 })] };
+    expect(atreidesAttackTargets(blocked, 'windgap')).toEqual(['s7_4']);
+  });
+
   it('deploys 1 token + a Naib (or a named leader) on a sietch the Harkonnen do not hold', () => {
     const s = base();
     expect(atreidesDeploySietches(s)).toContain('gara_kulon');

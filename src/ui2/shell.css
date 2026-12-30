@@ -1142,6 +1142,8 @@ html[data-ui='v2'] body {
 .bs-from { font-size: 0.75em; opacity: 0.75; font-weight: 500; }
 
 /* ⓘ rule explanations */
+.bs-panel > .rule-info { align-self: flex-start; }
+.bs-advance { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.6rem; }
 .rule-info {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 22px; height: 22px; padding: 0 4px; margin-left: 4px;

@@ -537,3 +537,59 @@ test('Playing a card with your roll entered: a labelled radio list picks the die
   await page.getByTestId('at-card-play').click();
   expect((await saved(page)).atreidesRoll).toEqual({ strategy: 2, mentat: 0, house: 1 });
 });
+
+test('Attack by sandriding: Windgap reaches North Pole over two wormsigns, wins and takes it', async ({ page }) => {
+  const s = board((st) => {
+    st.wormsigns = [{ area: 's7_5' }, { area: 's7_4' }];
+    st.legions = st.legions.filter((l) => l.area !== 'windgap' && l.area !== 'north_pole');
+    st.legions.push(at('windgap', { regular: 3 }, ['Stilgar']));
+  });
+  s.legions.push(hk('north_pole', { regular: 1 }));
+  await seed(page, s);
+  await page.goto('/');
+  // From the area sheet...
+  await tap(page, 'north_pole');
+  await expect(page.getByRole('button', { name: /Atreides attack from Windgap by sandriding/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  // ...and from your turn.
+  await page.getByTestId('at-open').click();
+  await page.getByTestId('at-attack').click();
+  await tap(page, 'windgap');
+  expect(await glowing(page)).toContain('north_pole');
+  await tap(page, 'north_pole');
+  const bs = page.locator('.battle-screen');
+  await expect(bs).toContainText('Atreides from Windgap');
+  await bs.getByRole('button', { name: /Begin battle/ }).click();
+  await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
+  await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
+  await bs.getByRole('button', { name: 'Apply round' }).click();
+  await expect(bs).toContainText('leaves your sietch at Windgap undefended');
+  await bs.getByRole('button', { name: 'Move into North Pole' }).click();
+  const after = await saved(page);
+  expect(atreidesAt(after, 'north_pole')!.units.regular).toBe(3);
+  expect(after.settlements.find((x) => x.area === 'north_pole')!.destroyed).toBe(true);
+  expect(after.tracks.prescience).toEqual([1, 1, 1]);
+});
+
+test('A won attack may stay where it is: the legion keeps its sietch, the settlement stands', async ({ page }) => {
+  const s = board((st) => {
+    st.wormsigns = [{ area: 's7_5' }, { area: 's7_4' }];
+    st.legions = st.legions.filter((l) => l.area !== 'windgap' && l.area !== 'north_pole');
+    st.legions.push(at('windgap', { regular: 3 }), hk('north_pole', { regular: 1 }));
+  });
+  await seed(page, s);
+  await page.goto('/');
+  await tap(page, 'north_pole');
+  await page.getByRole('button', { name: /Atreides attack from Windgap by sandriding/ }).click();
+  const bs = page.locator('.battle-screen');
+  await bs.getByRole('button', { name: /Begin battle/ }).click();
+  await bs.locator('.bs-rollrow.atreides').getByRole('button', { name: 'Swords +1' }).click();
+  await bs.getByRole('button', { name: 'Apply round' }).click();
+  await bs.getByRole('button', { name: 'Stay in Windgap' }).click();
+  const after = await saved(page);
+  expect(atreidesAt(after, 'windgap')!.units.regular).toBe(3);
+  expect(harkonnenAt(after, 'north_pole')).toBeUndefined();
+  expect(after.settlements.find((x) => x.area === 'north_pole')!.destroyed).toBeFalsy();
+  expect(after.tracks.prescience).toEqual([0, 0, 0]);
+});

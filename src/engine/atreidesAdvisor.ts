@@ -12,6 +12,7 @@
 import type { GameState, Legion } from './state';
 import { unitCount } from './state';
 import { combatPower } from './combatPower';
+import { atreidesAttackTargets } from './atreidesTurn';
 import { standardNeighbors, legalMoveDestinations } from './moveTargets';
 import { harkonnenAreAdjacent } from './movement';
 import { legionAt, atreidesLegions, harkonnenLegions } from './harkonnenActions';
@@ -99,10 +100,11 @@ function candidates(s: GameState): Candidate[] {
 
   for (const legion of mine) {
     const myCp = combatPower(legion);
+    const inReach = new Set(atreidesAttackTargets(s, legion.area)); // adjacent, or by sandriding
 
-    // 1. Assault an adjacent settlement — the prescience engine (ALL markers +rank on a kill).
+    // 1. Assault a settlement in reach — the prescience engine (ALL markers +rank on a kill).
     for (const st of liveSettlements) {
-      if (!standardNeighbors(legion.area).includes(st.area)) continue;
+      if (!inReach.has(st.area)) continue;
       const garrison = legionAt(s, st.area, 'harkonnen');
       const defCp = (garrison ? combatPower(garrison) : 0) + st.rank;
       const edge = myCp - defCp;
@@ -114,10 +116,10 @@ function candidates(s: GameState): Candidate[] {
       });
     }
 
-    // 2. Field battle against an adjacent Harkonnen legion (settlement areas are assaults above).
+    // 2. Field battle against a Harkonnen legion in reach (settlement areas are assaults above).
     for (const enemy of harkonnenLegions(s)) {
       if (unitCount(enemy) === 0 || settlementAreas.has(enemy.area)) continue;
-      if (!standardNeighbors(legion.area).includes(enemy.area)) continue;
+      if (!inReach.has(enemy.area)) continue;
       const edge = myCp - combatPower(enemy);
       if (edge < 1) continue;
       const relieves = guard !== null && (enemy.area === guard.area || harkonnenAreAdjacent(enemy.area, guard.area));

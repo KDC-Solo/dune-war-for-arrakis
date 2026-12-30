@@ -138,6 +138,12 @@ export const RULES = {
       'Attacking a defended settlement, the attacker must take 1 hit at the end of each round to keep fighting — or cease. Solo exception: the Harkonnen never pay this when attacking a sietch.',
     source: 'Rulebook p26 — Battle Sequence step 4; p41 — Harkonnen Combat Criteria, "Important"',
   },
+  advance: {
+    title: 'Advancing after a battle',
+    body:
+      'When your attack wins, your whole attacking legion may move into the area, or stay where it is. Moving in destroys a settlement (every prescience marker advances by its rank), removes a harvester and takes a testing station. If you stay, none of that happens. Leaving a sietch empty is a risk: the Harkonnen destroy an undefended sietch without a fight.',
+    source: 'Rulebook p26 — Advancing After a Battle; p27 — Destroying Settlements',
+  },
   'retreat-solo': {
     title: 'Retreating from a battle',
     body:
@@ -203,6 +209,12 @@ export const RULES = {
     body:
       'A Harkonnen legion may use 1 ornithopter in an air zone connected to the sector it starts in to move or attack 1 extra area away, jumping over impassable borders, enemy legions or sandworms. The ornithopter is removed when used. Max 1 per turn; in solo, ornithopters can\'t be used to attack legions.',
     source: 'Rulebook p23 — Troop-Transport; p39 — Attack a Legion, "Important"',
+  },
+  sandriding: {
+    title: 'Sandriding (Atreides)',
+    body:
+      'A legion next to a wormsign or sandworm can move or attack across any number of consecutive areas holding one, and end in, or attack, an area next to the last of them. It can\'t cross an area with a Harkonnen legion (a lone harvester doesn\'t stop it) or an impassable border, and it can\'t end in or attack an area with a sandworm. When it attacks, it stays where it is until it wins, then it may advance.',
+    source: 'Rulebook p23 — Sandriding; p24 — Battles; p26 — Advancing After a Battle; p31 — Sandworms and Legions',
   },
   'move-rules': {
     title: 'Where a legion may move',
