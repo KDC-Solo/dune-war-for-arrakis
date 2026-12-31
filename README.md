@@ -245,3 +245,15 @@ This is an **unofficial fan companion** for solo play of *Dune: War for Arrakis*
 affiliated with or endorsed by CMON, Gale Force Nine, or Herbert Properties LLC. No game art,
 card scans, or components are reproduced — the board map is an original schematic and all rules
 references are paraphrased for personal play. You need your own copy of the physical game.
+
+*Dune*, *Dune: War for Arrakis*, and their characters, names, text and artwork belong to their
+respective owners. Nothing in this repository claims or grants any rights to them.
+
+## Copyright
+
+© 2026 Ian Dela Cruz. All rights reserved.
+
+This covers the original work in this repository: the code, the app's own text and design, and the
+schematic board map. The repository is public so you can read the code and play the app, but no
+license is granted to copy, modify, redistribute or sell it without written permission. Third-party
+libraries and fonts keep their own licenses.
