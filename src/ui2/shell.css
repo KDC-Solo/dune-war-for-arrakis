@@ -396,6 +396,10 @@ html[data-ui='v2'] body {
 .sm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem; }
 .sm-grid .as-btn { justify-content: center; }
 .sm-version { margin: 0; }
+.legal { display: grid; gap: 0.35rem; }
+.legal p { margin: 0; }
+.legal .tip p + p { margin-top: 0.5rem; }
+.legal-line { margin: 0.6rem 0 0; text-align: center; }
 .sm-full {
   align-self: flex-start;
   border: none;

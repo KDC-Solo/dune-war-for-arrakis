@@ -2,6 +2,16 @@
 
 Thanks for helping with the *Dune: War for Arrakis* Mahdi‑solo companion.
 
+## Issues are welcome, code by agreement
+
+- **Bug reports, rule questions and ideas:** open an issue. For a rules bug, say what the app did, what
+  you expected and the rulebook page. An exported game (More → Export game) helps a lot.
+- **Code:** open an issue and ask before you write any. The app is
+  [all rights reserved](README.md#copyright), so its owner and you need a written agreement about the
+  rights to your code first. Pull requests without one can't be merged.
+
+The rest of this page is for work that has been agreed.
+
 ## Ground rules
 
 - **The physical board is the source of truth.** The app models the state the Harkonnen AI needs to

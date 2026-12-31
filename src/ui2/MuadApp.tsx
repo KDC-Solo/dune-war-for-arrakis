@@ -37,6 +37,7 @@ import { AreaRef, StageFocusContext } from './refs';
 import { RefresherLayer, RefresherRows, StepReminder } from './Refresher';
 import { RuleInfo } from './RuleInfo';
 import type { Topic } from '../engine/howToPlay';
+import { Legal } from './Legal';
 import { DisplayRows, FileRows, NamedSaves, useDisplay, useSaves } from './Settings';
 import { Sheet } from './Sheet';
 import { TaskPanel, type PanelTone } from './TaskPanel';
@@ -525,7 +526,8 @@ export function MuadApp({ game }: { game: Game }) {
                   <FileRows game={game} onLoaded={reset} />
                 </div>
                 <NamedSaves game={game} onLoaded={reset} onDone={() => setSheet(null)} />
-                <p className="sheet-hint">Muad'Dib is an experimental fan-made mode, playtest rules v0.2. <RuleInfo id="muad-mode" /> Unofficial companion, not affiliated with CMON, Gale Force Nine, or Herbert Properties LLC. v{__APP_VERSION__}.</p>
+                <p className="sheet-hint">Muad'Dib is an experimental fan-made mode, playtest rules v0.2. <RuleInfo id="muad-mode" /></p>
+                <Legal />
               </>
             )}
           </Sheet>

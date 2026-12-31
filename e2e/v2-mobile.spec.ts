@@ -141,3 +141,18 @@ test('mobile: all four dock sheets open and fit', async ({ page }) => {
     await expect(page.locator('.sheet')).toBeHidden();
   }
 });
+
+test('the copyright and "unofficial" notices are on the opening screen and under More, in both modes', async ({ page }) => {
+  for (const mode of ['start-mahdi', 'start-muad']) {
+    await page.goto('/');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await expect(page.getByTestId('legal-line')).toContainText('All rights reserved');
+    await page.getByTestId(mode).click();
+    await page.locator('.dock-btn', { hasText: 'More' }).click();
+    const legal = page.getByTestId('legal');
+    await expect(legal).toContainText('not affiliated with or endorsed by');
+    await legal.locator('summary').click();
+    await expect(legal).toContainText('belong to their respective owners');
+  }
+});

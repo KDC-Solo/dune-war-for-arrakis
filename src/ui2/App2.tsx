@@ -42,6 +42,7 @@ import { BoardMap, type BoardMarks } from '../ui/BoardMap';
 import { Icon, type IconName } from './icons';
 import { guideFor } from './flow';
 import { useGame, type Game } from './useGame';
+import { Legal, LegalLine } from './Legal';
 import { DisplayRows, FileRows, NamedSaves, useDisplay, useSaves } from './Settings';
 import { MuadApp } from './MuadApp';
 import { newMuadGame } from '../engine/muaddib/live';
@@ -1078,10 +1079,7 @@ function MahdiApp({ game: saved }: { game: Game }) {
                 <NamedSaves game={game} onLoaded={clearOverlays} onDone={() => setSheet(null)} />
                 <h3 className="ys-h"><Icon name="supremacy" size={15} /> Beating the Harkonnen</h3>
                 <HarkonnenTips />
-                <p className="sheet-hint">
-                  Unofficial fan companion — not affiliated with CMON, Gale Force Nine, or Herbert
-                  Properties LLC. v{__APP_VERSION__}.
-                </p>
+                <Legal />
               </>
             )}
         </Sheet>
@@ -1164,6 +1162,7 @@ function MahdiApp({ game: saved }: { game: Game }) {
                 Try the Round 3 demo
               </button>
             </div>
+            <LegalLine />
           </div>
         </div>
       )}

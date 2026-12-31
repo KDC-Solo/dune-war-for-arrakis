@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.50.1] — 2026-12-31
+
+### Added
+- **Copyright and credits.** More → bottom, in both modes: who owns the app, that the Dune names, text and
+  art belong to their owners, and the libraries and fonts used. The opening screen has a short version.
+
 ## [1.50.0] — 2026-12-31
 
 ### Added

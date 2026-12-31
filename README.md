@@ -231,8 +231,10 @@ npm run screenshots # retake the README screenshots (needs a build)
 
 ## Contributing
 
-Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the project layout, dev setup,
-and conventions (game rules live in the tested pure‑TS engine; the UI stays rules‑free).
+Bug reports, rule questions and ideas are welcome: open an issue. **Please don't send code without
+asking first.** The app is [all rights reserved](#copyright), so a code contribution needs an
+agreement before it can be merged. [CONTRIBUTING.md](CONTRIBUTING.md) explains this, the project
+layout and the dev setup.
 
 ## Status
 
