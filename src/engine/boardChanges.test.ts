@@ -9,7 +9,6 @@ import {
   detonateAtomics,
   kitabDestinations,
   kitabSietches,
-  mahdiRefugeFor,
   moveSietch,
   sietchAreaOf,
   terrainOf,
@@ -81,13 +80,13 @@ describe('The Family Atomics (p28–30)', () => {
     expect(destroyed.legions.some((l) => l.faction === 'harkonnen')).toBe(false);
   });
 
-  it('your legion there: the Mahdi pushes it next to the most Harkonnen strength', () => {
+  it('your legion there can be pushed to any adjacent free area', () => {
     const s = fresh((st) => {
       st.legions = [legion('atreides', 'hole_in_the_rock'), legion('harkonnen', 'imperial_basin', 5)];
     });
-    const to = mahdiRefugeFor(s, 'hole_in_the_rock')!;
-    expect(atomicsRefuges(s, 'hole_in_the_rock')).toContain(to);
-    expect(to).not.toBe('imperial_basin'); // occupied: not free
+    const refuges = atomicsRefuges(s, 'hole_in_the_rock');
+    expect(refuges.length).toBeGreaterThan(0);
+    expect(refuges).not.toContain('imperial_basin'); // occupied: not free
   });
 
   it.each([

@@ -13,11 +13,10 @@ import type {
   RoundPhase,
   TacticalCard,
   TacticalSector,
-  Vehicle,
 } from "./state";
 import { atreidesDicePool, returnUnusedBeneGesserit } from "./beneGesserit";
-import { availability, harkonnenDiceAvailable } from "./spiceMustFlow";
-import { placeVehicles } from "./vehiclePlacement";
+import { harkonnenDiceAvailable } from "./spiceMustFlow";
+import { roundVehicles } from "./vehiclePlacement";
 import { takeAlternating } from "./effectSteps";
 import { endRoundPrescience } from "./prescienceCards";
 import { placeTankArrivals } from "./regenTank";
@@ -233,27 +232,7 @@ export function setupRound(
   };
 
   // Auto-place vehicles for this round so s.vehicles is the single source of truth.
-  const avail = availability(roundState.spice.markers);
-  const placement = placeVehicles(roundState, {
-    harvesters: avail.harvesters,
-    carryalls: avail.carryalls,
-    ornithopters: avail.ornithopters,
-  });
-  const vehicles: Vehicle[] = [
-    ...placement.harvesters.map((loc) => ({
-      type: "harvester" as const,
-      location: loc,
-    })),
-    ...placement.carryalls.map((loc) => ({
-      type: "carryall" as const,
-      location: loc,
-    })),
-    ...placement.ornithopters.map((loc) => ({
-      type: "ornithopter" as const,
-      location: loc,
-    })),
-  ];
-  return { ...roundState, vehicles };
+  return { ...roundState, vehicles: roundVehicles(roundState) };
 }
 
 /**

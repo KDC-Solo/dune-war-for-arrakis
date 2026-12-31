@@ -1,10 +1,9 @@
-// AI decision-making for planning-card choices (Mahdi solo).
+// Planning-card choices (Mahdi solo).
 //
-// Cards printed with "of your choice" address the card's controller — the Harkonnen side, which
-// in solo is the Mahdi bot. Left to the human (Atreides) player those choices would drift toward
-// whatever hurts the bot least, so this module makes them for the bot: each helper returns a
-// concrete pick that most benefits the Harkonnen, using the same heuristics the die-driven AI
-// plays by (march on the target sietch, mass combat power, prefer sheltered terrain).
+// Where a card says "of your choice", the solo criteria come first: placing, replacing, moving and
+// attacking follow the matching Action, and any other effect happens "as close as possible" to the
+// Target Sietch (p40). What they leave equal is the player's to choose, to the Harkonnen's
+// disadvantage if they like ("If you can, you choose", p37): every sort here ends in `tie`.
 // cardEffects.ts turns the picks into auto-applied steps or directives naming exact areas.
 
 import { terrainOf } from "./boardChanges";
@@ -15,12 +14,13 @@ import { harkonnenDistance, harkonnenNeighbors, harkonnenAreAdjacent } from "./m
 import { combatPower } from "./combatPower";
 import { stackingLimit } from "./imperiumBans";
 import { areaLabel } from "./describeArea";
-import { atreidesLeaderByName } from "./atreidesLeaders";
+import { pickEqual, tie } from "./ties";
 import {
   type HarkonnenAction,
   harkonnenLegions,
   atreidesLegions,
   legionAt,
+  houseOrder,
   effectiveTarget,
   selectMove,
   byBook,
@@ -64,9 +64,14 @@ function cmpKeys(a: number[], b: number[]): number {
   return 0;
 }
 
-/** Stable, deterministic sort: numeric key vector, then area-id order. */
-function rankAreas(ids: string[], key: (id: string) => number[]): string[] {
-  return [...ids].sort((a, b) => cmpKeys(key(a), key(b)) || a.localeCompare(b));
+/** The areas with the smallest keys, up to `n`; the player chooses among equal ones. */
+function nearest(s: GameState, ids: string[], key: (id: string) => number, n = 1): string[] {
+  const out: string[] = [];
+  for (const k of [...new Set(ids.map(key))].sort((a, b) => a - b)) {
+    if (out.length >= n) break;
+    out.push(...pickEqual(s, ids.filter((id) => key(id) === k), n - out.length));
+  }
+  return out;
 }
 
 /** A state where only the Harkonnen legions matching `pred` may act (for restricted recommendations). */
@@ -105,27 +110,21 @@ export function chooseFreeMountainArea(s: GameState): string | null {
       !worms.has(id),
   );
   if (free.length === 0) return null;
-  return rankAreas(free, (id) => [distTo(id, target)])[0];
+  return nearest(s, free, (id) => distTo(id, target))[0];
 }
 
 /**
  * "…empty Desert Areas of your choice" (Harkonnen Patrols): empty = no legion or sandworm.
- * Prefer areas without a wormsign, then shallow over deep desert, then closest to the march
- * target. Returns up to `n` distinct areas.
+ * The ones closest to the march target (p40). Returns up to `n` distinct areas.
  */
 export function chooseEmptyDesertAreas(s: GameState, n: number): string[] {
   const occupied = new Set(s.legions.map((l) => l.area));
-  const signs = new Set(s.wormsigns.map((w) => w.area));
   const worms = new Set(s.sandworms.map((w) => w.area));
   const target = marchTarget(s);
   const cands = AREA_IDS.filter(
     (id) => terrainOf(id, s) === "desert" && !occupied.has(id) && !worms.has(id),
   );
-  return rankAreas(cands, (id) => [
-    signs.has(id) ? 1 : 0,
-    AREAS[id].deep ? 1 : 0,
-    distTo(id, target),
-  ]).slice(0, n);
+  return nearest(s, cands, (id) => distTo(id, target), n);
 }
 
 /**
@@ -157,61 +156,33 @@ export function chooseSettlementForUnits(
       (a.room >= count ? 0 : 1) - (b.room >= count ? 0 : 1) ||
       b.cp - a.cp ||
       distTo(a.area, target) - distTo(b.area, target) ||
-      a.area.localeCompare(b.area),
+      tie(s, a.area, b.area),
   );
   return options[0].area;
 }
 
 /**
- * "Discard N Wormsigns of your choice": wormsigns hinder the Harkonnen march, so discard the ones
- * nearest a Harkonnen legion (most likely to be stepped on), then nearest the march target.
- * Returns up to `n` areas (one entry per token, so an area can repeat).
+ * "Discard N Wormsigns of your choice": the ones closest to the march target (p40), which is where
+ * the Harkonnen are heading. Returns up to `n` areas (one entry per token, so an area can repeat).
  */
 export function chooseWormsignDiscards(s: GameState, n: number): string[] {
-  const legs = harkonnenLegions(s);
   const target = marchTarget(s);
-  const nearestLegion = (area: string) =>
-    legs.length
-      ? Math.min(
-          ...legs.map((l) => {
-            const d = harkonnenDistance(l.area, area);
-            return isFinite(d) ? d : 999;
-          }),
-        )
-      : 999;
-  const ranked = [...s.wormsigns].sort(
-    (a, b) =>
-      nearestLegion(a.area) - nearestLegion(b.area) ||
-      distTo(a.area, target) - distTo(b.area, target) ||
-      a.area.localeCompare(b.area),
-  );
-  return ranked.slice(0, n).map((w) => w.area);
+  return [...s.wormsigns]
+    .sort((a, b) => distTo(a.area, target) - distTo(b.area, target) || tie(s, a.area, b.area))
+    .slice(0, n)
+    .map((w) => w.area)
+    .sort();
 }
 
 /**
- * Which legion should receive a joining leader (± escort units): the legion that could attack
- * right now (per the LEADERSHIP/STRATEGY selectors, so the leader lands where the punch is),
- * else the legion nearest the march target, strongest on ties.
+ * Which legion a card's Units and Leader join: placing Units follows the House Action (p40), so the
+ * legion closest to a sietch, then the strongest relative to that sietch's defenders.
  */
 export function chooseLegionForLeader(
   s: GameState,
   pred: (l: Legion) => boolean = () => true,
 ): string | null {
-  const legs = harkonnenLegions(s).filter(pred);
-  if (legs.length === 0) return null;
-  const st = restrictHarkonnen(s, pred);
-  const attack = selectSietchAttack(st) ?? selectLegionAttack(st);
-  if (attack && (attack.kind === "attack_sietch" || attack.kind === "attack_legion")) {
-    if (legs.some((l) => l.area === attack.attacker)) return attack.attacker;
-  }
-  const target = marchTarget(s);
-  const ranked = [...legs].sort(
-    (a, b) =>
-      distTo(a.area, target) - distTo(b.area, target) ||
-      combatPower(b) - combatPower(a) ||
-      a.area.localeCompare(b.area),
-  );
-  return ranked[0].area;
+  return houseOrder(s, harkonnenLegions(s).filter(pred))[0]?.area ?? null;
 }
 
 // ---------------------------------------------------------------------------
@@ -250,81 +221,23 @@ export function sardaukarLegionAreas(s: GameState): string[] {
     .map((l) => l.area);
 }
 
-/**
- * "Replace N Elite Units on the board with Sardaukar" — a straight upgrade, so put it where it
- * fights soonest: elites in legions closest to the march target (strongest first on ties).
- * Capped by the Sardaukar left in the reserve.
- */
-export function chooseEliteSwaps(
-  s: GameState,
-  n: number,
-): { area: string; count: number }[] {
-  const target = marchTarget(s);
-  let left = Math.min(n, s.harkonnenReserve.units.special_elite);
-  const cands = harkonnenLegions(s)
-    .filter((l) => l.units.elite > 0)
-    .sort(
-      (a, b) =>
-        distTo(a.area, target) - distTo(b.area, target) ||
-        combatPower(b) - combatPower(a) ||
-        a.area.localeCompare(b.area),
-    );
+/** "Replace N Units on the board" with better ones follows the House Action (p40), as far as the
+ *  reserve goes. */
+function chooseSwaps(s: GameState, n: number, from: "regular" | "elite", to: "elite" | "special_elite"): { area: string; count: number }[] {
+  let left = Math.min(n, s.harkonnenReserve.units[to]);
   const out: { area: string; count: number }[] = [];
-  for (const l of cands) {
+  for (const l of houseOrder(s, harkonnenLegions(s).filter((x) => x.units[from] > 0))) {
     if (left <= 0) break;
-    const count = Math.min(left, l.units.elite);
+    const count = Math.min(left, l.units[from]);
     out.push({ area: l.area, count });
     left -= count;
   }
   return out;
 }
-
-/**
- * "Replace N Regular Units on the board with Elite Units" — the HOUSE-action priority (solo
- * p40): legions closest to a sietch first, then the highest combat power relative to that
- * sietch's defender, then closest to the target sietch. Capped by Elites in the reserve.
- */
-export function chooseRegularSwaps(
-  s: GameState,
-  n: number,
-): { area: string; count: number }[] {
-  const target = marchTarget(s);
-  const live = s.sietches.filter((si) => !si.destroyed).map((si) => si.area);
-  const nearest = (area: string) => {
-    let best: string | null = null;
-    let d = Infinity;
-    for (const si of live) {
-      const x = harkonnenDistance(area, si);
-      if (x < d) {
-        d = x;
-        best = si;
-      }
-    }
-    return { d, sietch: best };
-  };
-  let left = Math.min(n, s.harkonnenReserve.units.elite);
-  const cands = harkonnenLegions(s)
-    .filter((l) => l.units.regular > 0)
-    .map((l) => {
-      const near = nearest(l.area);
-      const def = near.sietch ? legionAt(s, near.sietch, "atreides") : undefined;
-      return {
-        l,
-        d: near.d,
-        diff: combatPower(l) - (def ? combatPower(def) : 0),
-        t: distTo(l.area, target),
-      };
-    })
-    .sort((a, b) => a.d - b.d || b.diff - a.diff || a.t - b.t || a.l.area.localeCompare(b.l.area));
-  const out: { area: string; count: number }[] = [];
-  for (const c of cands) {
-    if (left <= 0) break;
-    const count = Math.min(left, c.l.units.regular);
-    out.push({ area: c.l.area, count });
-    left -= count;
-  }
-  return out;
-}
+/** Elite Units → Sardaukar. */
+export const chooseEliteSwaps = (s: GameState, n: number) => chooseSwaps(s, n, "elite", "special_elite");
+/** Regular Units → Elite Units. */
+export const chooseRegularSwaps = (s: GameState, n: number) => chooseSwaps(s, n, "regular", "elite");
 
 /**
  * Troop Carriers: teleport a settlement legion to a friendly legion nearer the front. Only pairs
@@ -342,54 +255,44 @@ export function chooseTroopCarrierMove(
   const legs = harkonnenLegions(s);
   const sources = legs.filter((l) => liveSettlements.has(l.area) && unitCount(l) > 0);
   const dests = legs.filter((l) => unitCount(l) < limit);
-  let best: { from: string; to: string; key: number[] } | null = null;
-  for (const src of sources) {
-    for (const dst of dests) {
-      if (dst.area === src.area) continue;
-      if (distTo(dst.area, target) >= distTo(src.area, target)) continue;
-      const key = [distTo(dst.area, target), -unitCount(src)];
-      if (!best || cmpKeys(key, best.key) < 0 || (cmpKeys(key, best.key) === 0 && src.area.localeCompare(best.from) < 0))
-        best = { from: src.area, to: dst.area, key };
-    }
-  }
-  return best ? { from: best.from, to: best.to } : null;
+  const best = sources
+    .flatMap((src) => dests.filter((d) => d.area !== src.area && distTo(d.area, target) < distTo(src.area, target)).map((dst) => ({ src, dst })))
+    .sort(
+      (a, b) =>
+        cmpKeys([distTo(a.dst.area, target), distTo(a.src.area, target), -combatPower(a.src)], [distTo(b.dst.area, target), distTo(b.src.area, target), -combatPower(b.src)]) ||
+        tie(s, a.dst.area, b.dst.area) ||
+        tie(s, a.src.area, b.src.area),
+    )[0];
+  return best ? { from: best.src.area, to: best.dst.area } : null;
 }
 
 /**
- * Hunter-Seeker: the enemy Named Leader (sharing a sector with a Harkonnen legion) whose combat
- * ability hurts most — hits weighted over shields.
+ * Hunter-Seeker: an enemy Named Leader sharing a sector with a Harkonnen legion, the one closest to
+ * the march target (p40). Which leader of a legion is the player's choice.
  */
 export function chooseHunterSeekerTarget(
   s: GameState,
 ): { leader: string; area: string } | null {
   const harkSectors = new Set(harkonnenLegions(s).map((l) => AREAS[l.area].sector));
-  const opts: { leader: string; area: string; value: number }[] = [];
-  for (const l of atreidesLegions(s)) {
-    if (!harkSectors.has(AREAS[l.area].sector)) continue;
-    for (const ld of l.leaders) {
-      if (ld.kind !== "named" || !ld.name || ld.inRegenerationTank) continue;
-      const def = atreidesLeaderByName(ld.name);
-      const value = def ? def.combatAbility.hits * 2 + def.combatAbility.shields : 1;
-      opts.push({ leader: ld.name, area: l.area, value });
-    }
-  }
-  if (opts.length === 0) return null;
-  opts.sort((a, b) => b.value - a.value || a.area.localeCompare(b.area));
-  return { leader: opts[0].leader, area: opts[0].area };
+  const target = marchTarget(s);
+  return (
+    atreidesLegions(s)
+      .filter((l) => harkSectors.has(AREAS[l.area].sector))
+      .flatMap((l) => l.leaders.filter((x) => x.kind === "named" && x.name && !x.inRegenerationTank).map((x) => ({ leader: x.name!, area: l.area })))
+      .sort((a, b) => distTo(a.area, target) - distTo(b.area, target) || tie(s, a.leader, b.leader))[0] ?? null
+  );
 }
 
 /**
  * Spies All Over Arrakis ("…in an Area of your choice"): a card effect that is no regular action
  * happens "as close as possible" to the Target Sietch (p40), so the nearest area that still hides
- * something: an unrevealed sietch or facedown Atreides tokens. Equally near: the most hidden there.
+ * something: an unrevealed sietch or facedown Atreides tokens.
  */
 export function chooseSpiesArea(s: GameState): string | null {
-  const hidden = new Map<string, number>();
-  for (const l of atreidesLegions(s)) if (l.deploymentTokens > 0) hidden.set(l.area, l.deploymentTokens);
-  for (const si of s.sietches)
-    if (!si.destroyed && !si.revealed) hidden.set(si.area, (hidden.get(si.area) ?? 0) + 1);
+  const hidden = new Set(atreidesLegions(s).filter((l) => l.deploymentTokens > 0).map((l) => l.area));
+  for (const si of s.sietches) if (!si.destroyed && !si.revealed) hidden.add(si.area);
   const target = s.targetSietchId ?? marchTarget(s);
-  return rankAreas([...hidden.keys()], (id) => [distTo(id, target), -hidden.get(id)!])[0] ?? null;
+  return nearest(s, [...hidden], (id) => distTo(id, target))[0] ?? null;
 }
 
 /**
@@ -409,13 +312,10 @@ export function chooseShigawire(s: GameState): {
     for (const ld of l.leaders)
       if (ld.kind === "named" && ld.name && !ld.inRegenerationTank)
         targets.push({ leader: ld.name, area: l.area });
-  let best: { legion: string; leader: string; leaderArea: string; d: number } | null = null;
-  for (const a of sard)
-    for (const t of targets) {
-      const d = harkonnenDistance(a.area, t.area);
-      if (isFinite(d) && (!best || d < best.d))
-        best = { legion: a.area, leader: t.leader, leaderArea: t.area, d };
-    }
+  const best = sard
+    .flatMap((a) => targets.map((x) => ({ legion: a.area, leader: x.leader, leaderArea: x.area, d: harkonnenDistance(a.area, x.area) })))
+    .filter((x) => isFinite(x.d))
+    .sort((a, b) => a.d - b.d || tie(s, a.leader, b.leader) || tie(s, a.legion, b.legion))[0];
   if (!best || best.d > 2) return null;
   if (best.d <= 1) return { ...best, dest: null };
   const blockedAreas = new Set([
@@ -424,10 +324,10 @@ export function chooseShigawire(s: GameState): {
     ...s.sandworms.map((w) => w.area),
   ]);
   const steps = harkonnenNeighbors(best.legion).filter(
-    (n) => !blockedAreas.has(n) && harkonnenAreAdjacent(n, best!.leaderArea),
+    (n) => !blockedAreas.has(n) && harkonnenAreAdjacent(n, best.leaderArea),
   );
   if (steps.length === 0) return null;
-  return { ...best, dest: rankAreas([...steps], () => [0])[0] };
+  return { ...best, dest: pickEqual(s, steps, 1)[0] };
 }
 
 // ---------------------------------------------------------------------------

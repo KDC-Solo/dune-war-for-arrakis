@@ -101,6 +101,8 @@ install it to your phone/tablet home screen and it works offline at the table.
 - **Three difficulty levels** — Easy, Normal and Hard, with an in‑app comparison. Hard is the official
   Mahdi solo rules to the letter: 2 legions a die, ornithopter moves, both House effects. Three
   fan‑made opponents (Bashar, Baron, Mentat) choose for themselves.
+- **You choose between equals** — when several options meet the Harkonnen criteria equally well, the
+  app lists them and you take the one that suits you ("If you can, you choose", p37).
 - **ⓘ rule buttons** — wherever the app blocks or limits something, a button explains the rule and
   gives its rulebook page.
 - **Both victory paths** — the Harkonnen supremacy track *and* the Atreides Secret Objective:

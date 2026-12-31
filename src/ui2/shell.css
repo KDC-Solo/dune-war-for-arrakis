@@ -1563,3 +1563,5 @@ html[data-ui='v2'] body {
 .diff-fan button span { font-weight: 400; }
 .diff-fan button.on { background: var(--ink); color: var(--sand-0); }
 .dc-leg { display: block; }
+.equal-choice { display: grid; gap: 0.35rem; margin: 0.6rem 0; }
+.equal-choice .sheet-hint { margin: 0; }

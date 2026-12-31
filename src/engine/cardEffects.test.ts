@@ -197,7 +197,6 @@ describe('applyCardSteps', () => {
     const r = resolveCardPlay('seek_out_the_mahdi', s)!;
     expect(r.steps[0].auto).toBe(true); // card moves apply like the regular Move directive
     expect(r.steps[0].text).toContain('Move the legion in');
-    expect(r.steps[0].text).toContain("Mahdi's pick");
     const [from, to] = r.steps[0].groundLocations!;
     const next = applyCardSteps(s, r.steps);
     expect(harkAt(next, to)).toBeTruthy();

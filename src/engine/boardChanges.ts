@@ -10,7 +10,6 @@ import type { GameState, Legion } from './state';
 import type { Terrain } from './board';
 import { unitCount } from './state';
 import { ADJACENCY, AREAS } from './board';
-import { combatPower } from './combatPower';
 import { stackingLimitFor } from './imperiumBans';
 import { harkonnenNeighbors } from './movement';
 import { lostNamedLeaders, sendToTank } from './regenTank';
@@ -70,22 +69,6 @@ export function atomicsRefuges(s: GameState, area: string): string[] {
     const other = legionOnAtomics(s, a);
     return !other || (other.faction === here.faction && unitCount(other) + unitCount(here) <= limit);
   });
-}
-
-/** The Harkonnen choose where YOUR legion goes ("If you can, you choose": the best for them) —
- *  the refuge next to the most Harkonnen strength, exposed Desert first, then by name. An empty area
- *  comes before joining another of your legions, as when you retreat (p41). */
-export function mahdiRefugeFor(s: GameState, area: string): string | null {
-  const opts = atomicsRefuges(s, area);
-  if (opts.length === 0) return null;
-  const threat = (a: string) =>
-    (ADJACENCY[a] ?? []).reduce((n, b) => {
-      const h = s.legions.find((l) => l.faction === 'harkonnen' && l.area === b && live(l));
-      return n + (h ? combatPower(h) : 0);
-    }, 0);
-  const sand = (a: string) => (terrainOf(a, s) === 'desert' ? 0 : 1);
-  const joins = (a: string) => (legionOnAtomics(s, a) ? 1 : 0);
-  return [...opts].sort((x, y) => joins(x) - joins(y) || threat(y) - threat(x) || sand(x) - sand(y) || x.localeCompare(y))[0];
 }
 
 /**

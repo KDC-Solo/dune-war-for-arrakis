@@ -17,6 +17,8 @@ import {
 import type { GameState } from '../engine/state';
 import { cardById, HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../engine/planningCards';
 import { RuleInfo } from './RuleInfo';
+import { EqualChoice, usePrefer } from './EqualChoice';
+import { cardChoices } from '../engine/equalChoices';
 import { CardSteps, RAGE, useCardFight } from './CardSteps';
 import type { Game } from './useGame';
 
@@ -61,14 +63,16 @@ export function CardQueue({
   const head = queue[0] ?? 'alt';
   const expected: HarkonnenDeck = head === 'alt' ? (lastDeck ? otherHarkonnenDeck(lastDeck) : startDeck) : head;
   const order: HarkonnenDeck[] = [expected, otherHarkonnenDeck(expected)];
-  const resolution = useMemo(() => (sel ? resolveCardPlay(sel, s) : null), [sel, s]);
+  const { at, prefer, setPrefer } = usePrefer(s, sel);
+  const resolution = useMemo(() => (sel ? resolveCardPlay(sel, at) : null), [sel, at]);
+  const choices = useMemo(() => (sel ? cardChoices(s, sel, prefer) : []), [sel, s, prefer]);
   const autoCount = resolution?.steps.filter((st) => st.auto).length ?? 0;
   const more = resolution ? playMoreCount(resolution) : 0;
 
   const finish = (noEffect: boolean) => {
     if (!resolution) return;
     const deck = cardById(sel)?.deck as HarkonnenDeck;
-    const base = done === 0 && onFirstCommit ? onFirstCommit(s) : s;
+    const base = done === 0 && onFirstCommit ? onFirstCommit(at) : at;
     commit(commitCardPlay(base, sel, { noEffect }), {
       headline: `${title} ${index}/${total}${noEffect ? ' — no effect' : ''}`,
       text: noEffect ? `${resolution.name} → Reinforcements deck` : resolution.name,
@@ -107,6 +111,7 @@ export function CardQueue({
       {resolution && (
         <>
           <CardSteps steps={resolution.steps} />
+          <EqualChoice id="equal-mentat" options={choices} onPick={(c) => setPrefer(c.prefer)} />
           <div className="dc-actions">
             <button className="as-btn" onClick={() => finish(true)}>No effect → Reinforcements</button>
             <RuleInfo id="no-effect-card" />

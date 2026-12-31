@@ -25,10 +25,10 @@ export const RULES = {
     source: 'Rulebook p27 — Destroying Settlements; p40 — cards that cannot be resolved',
   },
   'mahdi-picks': {
-    title: 'Who makes the Harkonnen choices',
+    title: 'If you can, you choose',
     body:
-      'When a Harkonnen card or action leaves a choice ("of your choice", "any legion"), solo play lets you pick the option best for the Harkonnen. The app makes that pick for you with the same criteria the dice use — closest to the target sietch, strongest legion — so you never choose against yourself. Picks are marked "Mahdi\'s pick".',
-    source: 'Rulebook p37 — Mahdi Solo Mode, "If you can, you choose"; p40 (card effects resolve toward the Target Sietch)',
+      'The Harkonnen follow their criteria. When several options meet them equally well, you are free to choose, and you may take the one that gives you the greatest advantage. It covers which legion moves or attacks, where vehicles go, and "of your choice" on their cards. A card that places, moves or attacks follows the criteria of that action first; other effects happen as close as possible to the Target Sietch. Where the app lists options under "You choose", they are equal by the rules; the first is only a suggestion. On Easy and with the fan-made opponents, the app picks what an Action die does.',
+    source: 'Rulebook p37 — Mahdi Solo Mode, "If you can, you choose"; p40 — card effects',
   },
   'harkonnen-dice': {
     title: 'Harkonnen Action dice',

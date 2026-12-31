@@ -422,9 +422,9 @@ function applyHouseReplace(
 
 // --- house: place vehicles (1 harvester + 1 ornithopter) -------------------
 
-function applyPlaceVehicles(s: GameState): ApplyResult {
-  const harvester = placeHarvesters(s, 1)[0];
-  const ornithopter = placeOrnithopters(s, 1)[0];
+function applyPlaceVehicles(s: GameState, prefer = s.prefer): ApplyResult {
+  const harvester = placeHarvesters({ ...s, prefer }, 1)[0];
+  const ornithopter = placeOrnithopters({ ...s, prefer }, 1)[0];
   const vehicles = [...s.vehicles];
   if (harvester) vehicles.push({ type: "harvester", location: harvester });
   if (ornithopter)
@@ -461,10 +461,10 @@ export function applyHarkonnenAction(
     case "house_replace":
       return applyHouseReplace(s, a.legion, a.count);
     case "house_place_vehicles":
-      return applyPlaceVehicles(s);
+      return applyPlaceVehicles(s, a.prefer);
     case "house_both": {
       const swapped = a.swaps.reduce((st, x) => applyHouseReplace(st, x.area, x.count).state, s);
-      const placed = applyPlaceVehicles(swapped);
+      const placed = applyPlaceVehicles(swapped, a.prefer);
       const n = a.swaps.reduce((k, x) => k + x.count, 0);
       return {
         state: placed.state,

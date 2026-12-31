@@ -3,6 +3,24 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.50.0] — 2026-12-31
+
+### Added
+- **You choose for the Harkonnen when their options are equal.** The rulebook says: when several options
+  meet the criteria, take the one that helps *you* most (p37, "If you can, you choose"). "You choose"
+  on their turn lists the options: which legion moves or attacks and where to, where vehicles go, which
+  leader deploys, and the "of your choice" on their cards and leader specials. Easy and the fan-made
+  opponents still pick what an Action die does themselves.
+
+### Fixed
+- The app had this rule backwards: it picked for the Harkonnen, on cards usually what was best for them.
+- Cards with "of your choice" now follow the criteria of the matching action (p40): new or better units
+  go to the legion closest to a sietch, other effects as close as possible to the Target Sietch.
+- Any legion strong enough may attack your legion, not only the strongest one next to it.
+- A sietch whose rank the app can't see is no longer quietly treated as the lowest: it is offered as a
+  choice, and you can look at the token.
+- The Family Atomics on your own legion: you choose the area it goes to.
+
 ## [1.49.0] — 2026-12-31
 
 ### Added

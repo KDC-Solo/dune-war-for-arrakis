@@ -21,6 +21,7 @@ import { AREAS } from "./board";
 import { stackingLimit } from "./imperiumBans";
 import { applyHarkonnenAction } from "./applyAction";
 import { ornithopterUsed } from "./vehiclePlacement";
+import { isPreferred, noteTie, tie } from "./ties";
 
 // ---------------------------------------------------------------------------
 // State accessors
@@ -77,9 +78,15 @@ function leaderRank(l: Legion): number {
   return l.leaders.some((x) => x.kind === "named") ? 1 : 0;
 }
 
+/**
+ * "The highest rank (even if the token has not been revealed)". The app doesn't know a facedown
+ * rank, but the player may look (p37): when they name such a sietch it counts as rank 3, the highest.
+ */
 function sietchRank(s: GameState, area: string): number {
-  const si = s.sietches.find((x) => x.area === area);
-  return si?.rank ?? 0; // solo player knows ranks even when unrevealed; 0 if unknown
+  const rank = s.sietches.find((x) => x.area === area)?.rank;
+  if (rank) return rank;
+  noteTie(area);
+  return isPreferred(s, area) ? 3 : 0;
 }
 
 /** The Atreides legion defending a sietch area (empty legion if none present). */
@@ -133,8 +140,8 @@ export type HarkonnenAction =
   | { kind: "deploy"; placements: DeployPlacement[] }
   | { kind: "mentat" } // draw 2 planning cards (alternating Harkonnen/Corrino) and play immediately
   | { kind: "house_replace"; legion: string; count: number } // replace `count` regulars with elites
-  | { kind: "house_place_vehicles" } // place 1 harvester + 1 ornithopter (per vehicle rules)
-  | { kind: "house_both"; swaps: { area: string; count: number }[] } // both House effects, top one first (p40)
+  | { kind: "house_place_vehicles"; prefer?: string[] } // place 1 harvester + 1 ornithopter (per vehicle rules)
+  | { kind: "house_both"; swaps: { area: string; count: number }[]; prefer?: string[] } // both House effects, top one first (p40)
   | { kind: "none"; reason: string };
 
 // ---------------------------------------------------------------------------
@@ -196,7 +203,7 @@ export function selectSietchAttack(
     if (a.useOrnithopter !== b.useOrnithopter) return a.useOrnithopter ? 1 : -1; // 3. no ornithopter
     const at = a.sietchArea === s.targetSietchId ? 0 : 1; // 4. target sietch
     const bt = b.sietchArea === s.targetSietchId ? 0 : 1;
-    return at - bt;
+    return at - bt || tie(s, a.sietchArea, b.sietchArea) || tie(s, a.attacker.area, b.attacker.area);
   });
 
   const best = options[0];
@@ -226,34 +233,22 @@ export function selectLegionAttack(
   );
   const targets = atreidesLegions(s);
 
-  let bestTarget: Legion | null = null;
-  let bestAttacker: Legion | null = null;
-  for (const target of targets) {
-    const eligible = attackers.filter(
-      (a) =>
-        harkonnenAreAdjacent(a.area, target.area) &&
-        beats(s, a, target),
-    );
-    if (eligible.length === 0) continue;
-    if (
-      !bestTarget ||
-      combatPower(target) > combatPower(bestTarget) ||
-      (combatPower(target) === combatPower(bestTarget) &&
-        leaderRank(target) > leaderRank(bestTarget))
-    ) {
-      bestTarget = target;
-      // attacker = strongest eligible (any on tie)
-      bestAttacker = eligible.reduce((m, a) =>
-        combatPower(a) > combatPower(m) ? a : m,
-      );
-    }
-  }
-  if (!bestTarget || !bestAttacker) return null;
-  return {
-    kind: "attack_legion",
-    attacker: bestAttacker.area,
-    defender: bestTarget.area,
-  };
+  // The rules rank the targets, not the attackers: any legion strong enough may do it (p37, p39).
+  const best = targets
+    .flatMap((target) =>
+      attackers
+        .filter((a) => harkonnenAreAdjacent(a.area, target.area) && beats(s, a, target))
+        .map((attacker) => ({ target, attacker })),
+    )
+    .sort(
+      (x, y) =>
+        combatPower(y.target) - combatPower(x.target) ||
+        leaderRank(y.target) - leaderRank(x.target) ||
+        tie(s, x.target.area, y.target.area) ||
+        tie(s, x.attacker.area, y.attacker.area),
+    )[0];
+  if (!best) return null;
+  return { kind: "attack_legion", attacker: best.attacker.area, defender: best.target.area };
 }
 
 // ---------------------------------------------------------------------------
@@ -278,7 +273,8 @@ export function effectiveTarget(s: GameState): string | null {
     .sort(
       (a, b) =>
         harkonnenDistance(a.area, t) - harkonnenDistance(b.area, t) ||
-        sietchRank(s, b.area) - sietchRank(s, a.area),
+        sietchRank(s, b.area) - sietchRank(s, a.area) ||
+        tie(s, a.area, b.area),
     );
   // If no beatable sietch exists yet, still advance toward the round's target sietch so that
   // legions are never stranded — they build up forces for a future attack.
@@ -345,7 +341,7 @@ function bestLanding(s: GameState, areas: string[]): string | null {
     const kb = key(b);
     for (let i = 0; i < ka.length; i++)
       if (ka[i] !== kb[i]) return ka[i] - kb[i];
-    return a.localeCompare(b);
+    return tie(s, a, b);
   });
   return cands[0];
 }
@@ -385,7 +381,7 @@ export function selectMove(s: GameState, opts: MoveOptions = {}): MoveAction | n
   // Harkonnen legion at the stacking limit) can't move, so the next legion in that order moves.
   const dist = (a: string) => harkonnenDistance(a, target, { blocked, allowBlockedTarget: true });
   const ordered = [...movable].sort(
-    (a, b) => dist(a.area) - dist(b.area) || combatPower(b) - combatPower(a) || a.area.localeCompare(b.area),
+    (a, b) => dist(a.area) - dist(b.area) || combatPower(b) - combatPower(a) || tie(s, a.area, b.area),
   );
   const limit = stackingLimit(s.spice.activeBans);
   for (const chosen of ordered) {
@@ -394,7 +390,7 @@ export function selectMove(s: GameState, opts: MoveOptions = {}): MoveAction | n
     if (harkonnenAreAdjacent(chosen.area, target)) {
       const mergeInto = harkonnenNeighbors(chosen.area)
         .filter((n) => hAreas.has(n) && n !== target && unitCount(legionAt(s, n, "harkonnen")!) < limit)
-        .sort((a, b) => dist(a) - dist(b));
+        .sort((a, b) => dist(a) - dist(b) || tie(s, a, b));
       if (mergeInto.length === 0) continue;
       return { kind: "move", legion: chosen.area, path: [chosen.area, mergeInto[0]] };
     }
@@ -432,7 +428,7 @@ export function selectBookMoves(s: GameState, n: number, opts: MoveOptions = {})
     .map((si) => si.area)
     .sort(
       (a, b) =>
-        harkonnenDistance(a, real) - harkonnenDistance(b, real) || sietchRank(s, b) - sietchRank(s, a) || a.localeCompare(b),
+        harkonnenDistance(a, real) - harkonnenDistance(b, real) || sietchRank(s, b) - sietchRank(s, a) || tie(s, a, b),
     )[0];
   if (!target) return null;
 
@@ -468,7 +464,7 @@ function nextBookMove(s: GameState, target: string, may: (l: Legion) => boolean,
         (dist(a.area) === dist(b.area) ? 0 : dist(a.area) - dist(b.area)) ||
         combatPower(b) - combatPower(a) ||
         fineCombatPower(b) - fineCombatPower(a) ||
-        a.area.localeCompare(b.area),
+        tie(s, a.area, b.area),
     );
   for (const l of ordered) {
     const from = l.area;
@@ -477,7 +473,7 @@ function nextBookMove(s: GameState, target: string, may: (l: Legion) => boolean,
         .filter((n) => at(n) && n !== target && harkonnenAreAdjacent(n, target) && room(n))
         .map((n) => ({ n, legion: legionAt(applyHarkonnenAction(s, { kind: "move", legion: from, path: [from, n] }).state, n, "harkonnen")! }))
         .filter((m) => outmatches(m.legion, l) && outmatches(m.legion, at(m.n)!))
-        .sort((a, b) => (outmatches(a.legion, b.legion) ? -1 : outmatches(b.legion, a.legion) ? 1 : a.n.localeCompare(b.n)));
+        .sort((a, b) => (outmatches(a.legion, b.legion) ? -1 : outmatches(b.legion, a.legion) ? 1 : tie(s, a.n, b.n)));
       if (merged.length > 0) return { legion: from, path: [from, merged[0].n] };
       continue;
     }
@@ -513,7 +509,7 @@ const PRIORITY_NAMED = ["Beast Rabban", "Feyd-Rautha"];
 export function chooseDeployLeader(s: GameState): string | null {
   const named = s.harkonnenReserve.namedLeaders;
   for (const p of PRIORITY_NAMED) if (named.includes(p)) return p;
-  if (named.length > 0) return named[0];
+  if (named.length > 0) return [...named].sort((a, b) => tie(s, a, b))[0];
   if (s.harkonnenReserve.bashars > 0) return "Bashar";
   return null;
 }
@@ -582,7 +578,8 @@ export function resolveDeployment(s: GameState, settlementOrder?: readonly strin
     .sort(
       (a, b) =>
         rankIn(a.area) - rankIn(b.area) ||
-        (b.cp !== a.cp ? b.cp - a.cp : a.dist - b.dist),
+        (b.cp !== a.cp ? b.cp - a.cp : a.dist === b.dist ? 0 : a.dist - b.dist) ||
+        tie(s, a.area, b.area),
     );
 
   if (settlements.length === 0)
@@ -673,6 +670,24 @@ function distanceToNearestSietch(
 }
 
 /**
+ * The order in which legions get placed or upgraded Units (House Action, p40; also for cards):
+ * closest to a sietch, then the highest Combat Power relative to that sietch's defender, then
+ * closest to the Target Sietch.
+ */
+export function houseOrder(s: GameState, legions: Legion[]): Legion[] {
+  const far = (d: number) => (isFinite(d) ? d : 999);
+  return legions
+    .map((legion) => {
+      const near = distanceToNearestSietch(s, legion.area);
+      const defCp = near.sietch ? combatPower(sietchDefender(s, near.sietch)) : 0;
+      const targetDist = s.targetSietchId ? harkonnenDistance(legion.area, s.targetSietchId) : Infinity;
+      return { legion, key: [far(near.dist), defCp - combatPower(legion), far(targetDist)] };
+    })
+    .sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2] || tie(s, a.legion.area, b.legion.area))
+    .map((x) => x.legion);
+}
+
+/**
  * Resolve HOUSE: prefer "replace 2 regular units with 2 elite units", choosing the legion by
  * priority — closest to a sietch, then highest combat power relative to that sietch's defender,
  * then closest to the target sietch. If no replacement is possible, place vehicles instead
@@ -682,46 +697,27 @@ function distanceToNearestSietch(
  */
 export function resolveHouse(s: GameState): HarkonnenAction {
   const elitesAvail = s.harkonnenReserve.units.elite;
+  // The vehicles' places are worked out when the action is applied: pass the player's choice on.
+  const chosen = s.prefer?.length ? { prefer: s.prefer } : {};
   const candidates = harkonnenLegions(s).filter((l) => l.units.regular > 0);
 
   if (elitesAvail > 0 && candidates.length > 0) {
-    const ranked = candidates
-      .map((l) => {
-        const near = distanceToNearestSietch(s, l.area);
-        const defCp = near.sietch
-          ? combatPower(sietchDefender(s, near.sietch))
-          : 0;
-        const targetDist = s.targetSietchId
-          ? harkonnenDistance(l.area, s.targetSietchId)
-          : Infinity;
-        return {
-          legion: l,
-          nearDist: near.dist,
-          cpDiff: combatPower(l) - defCp,
-          targetDist,
-        };
-      })
-      .sort(
-        (a, b) =>
-          a.nearDist - b.nearDist ||
-          b.cpDiff - a.cpDiff ||
-          a.targetDist - b.targetDist,
-      );
+    const ranked = houseOrder(s, candidates);
     if (byBook(s)) {
       const swaps: { area: string; count: number }[] = [];
       let left = Math.min(2, elitesAvail);
-      for (const { legion } of ranked) {
+      for (const legion of ranked) {
         const count = Math.min(left, legion.units.regular);
         if (count > 0) swaps.push({ area: legion.area, count });
         left -= count;
       }
-      return { kind: "house_both", swaps };
+      return { kind: "house_both", swaps, ...chosen };
     }
     const best = ranked[0];
-    const count = Math.min(2, best.legion.units.regular, elitesAvail);
-    return { kind: "house_replace", legion: best.legion.area, count };
+    const count = Math.min(2, best.units.regular, elitesAvail);
+    return { kind: "house_replace", legion: best.area, count };
   }
-  return { kind: "house_place_vehicles" };
+  return { kind: "house_place_vehicles", ...chosen };
 }
 
 // ---------------------------------------------------------------------------

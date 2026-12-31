@@ -79,7 +79,7 @@ const LEADER_STEPS: Record<string, Builder> = {
   'Captain Aramsham': (s) => {
     const area = chooseSettlementForUnits(s, 3);
     if (!area) return [manual('Deploy 2 Regular Units, 1 Sardaukar Unit, and 1 Leader in a settlement — no settlement has room.')];
-    const steps: EffectStep[] = [placeUnits({ regular: 2, special_elite: 1 }, area, "(Mahdi's pick)")];
+    const steps: EffectStep[] = [placeUnits({ regular: 2, special_elite: 1 }, area)];
     steps.push(deployLeaderStep(applyEffectSteps(s, steps), area, 'No Leader left in the reserve — skip the leader placement.'));
     return steps;
   },

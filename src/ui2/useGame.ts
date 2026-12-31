@@ -13,7 +13,9 @@ import { withTrackAlerts } from '../engine/trackTriggers';
 import { syncTankReplacements } from '../engine/regenTank';
 
 /** Rule invariants re-derived after every change (token pool p42, leader entries p32). */
-const normalize = (g: GameState) => syncTankReplacements(syncLeaderEntries(syncTokenPool(g)));
+const normalize = (g: GameState) => syncTankReplacements(syncLeaderEntries(syncTokenPool(settled(g))));
+/** What the player chose between equal options only matters while that action is decided (ties.ts). */
+const settled = ({ prefer: _chosen, ...g }: GameState): GameState => g;
 import { sampleState } from '../ui/sampleState';
 import { play } from '../ui/sound';
 

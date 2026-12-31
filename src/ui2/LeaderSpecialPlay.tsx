@@ -11,6 +11,8 @@ import { applyEffectSteps } from '../engine/effectSteps';
 import { leaderByName } from '../engine/leaders';
 import { CardSteps, useCardFight } from './CardSteps';
 import { CardQueue } from './MentatPlay';
+import { EqualChoice, usePrefer } from './EqualChoice';
+import { leaderChoices } from '../engine/equalChoices';
 import type { Game } from './useGame';
 
 export function LeaderSpecialPlay({
@@ -27,7 +29,9 @@ export function LeaderSpecialPlay({
 }) {
   const { s, commit } = game;
   const def = leaderByName(leader);
-  const res = useMemo(() => resolveLeaderSpecial(leader, s), [leader, s]);
+  const { at, prefer, setPrefer } = usePrefer(s, leader);
+  const res = useMemo(() => resolveLeaderSpecial(leader, at), [leader, at]);
+  const choices = useMemo(() => leaderChoices(s, leader, prefer), [leader, s, prefer]);
   const drawDeck = CARD_DRAW_LEADERS[leader];
   const fight = useCardFight(s);
   if (fight.panel) return <div className="leader-special" data-testid="leader-special">{fight.panel}</div>;
@@ -51,11 +55,12 @@ export function LeaderSpecialPlay({
       ) : (
         <>
           <CardSteps steps={res.steps} />
+          <EqualChoice id="equal-leader" options={choices} onPick={(c) => setPrefer(c.prefer)} />
           <div className="dc-actions">
             <button
               className="g-primary"
               onClick={() => {
-                commit(spendLeaderCard(applyEffectSteps(s, res.steps), leader), {
+                commit(spendLeaderCard(applyEffectSteps(at, res.steps), leader), {
                   headline: `${leader}: special action`,
                   text: def.special,
                   note: `Leader card spent until next round${autoCount > 0 ? ` · ${autoCount} auto step${autoCount === 1 ? '' : 's'} applied` : ''}`,

@@ -477,7 +477,7 @@ test.describe('Board changes: the Family Atomics and Kitab al-Ibar', () => {
     expect((await saved(page)).sandworms.map((w) => w.area)).toEqual(['wind_pass']);
   });
 
-  test('Your legion on the Atomics area: the Harkonnen push it, never into their settlement', async ({ page }) => {
+  test('Your legion on the Atomics area: you choose where it goes (p37), never into a Harkonnen settlement', async ({ page }) => {
     const s = board((st) => {
       st.tracks.prescience = [8, 0, 0];
       st.legions = st.legions.filter((l) => l.area !== 'imperial_basin');
@@ -488,10 +488,13 @@ test.describe('Board changes: the Family Atomics and Kitab al-Ibar', () => {
     await page.getByTestId('at-open').click();
     await page.getByTestId('at-atomics-free').click();
     await page.getByTestId('at-atomics').getByRole('button', { name: /Hole in the Rock/ }).click();
+    const areas = await glowing(page);
+    expect(areas).toContain('s5_2');
+    expect(areas).not.toContain('imperial_basin');
+    await tap(page, 's5_2');
     const after = await saved(page);
     expect(after.atomicsArea).toBe('hole_in_the_rock');
-    const pushed = ['s5_1', 's5_2', 's5_3', 's5_4'].filter((a) => atreidesAt(after, a));
-    expect(pushed).toHaveLength(1);
+    expect(atreidesAt(after, 's5_2')).toBeDefined();
     expect(atreidesAt(after, 'imperial_basin')).toBeUndefined();
   });
 

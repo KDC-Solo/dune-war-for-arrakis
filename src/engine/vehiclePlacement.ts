@@ -8,6 +8,8 @@
 import { AREAS, ADJACENCY, AIR_ZONES, type SectorId } from "./board";
 import type { GameState, TacticalSector } from "./state";
 import { combatPower } from "./combatPower";
+import { availability } from "./spiceMustFlow";
+import { pickEqual } from "./ties";
 import {
   harkonnenDistance,
   airZonesConnectedToSector,
@@ -131,9 +133,8 @@ export function placeHarvesters(s: GameState, count: number): string[] {
 
   const fillFrom = (areas: string[]) => {
     for (const tier of tiers(areas)) {
-      for (const a of tier.sort()) {
-        if (placed.length >= count) return;
-        if (used.has(a)) continue;
+      const open = [...new Set(tier)].filter((a) => !used.has(a));
+      for (const a of pickEqual(s, open, count - placed.length, (a) => `harvester:${a}`)) {
         used.add(a);
         placed.push(a);
       }
@@ -194,16 +195,15 @@ export function placeCarryalls(
   const hset = new Set(harvesterAreas);
   const taken = occupiedZones(s);
   const free = AIR_ZONES.map((z) => z.id).filter((id) => !taken.has(id));
-  // Primary: zones that protect at least 1 harvester, ranked by coverage.
-  const primary = free
-    .map((id) => ({ id, n: harvestersProtected(id, hset) }))
-    .filter((z) => z.n > 0)
-    .sort((a, b) => (b.n !== a.n ? b.n - a.n : a.id.localeCompare(b.id)))
-    .map((z) => z.id);
-  // Fallback: any remaining free zone — only used when no harvester-protecting zone exists
-  // (e.g. a card places a carryall before any harvesters are on the board).
-  const candidates = primary.length > 0 ? primary : free.sort();
-  return candidates.slice(0, count);
+  const covers = (id: string) => harvestersProtected(id, hset);
+  // Most harvesters first. Zones protecting none only when no zone protects any (e.g. a card places
+  // a carryall before any harvesters are on the board).
+  const useful = free.some((id) => covers(id) > 0) ? free.filter((id) => covers(id) > 0) : free;
+  const out: string[] = [];
+  for (const n of [...new Set(useful.map(covers))].sort((a, b) => b - a)) {
+    out.push(...pickEqual(s, useful.filter((id) => covers(id) === n), count - out.length, (z) => `carryall:${z}`));
+  }
+  return out;
 }
 
 // --- ornithopter placement -------------------------------------------------
@@ -229,10 +229,10 @@ export function placeOrnithopters(s: GameState, count: number): string[] {
   if (count <= 0) return [];
   const taken = occupiedZones(s);
   const chosen: string[] = [];
-  const take = (zoneId: string) => {
-    if (chosen.length >= count) return;
-    if (taken.has(zoneId) || chosen.includes(zoneId)) return;
-    chosen.push(zoneId);
+  // Zones that serve equally well; when there are more than ornithopters, the player chooses (p37).
+  const take = (zones: string[]) => {
+    const open = [...new Set(zones)].filter((z) => !taken.has(z) && !chosen.includes(z));
+    chosen.push(...pickEqual(s, open, count - chosen.length));
   };
 
   // 1. Threaten sietches a legion is exactly 2 areas from and could beat.
@@ -246,21 +246,16 @@ export function placeOrnithopters(s: GameState, count: number): string[] {
     );
     if (canThreaten) threatSectors.push(AREAS[l.area].sector);
   }
-  for (const sec of threatSectors)
-    for (const z of airZonesConnectedToSector(sec)) take(z);
+  take(threatSectors.flatMap((sec) => airZonesConnectedToSector(sec)));
 
   // 2. Cover the target sietch's sector, then adjacent sectors (central↔central first).
   if (chosen.length < count && s.targetSietchId) {
     const targetSector = AREAS[s.targetSietchId].sector;
-    for (const z of airZonesConnectedToSector(targetSector)) take(z);
+    take(airZonesConnectedToSector(targetSector));
     if (chosen.length < count) {
       const adj = sectorsAdjacentTo(targetSector);
-      const zonesByCentrality = AIR_ZONES.map((z) => z.id)
-        .filter((id) => airZoneSectors(id).some((sec) => adj.includes(sec)))
-        .sort(
-          (a, b) => centralLinks(b) - centralLinks(a) || a.localeCompare(b),
-        );
-      for (const z of zonesByCentrality) take(z);
+      const zones = AIR_ZONES.map((z) => z.id).filter((id) => airZoneSectors(id).some((sec) => adj.includes(sec)));
+      for (const n of [2, 1, 0]) take(zones.filter((z) => centralLinks(z) === n));
     }
   }
   return chosen;
@@ -297,6 +292,16 @@ export function placeVehicles(
   };
   const ornithopters = placeOrnithopters(withCarryalls, available.ornithopters);
   return { harvesters, carryalls, ornithopters };
+}
+
+/** This round's vehicles as they go on the board. */
+export function roundVehicles(s: GameState): GameState["vehicles"] {
+  const p = placeVehicles(s, availability(s.spice.markers));
+  return [
+    ...p.harvesters.map((location) => ({ type: "harvester" as const, location })),
+    ...p.carryalls.map((location) => ({ type: "carryall" as const, location })),
+    ...p.ornithopters.map((location) => ({ type: "ornithopter" as const, location })),
+  ];
 }
 
 // ---------------------------------------------------------------------------

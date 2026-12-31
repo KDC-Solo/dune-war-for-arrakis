@@ -68,7 +68,7 @@ describe('resolveLeaderSpecial', () => {
     // Move Rabban's legion back so the march has somewhere to go (adjacent-to-target legions hold).
     s.legions = s.legions.map((l) => (l.area === 's1_11' ? { ...l, area: 'imperial_basin' } : l));
     const r = resolveLeaderSpecial('Beast Rabban', s)!;
-    expect(r.steps[0].text).toMatch(/Mahdi's pick/); // a concrete AI-chosen move
+    expect(r.steps[0].text).toMatch(/^Move the legion in /); // a concrete move
     expect(r.steps[0].auto).toBe(true);
     const next = applyEffectSteps(s, r.steps);
     expect(legionAreaOf(next, 'Beast Rabban')).not.toBe('imperial_basin');

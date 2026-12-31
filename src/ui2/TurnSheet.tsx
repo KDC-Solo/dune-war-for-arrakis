@@ -27,6 +27,8 @@ import type { Game } from './useGame';
 import { AreaRef } from './refs';
 import { CardSteps, RAGE, useCardFight } from './CardSteps';
 import { CardQueue } from './MentatPlay';
+import { EqualChoice, usePrefer } from './EqualChoice';
+import { cardChoices } from '../engine/equalChoices';
 import { leaderCardReady } from '../engine/leaderEffects';
 import { LeaderSpecialPlay } from './LeaderSpecialPlay';
 import { RegenTank } from './RegenTank';
@@ -52,7 +54,9 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
   const [depLeader, setDepLeader] = useState('');
   const depTotal = dep.regular + dep.elite + dep.special_elite;
   const fight = useCardFight(s);
-  const resolution = useMemo(() => (sel.startsWith('card:') ? resolveCardPlay(sel.slice(5), s) : null), [sel, s]);
+  const { at, prefer, setPrefer } = usePrefer(s, sel);
+  const resolution = useMemo(() => (sel.startsWith('card:') ? resolveCardPlay(sel.slice(5), at) : null), [sel, at]);
+  const choices = useMemo(() => (sel.startsWith('card:') ? cardChoices(s, sel.slice(5), prefer) : []), [sel, s, prefer]);
   // "Then, play 1 Planning card" on the card just played: draw the next one from the other deck.
   const [followUp, setFollowUp] = useState<{ deck: HarkonnenDeck; from: string } | null>(null);
   const autoCount = resolution?.steps.filter((st) => st.auto).length ?? 0;
@@ -297,12 +301,13 @@ export function TurnSheet({ game, onStartDeploy }: { game: Game; onStartDeploy?:
       {resolution && sel.startsWith('card:') && (
         <>
           <CardSteps steps={resolution.steps} />
+          <EqualChoice id="equal-card" options={choices} onPick={(c) => setPrefer(c.prefer)} />
           <div className="as-tools">
             <button
               className="g-primary"
               onClick={() => {
                 const id = sel.slice(5);
-                commit(commitCardPlay(s, id), {
+                commit(commitCardPlay(at, id), {
                   headline: 'Card played',
                   text: resolution.name,
                   note: autoCount > 0 ? `${autoCount} auto step${autoCount === 1 ? '' : 's'} applied` : undefined,

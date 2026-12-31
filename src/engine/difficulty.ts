@@ -35,4 +35,5 @@ export const LEVEL_DIFFERENCES: readonly { what: string; levels: readonly [strin
   { what: 'House die', levels: ['Upgrades units or places vehicles', 'Upgrades units, else places vehicles', 'Does both'] },
   { what: 'Attack at equal Combat Power', levels: ['Sometimes', 'Never', 'If its units are better, one by one'] },
   { what: 'Choice of action', levels: ['Often careless', "The rulebook's priorities", "The rulebook's priorities"] },
+  { what: 'Options for a die that the priorities rate the same', levels: ['The app picks', 'You choose', 'You choose'] },
 ];

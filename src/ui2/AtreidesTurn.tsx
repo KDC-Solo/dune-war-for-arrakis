@@ -84,7 +84,6 @@ import {
   kitabDestinations,
   kitabSietches,
   legionOnAtomics,
-  mahdiRefugeFor,
   moveSietch,
   type AtomicsArea,
 } from '../engine/boardChanges';
@@ -341,12 +340,11 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
     if (m.free) setMode({ kind: 'menu' });
     else finish();
   };
-  /** Token chosen: a Harkonnen legion there is yours to push (tap a glowing area); yours, the
-   *  Harkonnen push ("If you can, you choose"); nobody there, it's done. */
+  /** Token chosen: its opponent moves a legion there to a free area. You choose for the Harkonnen
+   *  too ("If you can, you choose", p37), so either way: tap a glowing area. Nobody there, it's done. */
   const chooseAtomics = (m: Extract<Mode, { kind: 'atomics' }>, token: AtomicsArea) => {
     const here = legionOnAtomics(s, token);
     if (!here) return detonate(m, token, null);
-    if (here.faction === 'atreides') return detonate(m, token, mahdiRefugeFor(s, token));
     if (atomicsRefuges(s, token).length === 0) return detonate(m, token, null);
     setMode({ ...m, token });
   };
@@ -793,7 +791,9 @@ export function useAtreidesTurn(game: Game, host: AtreidesTurnHost) {
             {head(
               'The Family Atomics',
               mode.token
-                ? `Tap where the Harkonnen legion on ${ATOMICS[mode.token].name} goes — an adjacent free area (you choose for them).`
+                ? legionOnAtomics(s, mode.token)?.faction === 'atreides'
+                  ? <>Tap where your legion on {ATOMICS[mode.token].name} goes: an adjacent free area. The Harkonnen choose it, so you choose for them. <RuleInfo id="mahdi-picks" /></>
+                  : `Tap where the Harkonnen legion on ${ATOMICS[mode.token].name} goes — an adjacent free area (you choose for them).`
                 : <>Choose the Atomics token. Its Mountain area becomes Desert for the rest of the game and nearby settlements become exposed to storms and sandworms. <RuleInfo id="atomics" /></>,
             )}
             {!mode.token && (

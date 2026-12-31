@@ -172,11 +172,13 @@ describe('House Harkonnen cards, as printed', () => {
   });
 
   it('Mudir-Nahya: Beast Rabban and 1 Elite into a legion (Rabban moves if on the board)', () => {
-    const s = board([...base(), hk('s5_1', { regular: 3 }), hk('broken_land', { regular: 1 }, ['Beast Rabban'])]);
+    // Units go where the House Action puts them (p40): the legion closest to a sietch.
+    const near = ADJACENCY.gara_kulon[0];
+    const s = board([...base(), hk(near, { regular: 3 }), hk('broken_land', { regular: 1 }, ['Beast Rabban'])]);
     const steps = resolveCardPlay('mudir_nahya_the_demon_ruler', s)!.steps;
     const n = applyEffectSteps(s, steps.slice(0, 2));
     const area = named(n, 'Beast Rabban')!;
-    expect(area).not.toBe('broken_land');
+    expect(area).toBe(near);
     expect(units(n, area).elite).toBe(units(s, area).elite + 1);
     expect(steps[2].text).toMatch(/surprise attack/i);
   });

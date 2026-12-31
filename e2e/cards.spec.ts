@@ -16,6 +16,7 @@ import { HOUSE_HARKONNEN_CARDS, CORRINO_ALLY_CARDS } from '../src/engine/plannin
 import { HOUSE_ATREIDES_CARDS, FREMEN_ALLY_CARDS } from '../src/engine/atreidesCards';
 import { NAMED_LEADERS } from '../src/engine/leaders';
 import { resolveCardPlay, commitCardPlay } from '../src/engine/cardEffects';
+import { cardChoices } from '../src/engine/equalChoices';
 import { resolveLeaderSpecial, CARD_DRAW_LEADERS } from '../src/engine/leaderEffects';
 import { applyEffectSteps } from '../src/engine/effectSteps';
 import { syncTokenPool } from '../src/engine/revealTokens';
@@ -168,6 +169,23 @@ test.describe('Harkonnen named-leader specials', () => {
       expect((await saved(page)).harkonnenSpentLeaders).toEqual([leader.name]);
     });
   }
+});
+
+test.describe('If you can, you choose (p37)', () => {
+  test('a card with equal options lists them, and the one you pick is applied', async ({ page }) => {
+    const s = richState();
+    const card = [...HOUSE_HARKONNEN_CARDS, ...CORRINO_ALLY_CARDS].find((c) => cardChoices(s, c.id, []).length > 1 && resolveCardPlay(c.id, s)!.steps.every((st) => !st.fight))!;
+    const pick = cardChoices(s, card.id, [])[1];
+    await seed(page, s);
+    const picker = await openHarkonnenSheet(page);
+    await picker.selectOption(`card:${card.id}`);
+    await page.locator('#equal-card').selectOption('1');
+    await expect(page.locator('#equal-card option').first()).toHaveText(pick.label);
+    await page.locator('.sheet').getByRole('button', { name: /Apply \d+ auto steps?/ }).click();
+    const { prefer: _chosen, ...want } = commitCardPlay({ ...s, prefer: pick.prefer }, card.id);
+    await expect.poll(async () => slice(await saved(page))).toEqual(slice(want));
+    expect(await saved(page)).not.toHaveProperty('prefer');
+  });
 });
 
 test.describe('Atreides planning cards (reference lookup)', () => {

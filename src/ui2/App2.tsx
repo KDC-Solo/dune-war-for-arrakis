@@ -60,6 +60,8 @@ import { VictoryScene } from './VictoryScene';
 import { TurnSheet, type ReserveDeployPick } from './TurnSheet';
 import { play } from '../ui/sound';
 import { VehiclesPanel, HazardsPanel, SpicePanel } from './PhasePanels';
+import { EqualChoice } from './EqualChoice';
+import { actionChoices, unknownRanks } from '../engine/equalChoices';
 import { SetupFlow } from './SetupFlow';
 import { turnOwner, endAtreidesTurn, endHarkonnenTurn, finishHarkonnenTurn } from '../engine/actionTurns';
 import { harkonnenTankOwed, tankSlots, tankReturned, tankSummary } from '../engine/regenTank';
@@ -145,6 +147,13 @@ function MahdiApp({ game: saved }: { game: Game }) {
   const [leaderTurn, setLeaderTurn] = useState<{ leader: string; face: ActionResult } | null>(null);
   // Why the leader on the rolled face sat this one out (shown under the regular directive).
   const [directiveNote, setDirectiveNote] = useState<string | null>(null);
+  // The die face behind the directive, and what the player chose where the rules leave it open (p37).
+  const [picked, setPicked] = useState<{ face: ActionResult; prefer: string[] } | null>(null);
+  const equals = useMemo(
+    () => (directive && picked && (brain === 'mahdi' || brain === 'normal') ? actionChoices(s, picked.face, directive, picked.prefer) : []),
+    [s, directive, picked, brain],
+  );
+  const hiddenRanks = useMemo(() => unknownRanks(s, equals), [s, equals]);
   /** Round in which you chose not to enter your Atreides roll (the offer stays closed). */
   const [rollSkipped, setRollSkipped] = useState<number | null>(null);
   // The player Advisor: optional suggested move during the action phase (off by default).
@@ -239,6 +248,7 @@ function MahdiApp({ game: saved }: { game: Game }) {
       setLeaderTurn(null);
       setDirectiveNote(leaderSpecialBlocked(next, face));
       setDirective(decideHarkonnenAction(next, face, brain));
+      setPicked({ face, prefer: [] });
     }
   };
   // The player found the special impossible on the real board: take the face's regular action.
@@ -246,6 +256,7 @@ function MahdiApp({ game: saved }: { game: Game }) {
     if (!leaderTurn) return;
     setDirectiveNote(`${leaderTurn.leader}'s special couldn't be carried out — regular action instead.`);
     setDirective(decideHarkonnenAction(s, leaderTurn.face, brain));
+    setPicked({ face: leaderTurn.face, prefer: [] });
     setLeaderTurn(null);
   };
 
@@ -644,6 +655,12 @@ function MahdiApp({ game: saved }: { game: Game }) {
             {directiveNote} <RuleInfo id="leader-special" />
           </p>
         )}
+        <EqualChoice
+          id="equal-action"
+          options={equals}
+          onPick={(c) => { setDirective(c.action); setPicked((p) => p && { ...p, prefer: c.prefer }); }}
+          note={hiddenRanks.length > 0 && <>The sietch with the highest rank goes first, even facedown, and the app can&apos;t see the rank of {hiddenRanks.map(areaLabel).join(', ')}. You may look at the tokens.</>}
+        />
         {directive.kind === 'mentat' && <MentatPlay game={game} onDone={() => { setDirective(null); setHkTurnOver(true); }} />}
         <div className="dc-actions">
           <button className="as-btn" onClick={() => { setDirective(null); setHkTurnOver(true); }}>Dismiss</button>

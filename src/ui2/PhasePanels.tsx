@@ -13,12 +13,16 @@ import type { ImperiumPower } from '../engine/state';
 import { Icon } from './icons';
 import { Marked, POWER_NAME, PowerMark } from './Markers';
 import { RuleInfo } from './RuleInfo';
+import { EqualChoice } from './EqualChoice';
+import { vehicleChoices } from '../engine/equalChoices';
 import type { Game } from './useGame';
 import { AreaRef, AreaRefs, AzRef } from './refs';
 import { areaLabel } from '../engine/describeArea';
 
 export function VehiclesPanel({ game }: { game: Game }) {
-  const { s } = game;
+  const { s, edit } = game;
+  const [prefer, setPrefer] = useState<string[]>([]);
+  const choices = useMemo(() => (s.muad ? [] : vehicleChoices(s, prefer)), [s, prefer]);
   const harvesters = s.vehicles.filter((v) => v.type === 'harvester');
   const zones = s.vehicles.filter((v) => v.type !== 'harvester');
   return (
@@ -67,6 +71,12 @@ export function VehiclesPanel({ game }: { game: Game }) {
           </span>
         </div>
       )}
+      <EqualChoice
+        id="equal-vehicles"
+        options={choices}
+        onPick={(c) => { setPrefer(c.prefer); edit({ ...s, vehicles: c.vehicles }, 'Vehicles: your choice of place'); }}
+        note="Pick again to change more of them."
+      />
       {s.vehicles.length === 0 && <div className="pp-row">No vehicles this round.</div>}
     </div>
   );

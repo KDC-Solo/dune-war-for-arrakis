@@ -24,8 +24,8 @@ export function HarkonnenTips() {
         </details>
       ))}
       <p className="sheet-hint">
-        Tips, not rules. When the AI has several options that meet its criteria, the rulebook has the
-        Harkonnen take the one best for them, and the app does that for you. <RuleInfo id="mahdi-picks" />
+        Tips, not rules. When several options meet the Harkonnen criteria equally well, you choose, and you
+        may pick the one that hurts them most: look for “You choose” on their turn. <RuleInfo id="mahdi-picks" />
       </p>
     </div>
   );

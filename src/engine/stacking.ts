@@ -8,7 +8,7 @@
 // Moves already stop at the limit (applyAction). Two things grow a legion where it stands: a
 // token reveal (1 token = 1 unit for stacking, but it can show 2–3 figures) and a Harkonnen card
 // that places units in a named settlement. Both trim here, lowest Combat Power first — the p42
-// order, also used as the Mahdi's pick for p13's "of their choice".
+// order, also used for p13's "of their choice".
 
 import type { GameState, Legion, UnitType } from './state';
 import { unitCount } from './state';
