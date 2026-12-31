@@ -154,5 +154,6 @@ test('the copyright and "unofficial" notices are on the opening screen and under
     await expect(legal).toContainText('not affiliated with or endorsed by');
     await legal.locator('summary').click();
     await expect(legal).toContainText('belong to their respective owners');
+    await expect(legal).toContainText('uses no cookies');
   }
 });

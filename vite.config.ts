@@ -19,6 +19,20 @@ const betaTitle = {
   transformIndexHtml: (html: string) => html.replace('<title>', '<title>BETA · ').replace('</title>', '</title>\n    <meta name="robots" content="noindex" />'),
 };
 
+// Counts visits to the live app with Cloudflare Web Analytics (no cookies). Only deploy.yml sets the
+// token, so the beta, local builds and browser tests are never counted. The token is public: it is in the page.
+const beaconToken = BETA ? undefined : process.env.CF_BEACON_TOKEN;
+const beacon = {
+  name: 'cloudflare-web-analytics',
+  transformIndexHtml: () => [
+    {
+      tag: 'script',
+      attrs: { type: 'module', src: 'https://static.cloudflareinsights.com/beacon.min.js', 'data-cf-beacon': JSON.stringify({ token: beaconToken }) },
+      injectTo: 'body' as const,
+    },
+  ],
+};
+
 // Vite app config. The pure-TS engine lives in src/engine and is consumed by the UI in src/ui.
 export default defineConfig({
   root: '.',
@@ -30,6 +44,7 @@ export default defineConfig({
   test: { include: ['src/**/*.test.ts'] },
   plugins: [
     ...(BETA ? [betaStorage, betaTitle] : []),
+    ...(beaconToken ? [beacon] : []),
     react(),
     // PWA: installable + offline at the table (replaces the scrapped Capacitor plan). The service
     // worker precaches the built assets and auto-updates on new deploys.

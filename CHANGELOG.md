@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.50.2] — 2026-12-31
+
+### Added
+- **Visit counts for the live app**, with Cloudflare Web Analytics: no cookies, and your games and settings
+  stay on your device. More → "Copyright, credits and privacy" says what it sees.
+
 ## [1.50.1] — 2026-12-31
 
 ### Added

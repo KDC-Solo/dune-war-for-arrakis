@@ -12,7 +12,7 @@ export function Legal() {
       </p>
       <p className="sheet-hint">{OWNER} Version {__APP_VERSION__}</p>
       <details className="tip">
-        <summary>Copyright and credits</summary>
+        <summary>Copyright, credits and privacy</summary>
         <p className="sheet-hint">
           The copyright covers this app's code, its own text and design, and its schematic map. You are free to
           play the app. Copying, changing, sharing or selling it needs written permission.
@@ -24,6 +24,11 @@ export function Legal() {
         <p className="sheet-hint">
           Built with React (MIT) and d3-delaunay (ISC). Fonts: Marcellus, Orbitron and Rajdhani (SIL Open Font
           License 1.1). Each keeps its own license.
+        </p>
+        <p className="sheet-hint">
+          Privacy: the live app counts visits with Cloudflare Web Analytics, which uses no cookies. It sees the
+          page, the site you came from, your country, browser and device type, and how fast the page loads. Your
+          games and settings stay on this device.
         </p>
       </details>
     </section>

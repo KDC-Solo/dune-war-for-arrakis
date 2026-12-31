@@ -229,6 +229,12 @@ npm run screenshots # retake the README screenshots (needs a build)
   tests, and publishes a GitHub Release with auto‑generated notes and a zipped `dist/`. See
   [RELEASING.md](RELEASING.md) for the one‑command flow, and [CHANGELOG.md](CHANGELOG.md) for history.
 
+## Privacy
+
+The live app counts visits with [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/),
+which uses no cookies. Games and settings stay on your device. The beta and your own builds count
+nothing: only the deploy workflow sets `CF_BEACON_TOKEN`.
+
 ## Contributing
 
 Bug reports, rule questions and ideas are welcome: open an issue. **Please don't send code without
