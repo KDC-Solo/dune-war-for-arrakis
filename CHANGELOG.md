@@ -3,6 +3,12 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com); versions follow [semver](https://semver.org).
 
+## [1.50.3] — 2027-01-02
+
+### Changed
+- **The app's title says it is unofficial**, in the browser tab and in search results, with a short
+  description: a free fan-made app, and you need the board game.
+
 ## [1.50.2] — 2026-12-31
 
 ### Added

@@ -55,7 +55,7 @@ export default defineConfig({
       workbox: { navigateFallbackDenylist: [/^\/v2\//] },
       includeAssets: ['icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.svg', 'favicon.ico', 'favicon-32.png'],
       manifest: {
-        name: `Dune: War for Arrakis — Solo Companion${BETA ? ' (beta)' : ''}`,
+        name: `Unofficial Solo Companion for Dune: War for Arrakis${BETA ? ' (beta)' : ''}`,
         short_name: BETA ? 'DWFA Beta' : 'DWFA Solo',
         description:
           'Runs the Mahdi solo-mode Harkonnen AI for Dune: War for Arrakis. You play Atreides on the physical board; the app decides the Harkonnen actions.',
